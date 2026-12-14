@@ -66,19 +66,19 @@
                     Text="Meow Box" />
             </StackPanel>
 
-            <!-- Center-Left: Compact Top Navigation Bar (room reserved for future NFC tab) -->
+            <!-- Center-Left: Compact Top Navigation Bar -->
             <StackPanel
                 x:Name="TopNavBar"
                 Grid.Column="2"
                 HorizontalAlignment="Left"
                 VerticalAlignment="Center"
                 Orientation="Horizontal"
-                Spacing="4">
+                Spacing="2">
 
                 <Button
                     x:Name="NavMappingsButton"
                     Height="32"
-                    Padding="10,0"
+                    Padding="8,0"
                     AutomationProperties.AutomationId="NavMappingsButton"
                     Background="Transparent"
                     BorderBrush="Transparent"
@@ -119,7 +119,7 @@
                 <Button
                     x:Name="NavTouchpadButton"
                     Height="32"
-                    Padding="10,0"
+                    Padding="8,0"
                     AutomationProperties.AutomationId="NavTouchpadButton"
                     Background="Transparent"
                     BorderBrush="Transparent"
@@ -160,7 +160,7 @@
                 <Button
                     x:Name="NavBatteryButton"
                     Height="32"
-                    Padding="10,0"
+                    Padding="8,0"
                     AutomationProperties.AutomationId="NavBatteryButton"
                     Background="Transparent"
                     BorderBrush="Transparent"
@@ -199,9 +199,50 @@
                 </Button>
 
                 <Button
+                    x:Name="NavNfcButton"
+                    Height="32"
+                    Padding="8,0"
+                    AutomationProperties.AutomationId="NavNfcButton"
+                    Background="Transparent"
+                    BorderBrush="Transparent"
+                    BorderThickness="1"
+                    Click="OnNavButtonClick"
+                    CornerRadius="6"
+                    Tag="nfc"
+                    UseSystemFocusVisuals="True"
+                    VerticalContentAlignment="Stretch">
+                    <Grid>
+                        <StackPanel
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal"
+                            Spacing="6">
+                            <FontIcon
+                                FontFamily="Segoe Fluent Icons"
+                                FontSize="13"
+                                Glyph="&#xE8EC;" />
+                            <TextBlock
+                                x:Name="NavNfcLabel"
+                                VerticalAlignment="Center"
+                                FontSize="13"
+                                Text="NFC" />
+                        </StackPanel>
+                        <Border
+                            x:Name="NavNfcIndicator"
+                            Width="16"
+                            Height="2.5"
+                            Margin="0,0,0,1"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Bottom"
+                            Background="{ThemeResource AccentFillColorDefaultBrush}"
+                            CornerRadius="1.5"
+                            Visibility="Collapsed" />
+                    </Grid>
+                </Button>
+
+                <Button
                     x:Name="NavSettingsButton"
                     Height="32"
-                    Padding="10,0"
+                    Padding="8,0"
                     AutomationProperties.AutomationId="NavSettingsButton"
                     Background="Transparent"
                     BorderBrush="Transparent"

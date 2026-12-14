@@ -1345,4 +1345,63 @@
   <data name="AutostartDescriptionText.Text" xml:space="preserve"><value>Automatically start the background service when you sign in to Windows.</value></data>
   <data name="Settings.Messages.AutostartFailed.Title" xml:space="preserve"><value>Could not update startup setting</value></data>
   <data name="ConfigCardDescriptionText.Text" xml:space="preserve"><value>Settings are stored locally in config.json. You can open the folder or restore defaults at any time.</value></data>
+  <data name="NfcItem.Content" xml:space="preserve"><value>NFC</value></data>
+  <data name="NfcDeviceCardTitleText.Text" xml:space="preserve"><value>Built-in NFC tag</value></data>
+  <data name="NfcRefreshButtonText.Text" xml:space="preserve"><value>Refresh</value></data>
+  <data name="NfcHardwareLabelText.Text" xml:space="preserve"><value>Hardware (NTAG5332)</value></data>
+  <data name="NfcDriverLabelText.Text" xml:space="preserve"><value>Driver (NTAG5Driver)</value></data>
+  <data name="NfcMappingLabelText.Text" xml:space="preserve"><value>Memory mapping</value></data>
+  <data name="NfcSafetyNoticeText.Text" xml:space="preserve"><value>RF read-only flags only affect wireless NFC readers. Over I2C, Meow Box strictly reads and writes user EEPROM 0x0000-0x01FE (2044 B) and never touches configuration, lock, or password blocks.</value></data>
+  <data name="NfcReadCardTitleText.Text" xml:space="preserve"><value>Tag content</value></data>
+  <data name="NfcReadButtonText.Text" xml:space="preserve"><value>Read tag</value></data>
+  <data name="NfcUsedBytesLabelText.Text" xml:space="preserve"><value>Used space</value></data>
+  <data name="NfcSha256LabelText.Text" xml:space="preserve"><value>SHA-256</value></data>
+  <data name="NfcWriteCardTitleText.Text" xml:space="preserve"><value>Write NDEF record</value></data>
+  <data name="NfcWriteKindTextItem.Content" xml:space="preserve"><value>Text</value></data>
+  <data name="NfcWriteKindUriItem.Content" xml:space="preserve"><value>URL / URI</value></data>
+  <data name="NfcWriteButtonText.Text" xml:space="preserve"><value>Write tag</value></data>
+  <data name="NfcBackupCardTitleText.Text" xml:space="preserve"><value>Backup and restore</value></data>
+  <data name="NfcExportButton.Content" xml:space="preserve"><value>Export 2044B image</value></data>
+  <data name="NfcImportButton.Content" xml:space="preserve"><value>Import &amp; restore</value></data>
+  <data name="NfcRestoreFactoryButton.Content" xml:space="preserve"><value>Restore original backup</value></data>
+  <data name="NfcOpenBackupFolderButton.Content" xml:space="preserve"><value>Backup folder</value></data>
+  <data name="Nfc.Summary.Empty" xml:space="preserve"><value>No NDEF records found</value></data>
+  <data name="Nfc.Status.Detected" xml:space="preserve"><value>Detected</value></data>
+  <data name="Nfc.Status.NotDetected" xml:space="preserve"><value>Not detected</value></data>
+  <data name="Nfc.Status.Running" xml:space="preserve"><value>Running</value></data>
+  <data name="Nfc.Status.NotRunning" xml:space="preserve"><value>Not running</value></data>
+  <data name="Nfc.Status.ErrorTitle" xml:space="preserve"><value>NFC status check failed</value></data>
+  <data name="Nfc.Mapping.SramMirror" xml:space="preserve"><value>SRAM mirror + EEPROM</value></data>
+  <data name="Nfc.Mapping.EepromOnly" xml:space="preserve"><value>EEPROM (0x0000-0x01FE)</value></data>
+  <data name="Nfc.Notice.StartService" xml:space="preserve"><value>Start the elevated background service to read or update the built-in NFC tag.</value></data>
+  <data name="Nfc.Notice.UnavailableTitle" xml:space="preserve"><value>Built-in NFC hardware or driver unavailable</value></data>
+  <data name="Nfc.Notice.UnavailableBody" xml:space="preserve"><value>ACPI\NTAG5332 or the OEM NTAG5Driver service was not found. Meow Box does not bundle or replace OEM NFC drivers.</value></data>
+  <data name="Nfc.Read.Prompt" xml:space="preserve"><value>Click "Read tag" to inspect the current 2044-byte NTAG5 user EEPROM.</value></data>
+  <data name="Nfc.RecordKind.Text" xml:space="preserve"><value>Text</value></data>
+  <data name="Nfc.RecordKind.Uri" xml:space="preserve"><value>URL</value></data>
+  <data name="Nfc.RecordKind.Other" xml:space="preserve"><value>Data</value></data>
+  <data name="Nfc.Write.PlaceholderText" xml:space="preserve"><value>Enter text to store on the NFC tag</value></data>
+  <data name="Nfc.Write.PlaceholderUri" xml:space="preserve"><value>https://example.com</value></data>
+  <data name="Nfc.Write.ByteCountFormat" xml:space="preserve"><value>Estimated size: {0} / {1} B</value></data>
+  <data name="Nfc.Backup.StatusWithFactory" xml:space="preserve"><value>Original factory backup is safely preserved ({0} backup file(s) saved locally).</value></data>
+  <data name="Nfc.Backup.StatusNoFactory" xml:space="preserve"><value>No backup created yet. Your first write automatically preserves an original factory backup.</value></data>
+  <data name="Nfc.Confirm.Write.Title" xml:space="preserve"><value>Write to built-in NFC tag?</value></data>
+  <data name="Nfc.Confirm.Write.Body" xml:space="preserve"><value>Meow Box will automatically back up the current 2044-byte tag image first (preserving an original factory backup), write only changed blocks in user EEPROM 0x0000-0x01FE, and verify the full read-back.</value></data>
+  <data name="Nfc.Confirm.Write.Primary" xml:space="preserve"><value>Back up &amp; write</value></data>
+  <data name="Nfc.Confirm.Restore.Title" xml:space="preserve"><value>Restore 2044-byte image to NFC tag?</value></data>
+  <data name="Nfc.Confirm.Restore.Body" xml:space="preserve"><value>This will back up the current tag, write changed blocks from {0} (SHA-256: {1}), and verify read-back.</value></data>
+  <data name="Nfc.Confirm.Restore.Primary" xml:space="preserve"><value>Restore image</value></data>
+  <data name="Nfc.Confirm.RestoreFactory.Title" xml:space="preserve"><value>Restore original factory backup?</value></data>
+  <data name="Nfc.Confirm.RestoreFactory.Body" xml:space="preserve"><value>This will restore the first saved original-factory.bin image back to user EEPROM 0x0000-0x01FE and verify read-back.</value></data>
+  <data name="Nfc.Confirm.RestoreFactory.Primary" xml:space="preserve"><value>Restore original</value></data>
+  <data name="Nfc.Message.ReadSuccess.Title" xml:space="preserve"><value>Tag read complete</value></data>
+  <data name="Nfc.Message.ReadSuccess.Body" xml:space="preserve"><value>Read {0} bytes ({1} used) from user EEPROM 0x0000-0x01FE.</value></data>
+  <data name="Nfc.Message.WriteSuccess.Title" xml:space="preserve"><value>Tag updated and verified</value></data>
+  <data name="Nfc.Message.WriteSuccess.Body" xml:space="preserve"><value>Updated {0} block(s), passed full 2044-byte read-back verification, and saved a backup.</value></data>
+  <data name="Nfc.Message.ExportSuccess.Title" xml:space="preserve"><value>Image exported</value></data>
+  <data name="Nfc.Message.RestoreSuccess.Title" xml:space="preserve"><value>Tag image restored and verified</value></data>
+  <data name="Nfc.Error.ReadFailed" xml:space="preserve"><value>Could not read the NFC tag.</value></data>
+  <data name="Nfc.Error.WriteFailed" xml:space="preserve"><value>Could not write to the NFC tag.</value></data>
+  <data name="Nfc.Error.RestoreFailed" xml:space="preserve"><value>Could not restore the NFC tag image.</value></data>
+  <data name="Nfc.Error.InvalidImage" xml:space="preserve"><value>Invalid 2044-byte NFC image</value></data>
 </root>

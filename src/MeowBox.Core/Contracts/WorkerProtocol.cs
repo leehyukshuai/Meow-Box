@@ -28,6 +28,10 @@ public static class WorkerCommandType
     public const string PreviewOsd = "PreviewOsd";
     public const string ShowQuickHub = "ShowQuickHub";
     public const string HideQuickHub = "HideQuickHub";
+    public const string GetNfcStatus = "GetNfcStatus";
+    public const string ReadNfcTag = "ReadNfcTag";
+    public const string WriteNfcNdef = "WriteNfcNdef";
+    public const string RestoreNfcImage = "RestoreNfcImage";
     public const string AnnounceState = "AnnounceState";
 }
 
@@ -56,6 +60,16 @@ public sealed class WorkerRequest
     public string? PreviewAssetKey { get; set; }
 
     public string? PreviewLabel { get; set; }
+
+    public string? NfcRecordKind { get; set; }
+
+    public string? NfcPayloadText { get; set; }
+
+    public string? NfcLanguage { get; set; }
+
+    public string? NfcImageBase64 { get; set; }
+
+    public bool NfcRestoreFactory { get; set; }
 }
 
 public sealed class WorkerResponse
@@ -67,6 +81,12 @@ public sealed class WorkerResponse
     public WorkerStatus? Status { get; set; }
 
     public BatteryControlState? Battery { get; set; }
+
+    public NfcStatusSnapshot? NfcStatus { get; set; }
+
+    public NfcReadResult? NfcRead { get; set; }
+
+    public NfcWriteResult? NfcWrite { get; set; }
 }
 
 public sealed class WorkerStatus

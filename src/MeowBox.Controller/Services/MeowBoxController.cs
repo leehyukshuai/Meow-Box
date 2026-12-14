@@ -1081,6 +1081,119 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
             cancellationToken: cancellationToken);
     }
 
+    public async Task<NfcStatusSnapshot> GetNfcStatusAsync(CancellationToken cancellationToken = default)
+    {
+        if (ServiceRunning)
+        {
+            var response = await _workerPipeClient.SendAsync(new WorkerRequest
+            {
+                Command = WorkerCommandType.GetNfcStatus
+            }, 3000, cancellationToken);
+
+            if (response?.Success == true && response.NfcStatus is not null)
+            {
+                return response.NfcStatus;
+            }
+        }
+
+        // Offline fallback: read-only PnP/driver + local backup inspection without opening hardware handle.
+        return await Task.Run(() =>
+        {
+            var (hardwarePresent, driverRunning) = SpbNtag5Device.ProbeHardwareAndDriver();
+            var backupDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "MeowBox",
+                "nfc-backups");
+            var hasFactory = Directory.Exists(backupDir) &&
+                File.Exists(Path.Combine(backupDir, NfcTagService.FactoryBackupFileName)) &&
+                new FileInfo(Path.Combine(backupDir, NfcTagService.FactoryBackupFileName)).Length == Ntag5Memory.UserByteCount;
+            var backupCount = Directory.Exists(backupDir)
+                ? Directory.EnumerateFiles(backupDir, "*.bin", SearchOption.TopDirectoryOnly).Count()
+                : 0;
+
+            return new NfcStatusSnapshot
+            {
+                HardwarePresent = hardwarePresent,
+                DriverRunning = driverRunning,
+                DeviceAccessible = false,
+                HasFactoryBackup = hasFactory,
+                BackupCount = backupCount,
+                BackupDirectory = backupDir
+            };
+        }, cancellationToken);
+    }
+
+    public async Task<NfcReadResult> ReadNfcTagAsync(CancellationToken cancellationToken = default)
+    {
+        var response = await _workerPipeClient.SendAsync(new WorkerRequest
+        {
+            Command = WorkerCommandType.ReadNfcTag
+        }, 5000, cancellationToken);
+
+        if (response?.Success == true && response.NfcRead is not null)
+        {
+            return response.NfcRead;
+        }
+
+        throw new InvalidOperationException(response?.Error ?? ResourceStringService.GetString("Nfc.Error.ReadFailed", "Could not read the NFC tag."));
+    }
+
+    public async Task<NfcWriteResult> WriteNfcNdefAsync(
+        string recordKind,
+        string content,
+        string? language = null,
+        CancellationToken cancellationToken = default)
+    {
+        var response = await _workerPipeClient.SendAsync(new WorkerRequest
+        {
+            Command = WorkerCommandType.WriteNfcNdef,
+            NfcRecordKind = recordKind,
+            NfcPayloadText = content,
+            NfcLanguage = language
+        }, 12000, cancellationToken);
+
+        if (response?.Success == true && response.NfcWrite is not null)
+        {
+            return response.NfcWrite;
+        }
+
+        throw new InvalidOperationException(response?.Error ?? ResourceStringService.GetString("Nfc.Error.WriteFailed", "Could not write to the NFC tag."));
+    }
+
+    public async Task<NfcWriteResult> RestoreNfcImageAsync(byte[] image, CancellationToken cancellationToken = default)
+    {
+        Ntag5Memory.ValidateImage(image);
+        var response = await _workerPipeClient.SendAsync(new WorkerRequest
+        {
+            Command = WorkerCommandType.RestoreNfcImage,
+            NfcImageBase64 = Convert.ToBase64String(image),
+            NfcRestoreFactory = false
+        }, 12000, cancellationToken);
+
+        if (response?.Success == true && response.NfcWrite is not null)
+        {
+            return response.NfcWrite;
+        }
+
+        throw new InvalidOperationException(response?.Error ?? ResourceStringService.GetString("Nfc.Error.RestoreFailed", "Could not restore the NFC tag image."));
+    }
+
+    public async Task<NfcWriteResult> RestoreNfcFactoryBackupAsync(CancellationToken cancellationToken = default)
+    {
+        var response = await _workerPipeClient.SendAsync(new WorkerRequest
+        {
+            Command = WorkerCommandType.RestoreNfcImage,
+            NfcRestoreFactory = true
+        }, 12000, cancellationToken);
+
+        if (response?.Success == true && response.NfcWrite is not null)
+        {
+            return response.NfcWrite;
+        }
+
+        throw new InvalidOperationException(response?.Error ?? ResourceStringService.GetString("Nfc.Error.RestoreFailed", "Could not restore the NFC tag image."));
+    }
+
     public void SetCapsLockOsdEnabled(bool enabled)
     {
         _configuration.Preferences.Osd.ShowCapsLock = enabled;

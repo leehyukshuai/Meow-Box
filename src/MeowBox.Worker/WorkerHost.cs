@@ -24,6 +24,7 @@ internal sealed class WorkerHost : IDisposable
     private readonly AutostartService _autostartService = new();
     private readonly NativeActionService _nativeActionService = new();
     private readonly BatteryControlService _batteryControlService = new();
+    private readonly NfcTagService _nfcTagService = new();
     private readonly WindowsPowerModeService _windowsPowerModeService = new();
     private readonly ControllerPipeClient _controllerPipeClient = new();
     private readonly WorkerPipeServer _pipeServer;
@@ -248,6 +249,10 @@ internal sealed class WorkerHost : IDisposable
             WorkerCommandType.PreviewOsd => Task.FromResult(PreviewOsd(request)),
             WorkerCommandType.ShowQuickHub => Task.FromResult(ShowQuickHubCommand()),
             WorkerCommandType.HideQuickHub => Task.FromResult(HideQuickHubCommand()),
+            WorkerCommandType.GetNfcStatus => Task.Run(GetNfcStatusCommand),
+            WorkerCommandType.ReadNfcTag => Task.Run(ReadNfcTagCommand),
+            WorkerCommandType.WriteNfcNdef => Task.Run(() => WriteNfcNdefCommand(request)),
+            WorkerCommandType.RestoreNfcImage => Task.Run(() => RestoreNfcImageCommand(request)),
             WorkerCommandType.ReloadConfig => Task.FromResult(ReloadConfig()),
             WorkerCommandType.AnnounceState => Task.FromResult(AnnounceState()),
             WorkerCommandType.StopWorker => Task.FromResult(StopWorker()),
@@ -452,6 +457,106 @@ internal sealed class WorkerHost : IDisposable
             Success = true,
             Status = BuildStatus()
         };
+    }
+
+    private WorkerResponse GetNfcStatusCommand()
+    {
+        try
+        {
+            return new WorkerResponse
+            {
+                Success = true,
+                NfcStatus = _nfcTagService.GetStatus()
+            };
+        }
+        catch (Exception exception)
+        {
+            return new WorkerResponse
+            {
+                Success = false,
+                Error = exception.Message
+            };
+        }
+    }
+
+    private WorkerResponse ReadNfcTagCommand()
+    {
+        try
+        {
+            return new WorkerResponse
+            {
+                Success = true,
+                NfcRead = _nfcTagService.ReadTag()
+            };
+        }
+        catch (Exception exception)
+        {
+            return new WorkerResponse
+            {
+                Success = false,
+                Error = exception.Message
+            };
+        }
+    }
+
+    private WorkerResponse WriteNfcNdefCommand(WorkerRequest request)
+    {
+        try
+        {
+            var kind = string.IsNullOrWhiteSpace(request.NfcRecordKind)
+                ? NfcRecordKind.Text
+                : request.NfcRecordKind;
+            var result = _nfcTagService.WriteNdef(kind, request.NfcPayloadText ?? string.Empty, request.NfcLanguage);
+            return new WorkerResponse
+            {
+                Success = true,
+                NfcWrite = result
+            };
+        }
+        catch (Exception exception)
+        {
+            return new WorkerResponse
+            {
+                Success = false,
+                Error = exception.Message
+            };
+        }
+    }
+
+    private WorkerResponse RestoreNfcImageCommand(WorkerRequest request)
+    {
+        try
+        {
+            NfcWriteResult result;
+            if (request.NfcRestoreFactory)
+            {
+                result = _nfcTagService.RestoreFactoryBackup();
+            }
+            else
+            {
+                if (string.IsNullOrWhiteSpace(request.NfcImageBase64))
+                {
+                    throw new ArgumentException("NFC image payload cannot be empty.");
+                }
+
+                var image = Convert.FromBase64String(request.NfcImageBase64);
+                result = _nfcTagService.RestoreImage(image);
+            }
+
+            return new WorkerResponse
+            {
+                Success = true,
+                NfcWrite = result
+            };
+        }
+        catch (Exception exception)
+        {
+            return new WorkerResponse
+            {
+                Success = false,
+                Error = exception.Message
+            };
+        }
     }
 
     private void LoadConfiguration()

@@ -1345,4 +1345,63 @@
   <data name="AutostartDescriptionText.Text" xml:space="preserve"><value>登录 Windows 时自动启动后台服务，与当前运行状态相互独立。</value></data>
   <data name="Settings.Messages.AutostartFailed.Title" xml:space="preserve"><value>无法更改开机自启设置</value></data>
   <data name="ConfigCardDescriptionText.Text" xml:space="preserve"><value>配置保存在本地 config.json 中，你可以随时打开配置文件夹或恢复默认设置。</value></data>
+  <data name="NfcItem.Content" xml:space="preserve"><value>NFC</value></data>
+  <data name="NfcDeviceCardTitleText.Text" xml:space="preserve"><value>内置 NFC 标签</value></data>
+  <data name="NfcRefreshButtonText.Text" xml:space="preserve"><value>刷新</value></data>
+  <data name="NfcHardwareLabelText.Text" xml:space="preserve"><value>硬件 (NTAG5332)</value></data>
+  <data name="NfcDriverLabelText.Text" xml:space="preserve"><value>驱动 (NTAG5Driver)</value></data>
+  <data name="NfcMappingLabelText.Text" xml:space="preserve"><value>存储映射</value></data>
+  <data name="NfcSafetyNoticeText.Text" xml:space="preserve"><value>NFC 侧只读保护仅限无线射频接口；I²C 侧严格只读写用户区 EEPROM 0x0000–0x01FE（2044 字节），绝不触碰配置区、锁定位或密码区。</value></data>
+  <data name="NfcReadCardTitleText.Text" xml:space="preserve"><value>当前标签内容</value></data>
+  <data name="NfcReadButtonText.Text" xml:space="preserve"><value>读取标签</value></data>
+  <data name="NfcUsedBytesLabelText.Text" xml:space="preserve"><value>已用空间</value></data>
+  <data name="NfcSha256LabelText.Text" xml:space="preserve"><value>SHA-256 摘要</value></data>
+  <data name="NfcWriteCardTitleText.Text" xml:space="preserve"><value>写入 NDEF 记录</value></data>
+  <data name="NfcWriteKindTextItem.Content" xml:space="preserve"><value>文本 (Text)</value></data>
+  <data name="NfcWriteKindUriItem.Content" xml:space="preserve"><value>网址 (URL)</value></data>
+  <data name="NfcWriteButtonText.Text" xml:space="preserve"><value>写入标签</value></data>
+  <data name="NfcBackupCardTitleText.Text" xml:space="preserve"><value>备份与恢复</value></data>
+  <data name="NfcExportButton.Content" xml:space="preserve"><value>导出 2044B 镜像</value></data>
+  <data name="NfcImportButton.Content" xml:space="preserve"><value>导入并恢复镜像</value></data>
+  <data name="NfcRestoreFactoryButton.Content" xml:space="preserve"><value>恢复首次备份（原厂镜像）</value></data>
+  <data name="NfcOpenBackupFolderButton.Content" xml:space="preserve"><value>备份文件夹</value></data>
+  <data name="Nfc.Summary.Empty" xml:space="preserve"><value>未解析到标准 NDEF 记录</value></data>
+  <data name="Nfc.Status.Detected" xml:space="preserve"><value>已检测到</value></data>
+  <data name="Nfc.Status.NotDetected" xml:space="preserve"><value>未检测到</value></data>
+  <data name="Nfc.Status.Running" xml:space="preserve"><value>运行中</value></data>
+  <data name="Nfc.Status.NotRunning" xml:space="preserve"><value>未运行</value></data>
+  <data name="Nfc.Status.ErrorTitle" xml:space="preserve"><value>NFC 状态检测失败</value></data>
+  <data name="Nfc.Mapping.SramMirror" xml:space="preserve"><value>SRAM 镜像 + EEPROM</value></data>
+  <data name="Nfc.Mapping.EepromOnly" xml:space="preserve"><value>EEPROM (0x0000–0x01FE)</value></data>
+  <data name="Nfc.Notice.StartService" xml:space="preserve"><value>请先启动管理员后台服务，再读取或修改内置 NFC 标签。</value></data>
+  <data name="Nfc.Notice.UnavailableTitle" xml:space="preserve"><value>未检测到内置 NFC 硬件或官方驱动</value></data>
+  <data name="Nfc.Notice.UnavailableBody" xml:space="preserve"><value>未检测到 ACPI\NTAG5332 设备或 NTAG5Driver 驱动服务。Meow Box 不捆绑也不替换原厂 NFC 驱动。</value></data>
+  <data name="Nfc.Read.Prompt" xml:space="preserve"><value>点击「读取标签」即可只读获取当前 2044 字节 NTAG5 用户区内容。</value></data>
+  <data name="Nfc.RecordKind.Text" xml:space="preserve"><value>文本</value></data>
+  <data name="Nfc.RecordKind.Uri" xml:space="preserve"><value>网址</value></data>
+  <data name="Nfc.RecordKind.Other" xml:space="preserve"><value>数据</value></data>
+  <data name="Nfc.Write.PlaceholderText" xml:space="preserve"><value>输入要写入 NFC 标签的文本内容</value></data>
+  <data name="Nfc.Write.PlaceholderUri" xml:space="preserve"><value>https://example.com</value></data>
+  <data name="Nfc.Write.ByteCountFormat" xml:space="preserve"><value>预计占用：{0} / {1} 字节</value></data>
+  <data name="Nfc.Backup.StatusWithFactory" xml:space="preserve"><value>已保留不可覆盖的原厂首次备份（本地共 {0} 份备份镜像）。</value></data>
+  <data name="Nfc.Backup.StatusNoFactory" xml:space="preserve"><value>尚未生成备份。首次写入前将自动留存原厂首次镜像（original-factory.bin）。</value></data>
+  <data name="Nfc.Confirm.Write.Title" xml:space="preserve"><value>确认写入内置 NFC 标签？</value></data>
+  <data name="Nfc.Confirm.Write.Body" xml:space="preserve"><value>写入前将自动备份当前 2044 字节标签镜像（首次写入会留存不可覆盖的原厂备份），随后仅差分写入用户区 0x0000–0x01FE 并在写后执行全量回读校验。</value></data>
+  <data name="Nfc.Confirm.Write.Primary" xml:space="preserve"><value>备份并写入</value></data>
+  <data name="Nfc.Confirm.Restore.Title" xml:space="preserve"><value>确认恢复 2044 字节镜像到 NFC 标签？</value></data>
+  <data name="Nfc.Confirm.Restore.Body" xml:space="preserve"><value>将先自动备份当前标签，再从 {0}（SHA-256：{1}）差分写入并全量回读校验。</value></data>
+  <data name="Nfc.Confirm.Restore.Primary" xml:space="preserve"><value>恢复镜像</value></data>
+  <data name="Nfc.Confirm.RestoreFactory.Title" xml:space="preserve"><value>确认恢复首次备份（原厂镜像）？</value></data>
+  <data name="Nfc.Confirm.RestoreFactory.Body" xml:space="preserve"><value>将把首次留存的 original-factory.bin 恢复到用户区 EEPROM 0x0000–0x01FE 并执行全量回读校验。</value></data>
+  <data name="Nfc.Confirm.RestoreFactory.Primary" xml:space="preserve"><value>恢复原厂镜像</value></data>
+  <data name="Nfc.Message.ReadSuccess.Title" xml:space="preserve"><value>标签读取成功</value></data>
+  <data name="Nfc.Message.ReadSuccess.Body" xml:space="preserve"><value>已只读读取用户区 0x0000–0x01FE 共 {0} 字节（已用 {1} 字节）。</value></data>
+  <data name="Nfc.Message.WriteSuccess.Title" xml:space="preserve"><value>写入完成并校验通过</value></data>
+  <data name="Nfc.Message.WriteSuccess.Body" xml:space="preserve"><value>已差分写入 {0} 个块，全量 2044 字节回读校验一致，并已自动保存备份。</value></data>
+  <data name="Nfc.Message.ExportSuccess.Title" xml:space="preserve"><value>镜像已导出</value></data>
+  <data name="Nfc.Message.RestoreSuccess.Title" xml:space="preserve"><value>镜像已恢复并校验通过</value></data>
+  <data name="Nfc.Error.ReadFailed" xml:space="preserve"><value>无法读取 NFC 标签。</value></data>
+  <data name="Nfc.Error.WriteFailed" xml:space="preserve"><value>无法写入 NFC 标签。</value></data>
+  <data name="Nfc.Error.RestoreFailed" xml:space="preserve"><value>无法恢复 NFC 标签镜像。</value></data>
+  <data name="Nfc.Error.InvalidImage" xml:space="preserve"><value>无效的 2044 字节 NFC 镜像</value></data>
 </root>

@@ -25,7 +25,7 @@ public sealed partial class MainWindow : Window
     private const int InitialHeight = 720;
     private const int MinimumWidth = 760;
     private const int MinimumHeight = 560;
-    private const double CompactBrandThresholdDip = 840d;
+    private const double CompactBrandThresholdDip = 880d;
     private const int GwlWndProc = -4;
     private const int WmGetMinMaxInfo = 0x0024;
     private const int DwmwaUseImmersiveDarkMode = 20;
@@ -41,6 +41,7 @@ public sealed partial class MainWindow : Window
         ["keyboard"] = typeof(MappingsPage),
         ["touchpad"] = typeof(TouchpadPage),
         ["battery"] = typeof(BatteryPage),
+        ["nfc"] = typeof(NfcPage),
         ["settings"] = typeof(SettingsPage)
     };
 
@@ -63,6 +64,7 @@ public sealed partial class MainWindow : Window
             ["keyboard"] = (NavMappingsButton, NavMappingsLabel, NavMappingsIndicator),
             ["touchpad"] = (NavTouchpadButton, NavTouchpadLabel, NavTouchpadIndicator),
             ["battery"] = (NavBatteryButton, NavBatteryLabel, NavBatteryIndicator),
+            ["nfc"] = (NavNfcButton, NavNfcLabel, NavNfcIndicator),
             ["settings"] = (NavSettingsButton, NavSettingsLabel, NavSettingsIndicator)
         };
 
@@ -109,6 +111,7 @@ public sealed partial class MainWindow : Window
         SetNavItemLabel("keyboard", ResourceStringService.GetString("MappingsItem.Content", "Keyboard"));
         SetNavItemLabel("touchpad", ResourceStringService.GetString("TouchpadItem.Content", "Touch"));
         SetNavItemLabel("battery", ResourceStringService.GetString("BatteryItem.Content", "Power"));
+        SetNavItemLabel("nfc", ResourceStringService.GetString("NfcItem.Content", "NFC"));
         SetNavItemLabel("settings", ResourceStringService.GetString("SettingsItem.Content", "Settings"));
     }
 
