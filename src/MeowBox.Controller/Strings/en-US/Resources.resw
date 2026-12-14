@@ -1307,4 +1307,24 @@
   </data>
   <data name="DecreaseValueButton.AutomationProperties.Name" xml:space="preserve"><value>Decrease value</value></data>
   <data name="IncreaseValueButton.AutomationProperties.Name" xml:space="preserve"><value>Increase value</value></data>
+  <data name="Tray.Menu.OpenController" xml:space="preserve"><value>Open Meow Box</value></data>
+  <data name="Tray.Menu.PauseRemapping" xml:space="preserve"><value>Pause remapping</value></data>
+  <data name="Tray.Menu.ResumeRemapping" xml:space="preserve"><value>Resume remapping</value></data>
+  <data name="Tray.Menu.ExitService" xml:space="preserve"><value>Exit service</value></data>
+  <data name="Tray.Status.Running" xml:space="preserve"><value>Running</value></data>
+  <data name="Tray.Status.Paused" xml:space="preserve"><value>Paused</value></data>
+  <data name="QuickHub.OpenController" xml:space="preserve"><value>Open App ↗</value></data>
+  <data name="QuickHub.PerformanceSection" xml:space="preserve"><value>Performance</value></data>
+  <data name="QuickHub.ChargingSection" xml:space="preserve"><value>Smart charging</value></data>
+  <data name="QuickHub.Mode.Silent" xml:space="preserve"><value>Silent</value></data>
+  <data name="QuickHub.Mode.Smart" xml:space="preserve"><value>Smart</value></data>
+  <data name="QuickHub.Mode.Extreme" xml:space="preserve"><value>Extreme</value></data>
+  <data name="QuickHub.Mode.BatterySaver" xml:space="preserve"><value>Saver</value></data>
+  <data name="QuickHub.Power.Ac" xml:space="preserve"><value>Plugged in</value></data>
+  <data name="QuickHub.Power.Battery" xml:space="preserve"><value>On battery</value></data>
+  <data name="QuickHub.HardwareUnavailable" xml:space="preserve"><value>Unavailable</value></data>
+  <data name="QuickHub.ChargeLimitFormat" xml:space="preserve"><value>Limit {0}%</value></data>
+  <data name="QuickHub.ChargeLimitOff" xml:space="preserve"><value>100% (Off)</value></data>
+  <data name="QuickHub.PauseButton" xml:space="preserve"><value>Pause remapping</value></data>
+  <data name="QuickHub.ResumeButton" xml:space="preserve"><value>Resume remapping</value></data>
 </root>

@@ -1307,4 +1307,24 @@
   </data>
   <data name="DecreaseValueButton.AutomationProperties.Name" xml:space="preserve"><value>减少数值</value></data>
   <data name="IncreaseValueButton.AutomationProperties.Name" xml:space="preserve"><value>增加数值</value></data>
+  <data name="Tray.Menu.OpenController" xml:space="preserve"><value>打开主窗口</value></data>
+  <data name="Tray.Menu.PauseRemapping" xml:space="preserve"><value>暂停映射</value></data>
+  <data name="Tray.Menu.ResumeRemapping" xml:space="preserve"><value>恢复映射</value></data>
+  <data name="Tray.Menu.ExitService" xml:space="preserve"><value>退出服务</value></data>
+  <data name="Tray.Status.Running" xml:space="preserve"><value>运行中</value></data>
+  <data name="Tray.Status.Paused" xml:space="preserve"><value>已暂停</value></data>
+  <data name="QuickHub.OpenController" xml:space="preserve"><value>打开主窗口 ↗</value></data>
+  <data name="QuickHub.PerformanceSection" xml:space="preserve"><value>性能模式</value></data>
+  <data name="QuickHub.ChargingSection" xml:space="preserve"><value>智能充电</value></data>
+  <data name="QuickHub.Mode.Silent" xml:space="preserve"><value>静谧</value></data>
+  <data name="QuickHub.Mode.Smart" xml:space="preserve"><value>智能</value></data>
+  <data name="QuickHub.Mode.Extreme" xml:space="preserve"><value>极限</value></data>
+  <data name="QuickHub.Mode.BatterySaver" xml:space="preserve"><value>省电</value></data>
+  <data name="QuickHub.Power.Ac" xml:space="preserve"><value>已接通电源</value></data>
+  <data name="QuickHub.Power.Battery" xml:space="preserve"><value>使用电池</value></data>
+  <data name="QuickHub.HardwareUnavailable" xml:space="preserve"><value>硬件不支持</value></data>
+  <data name="QuickHub.ChargeLimitFormat" xml:space="preserve"><value>上限 {0}%</value></data>
+  <data name="QuickHub.ChargeLimitOff" xml:space="preserve"><value>100% (关闭)</value></data>
+  <data name="QuickHub.PauseButton" xml:space="preserve"><value>暂停映射</value></data>
+  <data name="QuickHub.ResumeButton" xml:space="preserve"><value>恢复映射</value></data>
 </root>

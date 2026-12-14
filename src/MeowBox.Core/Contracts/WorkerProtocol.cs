@@ -26,6 +26,8 @@ public static class WorkerCommandType
     public const string SetPerformanceMode = "SetPerformanceMode";
     public const string SetChargeLimit = "SetChargeLimit";
     public const string PreviewOsd = "PreviewOsd";
+    public const string ShowQuickHub = "ShowQuickHub";
+    public const string HideQuickHub = "HideQuickHub";
     public const string AnnounceState = "AnnounceState";
 }
 

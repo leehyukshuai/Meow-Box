@@ -13,9 +13,14 @@ internal sealed class TrayIconService : IDisposable
     private const uint TpmReturnCommand = 0x0100;
     private const uint WmNull = 0x0000;
     private const int OpenControllerCommandId = 1001;
-    private const int ExitServiceCommandId = 1002;
+    private const int ToggleListeningCommandId = 1002;
+    private const int ExitServiceCommandId = 1003;
+    private const int MaxTooltipLength = 63;
 
     private readonly Action _openControllerCallback;
+    private readonly Action _toggleQuickHubCallback;
+    private readonly Action _toggleListeningCallback;
+    private readonly Func<bool> _isListeningProvider;
     private readonly Action _exitServiceCallback;
     private readonly PopupMenuWindow _popupMenuWindow = new();
     private readonly NotifyIcon _notifyIcon = new()
@@ -25,9 +30,17 @@ internal sealed class TrayIconService : IDisposable
 
     private Icon? _currentIcon;
 
-    public TrayIconService(Action openControllerCallback, Action exitServiceCallback)
+    public TrayIconService(
+        Action openControllerCallback,
+        Action toggleQuickHubCallback,
+        Action toggleListeningCallback,
+        Func<bool> isListeningProvider,
+        Action exitServiceCallback)
     {
         _openControllerCallback = openControllerCallback;
+        _toggleQuickHubCallback = toggleQuickHubCallback;
+        _toggleListeningCallback = toggleListeningCallback;
+        _isListeningProvider = isListeningProvider;
         _exitServiceCallback = exitServiceCallback;
         _notifyIcon.DoubleClick += (_, _) => _openControllerCallback();
         _notifyIcon.MouseUp += OnNotifyIconMouseUp;
@@ -53,6 +66,27 @@ internal sealed class TrayIconService : IDisposable
         _notifyIcon.Visible = visible;
     }
 
+    public void UpdateTooltip(bool isListening, string? performanceModeLabel)
+    {
+        var status = isListening
+            ? ResourceStringService.GetString("Tray.Status.Running", "Running")
+            : ResourceStringService.GetString("Tray.Status.Paused", "Paused");
+
+        var text = isListening && !string.IsNullOrWhiteSpace(performanceModeLabel)
+            ? $"Meow Box · {status} · {performanceModeLabel}"
+            : $"Meow Box · {status}";
+
+        if (text.Length > MaxTooltipLength)
+        {
+            text = text[..(MaxTooltipLength - 1)] + "…";
+        }
+
+        if (!string.Equals(_notifyIcon.Text, text, StringComparison.Ordinal))
+        {
+            _notifyIcon.Text = text;
+        }
+    }
+
     public void Dispose()
     {
         _notifyIcon.Visible = false;
@@ -64,12 +98,21 @@ internal sealed class TrayIconService : IDisposable
 
     private void OnNotifyIconMouseUp(object? sender, MouseEventArgs eventArgs)
     {
-        if (!_notifyIcon.Visible || eventArgs.Button != MouseButtons.Right)
+        if (!_notifyIcon.Visible)
         {
             return;
         }
 
-        ShowNativeContextMenu();
+        if (eventArgs.Button == MouseButtons.Left)
+        {
+            _toggleQuickHubCallback();
+            return;
+        }
+
+        if (eventArgs.Button == MouseButtons.Right)
+        {
+            ShowNativeContextMenu();
+        }
     }
 
     private void ShowNativeContextMenu()
@@ -82,9 +125,17 @@ internal sealed class TrayIconService : IDisposable
 
         try
         {
-            _ = AppendMenu(menuHandle, MfString, OpenControllerCommandId, "Open Controller");
+            var isListening = _isListeningProvider();
+            var openLabel = ResourceStringService.GetString("Tray.Menu.OpenController", "Open Meow Box");
+            var toggleLabel = isListening
+                ? ResourceStringService.GetString("Tray.Menu.PauseRemapping", "Pause remapping")
+                : ResourceStringService.GetString("Tray.Menu.ResumeRemapping", "Resume remapping");
+            var exitLabel = ResourceStringService.GetString("Tray.Menu.ExitService", "Exit service");
+
+            _ = AppendMenu(menuHandle, MfString, OpenControllerCommandId, openLabel);
+            _ = AppendMenu(menuHandle, MfString, ToggleListeningCommandId, toggleLabel);
             _ = AppendMenu(menuHandle, MfSeparator, 0, null);
-            _ = AppendMenu(menuHandle, MfString, ExitServiceCommandId, "Exit Service");
+            _ = AppendMenu(menuHandle, MfString, ExitServiceCommandId, exitLabel);
 
             var ownerHandle = _popupMenuWindow.Handle;
             _ = SetForegroundWindow(ownerHandle);
@@ -102,6 +153,9 @@ internal sealed class TrayIconService : IDisposable
             {
                 case OpenControllerCommandId:
                     _openControllerCallback();
+                    break;
+                case ToggleListeningCommandId:
+                    _toggleListeningCallback();
                     break;
                 case ExitServiceCommandId:
                     _notifyIcon.Visible = false;

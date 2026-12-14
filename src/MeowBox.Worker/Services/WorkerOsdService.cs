@@ -50,7 +50,7 @@ internal sealed class WorkerOsdService : IDisposable
         }
     }
 
-    private bool ResolveDarkTheme(string? themePreference)
+    public bool ResolveDarkTheme(string? themePreference)
     {
         return themePreference switch
         {

@@ -40,6 +40,7 @@ internal sealed class WorkerHost : IDisposable
     private FileSystemWatcher? _configWatcher;
     private WmiEventMonitor? _wmiMonitor;
     private TrayIconService? _trayIconService;
+    private TrayQuickHubForm? _quickHubForm;
     private WorkerOsdService? _osdService;
     private AppConfiguration _configuration = AppConfiguration.CreateDefault();
     private IReadOnlyList<KeyDefinitionConfiguration> _runtimeKeys = [];
@@ -48,6 +49,8 @@ internal sealed class WorkerHost : IDisposable
     private string? _resolvedControllerPath;
     private string _stateMessage = "Starting worker";
     private volatile bool _interactiveShellReady;
+    private volatile bool _manualDcPerformanceOverride;
+    private bool? _lastKnownAcPowered;
     private int _batteryAutomationTickInProgress;
     private int _batteryStateRestoreInProgress;
     private int _lastSyncedBatteryModeOnDcThresholdPercent = int.MinValue;
@@ -219,6 +222,7 @@ internal sealed class WorkerHost : IDisposable
         _touchpadInputService.StateChanged -= OnTouchpadStateChanged;
         _touchpadStreamServer.Dispose();
         _touchpadInputService.Dispose();
+        _quickHubForm?.Dispose();
         _trayIconService?.Dispose();
         _osdService?.Dispose();
         _shellReadyCancellation.Dispose();
@@ -242,6 +246,8 @@ internal sealed class WorkerHost : IDisposable
             WorkerCommandType.SetPerformanceMode => Task.FromResult(SetPerformanceMode(request)),
             WorkerCommandType.SetChargeLimit => Task.FromResult(SetChargeLimit(request)),
             WorkerCommandType.PreviewOsd => Task.FromResult(PreviewOsd(request)),
+            WorkerCommandType.ShowQuickHub => Task.FromResult(ShowQuickHubCommand()),
+            WorkerCommandType.HideQuickHub => Task.FromResult(HideQuickHubCommand()),
             WorkerCommandType.ReloadConfig => Task.FromResult(ReloadConfig()),
             WorkerCommandType.AnnounceState => Task.FromResult(AnnounceState()),
             WorkerCommandType.StopWorker => Task.FromResult(StopWorker()),
@@ -262,7 +268,15 @@ internal sealed class WorkerHost : IDisposable
 
         if (e.Mode == PowerModes.StatusChange)
         {
+            var isAcPowered = _windowsPowerModeService.IsAcPowered();
+            if (_lastKnownAcPowered != isAcPowered)
+            {
+                _lastKnownAcPowered = isAcPowered;
+                _manualDcPerformanceOverride = false;
+            }
+
             ScheduleBatteryAutomationEvaluation();
+            RefreshTrayAndQuickHubUi();
             return;
         }
 
@@ -386,6 +400,34 @@ internal sealed class WorkerHost : IDisposable
         return new WorkerResponse
         {
             Success = true
+        };
+    }
+
+    private WorkerResponse ShowQuickHubCommand()
+    {
+        if (Volatile.Read(ref _disposed) == 0)
+        {
+            _syncContext.Post(_ => ShowQuickHub(), null);
+        }
+
+        return new WorkerResponse
+        {
+            Success = true,
+            Status = BuildStatus()
+        };
+    }
+
+    private WorkerResponse HideQuickHubCommand()
+    {
+        if (Volatile.Read(ref _disposed) == 0)
+        {
+            _syncContext.Post(_ => _quickHubForm?.HideHub(recordDeactivate: false), null);
+        }
+
+        return new WorkerResponse
+        {
+            Success = true,
+            Status = BuildStatus()
         };
     }
 
@@ -950,6 +992,7 @@ internal sealed class WorkerHost : IDisposable
             _configuration.Preferences.PerformanceModeCycleKeys);
 
         if (!state.IsAcPowered &&
+            !_manualDcPerformanceOverride &&
             shouldUseBatteryModeOnDc &&
             !string.Equals(normalizedSelectedModeKey, BatteryControlCatalog.Battery, StringComparison.OrdinalIgnoreCase))
         {
@@ -1322,13 +1365,16 @@ internal sealed class WorkerHost : IDisposable
 
     private void PersistPreferredPerformanceSelection(string selectedModeKey)
     {
+        Interlocked.Exchange(ref _suppressWatcherReloadUntilTicks, DateTime.UtcNow.AddMilliseconds(WatcherReloadSuppressMs).Ticks);
         _configuration.Preferences.PreferredPerformanceModeKey =
             BatteryControlCatalog.NormalizeSelectedPerformanceModeKey(selectedModeKey);
         _configService.Save(_configuration);
+        RefreshTrayAndQuickHubUi();
     }
 
     private void NotifyControllerAboutBatteryMutation()
     {
+        RefreshTrayAndQuickHubUi();
         _ = NotifyControllerAsync(WorkerNotificationType.Started);
         _ = Task.Run(RefreshBatteryStateAfterMutationAsync);
     }
@@ -1380,8 +1426,216 @@ internal sealed class WorkerHost : IDisposable
 
     private TrayIconService GetTrayIconService()
     {
-        _trayIconService ??= new TrayIconService(OpenController, RequestHardExit);
+        _trayIconService ??= new TrayIconService(
+            OpenController,
+            ToggleQuickHub,
+            ToggleListeningFromTray,
+            () => _configuration.Preferences.IsListening,
+            RequestHardExit);
         return _trayIconService;
+    }
+
+    private TrayQuickHubForm GetQuickHubForm()
+    {
+        _quickHubForm ??= new TrayQuickHubForm(
+            OpenController,
+            SelectPerformanceModeFromQuickHub,
+            SelectChargeLimitFromQuickHub,
+            ToggleListeningFromTray);
+        return _quickHubForm;
+    }
+
+    private TrayQuickHubState BuildQuickHubState()
+    {
+        BatteryControlState? battery = null;
+        try
+        {
+            if (_batteryControlService.TryGetCachedState(out var cached))
+            {
+                battery = DecorateBatteryState(cached);
+            }
+        }
+        catch
+        {
+        }
+
+        var darkTheme = GetOsdService().ResolveDarkTheme(_configuration.Theme);
+        return new TrayQuickHubState(_configuration.Preferences.IsListening, darkTheme, battery);
+    }
+
+    private void RefreshBatteryForQuickHubAsync()
+    {
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                _ = DecorateBatteryState(_batteryControlService.QueryState());
+                RefreshTrayAndQuickHubUi();
+            }
+            catch
+            {
+            }
+        });
+    }
+
+    private void ToggleQuickHub()
+    {
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            return;
+        }
+
+        try
+        {
+            var hub = GetQuickHubForm();
+            var wasVisible = hub.Visible;
+            hub.ToggleFromTray(BuildQuickHubState());
+            if (!wasVisible && hub.Visible)
+            {
+                RefreshBatteryForQuickHubAsync();
+            }
+        }
+        catch (Exception exception)
+        {
+            _stateMessage = exception.Message;
+        }
+    }
+
+    private void ShowQuickHub()
+    {
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            return;
+        }
+
+        try
+        {
+            var hub = GetQuickHubForm();
+            hub.ShowAtWorkingAreaCorner(BuildQuickHubState());
+            RefreshBatteryForQuickHubAsync();
+        }
+        catch (Exception exception)
+        {
+            _stateMessage = exception.Message;
+        }
+    }
+
+    private void SelectPerformanceModeFromQuickHub(string modeKey)
+    {
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            return;
+        }
+
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                if (!_windowsPowerModeService.IsAcPowered())
+                {
+                    _manualDcPerformanceOverride = !string.Equals(modeKey, BatteryControlCatalog.Battery, StringComparison.OrdinalIgnoreCase);
+                }
+
+                var (_, actionOsd) = ApplyPerformanceMode(modeKey);
+                if (actionOsd is not null)
+                {
+                    ShowActionOsd(actionOsd);
+                }
+
+                NotifyControllerAboutBatteryMutation();
+            }
+            catch (Exception exception)
+            {
+                _stateMessage = exception.Message;
+            }
+        });
+    }
+
+    private void SelectChargeLimitFromQuickHub(int percent)
+    {
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            return;
+        }
+
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                _ = DecorateBatteryState(_batteryControlService.SetChargeLimitPercentFast(percent));
+                NotifyControllerAboutBatteryMutation();
+            }
+            catch (Exception exception)
+            {
+                _stateMessage = exception.Message;
+            }
+        });
+    }
+
+    private void ToggleListeningFromTray()
+    {
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            return;
+        }
+
+        try
+        {
+            Interlocked.Exchange(ref _suppressWatcherReloadUntilTicks, DateTime.UtcNow.AddMilliseconds(WatcherReloadSuppressMs).Ticks);
+            _configuration.Preferences.IsListening = !_configuration.Preferences.IsListening;
+            _configService.Save(_configuration);
+            RefreshTrayAndQuickHubUi();
+            _ = NotifyControllerAsync(WorkerNotificationType.Started);
+        }
+        catch (Exception exception)
+        {
+            _stateMessage = exception.Message;
+        }
+    }
+
+    private void RefreshTrayAndQuickHubUi()
+    {
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            return;
+        }
+
+        _syncContext.Post(_ =>
+        {
+            if (Volatile.Read(ref _disposed) != 0)
+            {
+                return;
+            }
+
+            try
+            {
+                var isListening = _configuration.Preferences.IsListening;
+                string? modeLabel = null;
+                BatteryControlState? battery = null;
+                if (_batteryControlService.TryGetCachedState(out var cached))
+                {
+                    battery = DecorateBatteryState(cached);
+                    if (battery.Supported)
+                    {
+                        modeLabel = BatteryControlCatalog.GetSelectedPerformanceModeLabel(battery.SelectedPerformanceModeKey);
+                    }
+                }
+                else
+                {
+                    modeLabel = BatteryControlCatalog.GetSelectedPerformanceModeLabel(_configuration.Preferences.PreferredPerformanceModeKey);
+                }
+
+                _trayIconService?.UpdateTooltip(isListening, modeLabel);
+                if (_quickHubForm is { IsDisposed: false, Visible: true })
+                {
+                    var darkTheme = GetOsdService().ResolveDarkTheme(_configuration.Theme);
+                    _quickHubForm.ApplyState(new TrayQuickHubState(isListening, darkTheme, battery ?? BuildQuickHubState().Battery));
+                }
+            }
+            catch
+            {
+            }
+        }, null);
     }
 
     private void ApplyTrayIconVisibility()
@@ -1394,10 +1648,13 @@ internal sealed class WorkerHost : IDisposable
 
         if (_configuration.Preferences.ShowTrayIcon)
         {
-            GetTrayIconService().SetVisible(true);
+            var tray = GetTrayIconService();
+            tray.SetVisible(true);
+            RefreshTrayAndQuickHubUi();
             return;
         }
 
+        _quickHubForm?.HideHub(recordDeactivate: false);
         _trayIconService?.SetVisible(false);
     }
 
