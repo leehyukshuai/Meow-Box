@@ -1,4 +1,5 @@
-﻿using System.IO.Pipes;
+﻿using System.Collections.Concurrent;
+using System.IO.Pipes;
 using System.Text.Json;
 using MeowBox.Core.Contracts;
 
@@ -13,7 +14,8 @@ internal sealed class WorkerPipeServer : IDisposable
 
     private readonly Func<WorkerRequest, Task<WorkerResponse>> _handler;
     private readonly CancellationTokenSource _cancellationTokenSource = new();
-    private readonly List<Task> _connections = new();
+    private readonly ConcurrentDictionary<Task, byte> _connections = new();
+    private int _disposed;
 
     public WorkerPipeServer(Func<WorkerRequest, Task<WorkerResponse>> handler)
     {
@@ -23,14 +25,28 @@ internal sealed class WorkerPipeServer : IDisposable
 
     public void Dispose()
     {
-        _cancellationTokenSource.Cancel();
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+
         try
         {
-            Task.WaitAll(_connections.ToArray(), TimeSpan.FromSeconds(2));
+            _cancellationTokenSource.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+
+        try
+        {
+            Task.WaitAll(_connections.Keys.ToArray(), TimeSpan.FromMilliseconds(250));
         }
         catch
         {
         }
+
+        _cancellationTokenSource.Dispose();
     }
 
     private async Task AcceptLoopAsync(CancellationToken cancellationToken)
@@ -49,19 +65,21 @@ internal sealed class WorkerPipeServer : IDisposable
 
             try
             {
-                await server.WaitForConnectionAsync(cancellationToken);
+                await server.WaitForConnectionAsync(cancellationToken).ConfigureAwait(false);
                 var task = HandleConnectionAsync(server, cancellationToken);
-                _connections.Add(task);
-                _ = task.ContinueWith(_ => _connections.Remove(task), TaskScheduler.Default);
+                _connections.TryAdd(task, 0);
+                _ = task.ContinueWith(
+                    static (completed, state) => ((ConcurrentDictionary<Task, byte>)state!).TryRemove(completed, out _),
+                    _connections,
+                    TaskScheduler.Default);
             }
             catch (Exception exception)
             {
+                server.Dispose();
                 if (exception is OperationCanceledException && cancellationToken.IsCancellationRequested)
                 {
                     break;
                 }
-
-                server.Dispose();
             }
         }
     }

@@ -18,15 +18,16 @@ internal sealed class ControllerPipeClient
             await using var client = new NamedPipeClientStream(".", ControllerPipeConstants.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
             using var linkedCancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             linkedCancellationTokenSource.CancelAfter(connectTimeoutMs);
+            var token = linkedCancellationTokenSource.Token;
 
-            await client.ConnectAsync(linkedCancellationTokenSource.Token);
+            await client.ConnectAsync(token).ConfigureAwait(false);
 
             using var reader = new StreamReader(client);
             await using var writer = new StreamWriter(client) { AutoFlush = true };
 
             var payload = JsonSerializer.Serialize(notification, JsonOptions);
-            await writer.WriteLineAsync(payload);
-            var ackJson = await reader.ReadLineAsync(cancellationToken);
+            await writer.WriteLineAsync(payload.AsMemory(), token).ConfigureAwait(false);
+            var ackJson = await reader.ReadLineAsync(token).ConfigureAwait(false);
             if (string.IsNullOrWhiteSpace(ackJson))
             {
                 return false;

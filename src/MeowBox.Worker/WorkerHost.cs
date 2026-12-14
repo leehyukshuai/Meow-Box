@@ -162,12 +162,28 @@ internal sealed class WorkerHost : IDisposable
 
     private bool EnsureInteractiveShellReadyForUi(int timeoutMs)
     {
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            return false;
+        }
+
         if (_interactiveShellReady)
         {
             return true;
         }
 
-        if (!WaitForInteractiveShellReady(timeoutMs, _shellReadyCancellation.Token))
+        try
+        {
+            if (!WaitForInteractiveShellReady(timeoutMs, _shellReadyCancellation.Token))
+            {
+                return false;
+            }
+        }
+        catch (ObjectDisposedException)
+        {
+            return false;
+        }
+        catch (OperationCanceledException)
         {
             return false;
         }
@@ -281,7 +297,7 @@ internal sealed class WorkerHost : IDisposable
             return;
         }
 
-        NotifyControllerAsync(WorkerNotificationType.Stopped).GetAwaiter().GetResult();
+        NotifyControllerAsync(WorkerNotificationType.Stopped, connectTimeoutMs: 250).GetAwaiter().GetResult();
     }
 
     private WorkerResponse SetPerformanceMode(WorkerRequest request)
@@ -340,7 +356,11 @@ internal sealed class WorkerHost : IDisposable
 
     private WorkerResponse StopWorker()
     {
-        _syncContext.Post(_ => _exitCallback(), null);
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(25).ConfigureAwait(false);
+            _syncContext.Post(_ => _exitCallback(), null);
+        });
         return new WorkerResponse
         {
             Success = true
@@ -1291,13 +1311,15 @@ internal sealed class WorkerHost : IDisposable
         }
     }
 
-    private async Task NotifyControllerAsync(string notificationType)
+    private async Task NotifyControllerAsync(string notificationType, int connectTimeoutMs = 1200)
     {
-        await _controllerPipeClient.SendAsync(new WorkerNotification
-        {
-            Type = notificationType,
-            Status = BuildStatus()
-        });
+        await _controllerPipeClient.SendAsync(
+            new WorkerNotification
+            {
+                Type = notificationType,
+                Status = BuildStatus()
+            },
+            connectTimeoutMs).ConfigureAwait(false);
     }
 
     private static string BuildEventSummary(InputEvent inputEvent)

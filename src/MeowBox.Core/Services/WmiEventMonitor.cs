@@ -86,7 +86,10 @@ public sealed class WmiEventMonitor : IDisposable
 
     public void Dispose()
     {
-        foreach (var watcher in _watchers.ToArray())
+        var watchers = _watchers.ToArray();
+        _watchers.Clear();
+
+        Parallel.ForEach(watchers, static watcher =>
         {
             try
             {
@@ -96,10 +99,14 @@ public sealed class WmiEventMonitor : IDisposable
             {
             }
 
-            watcher.Dispose();
-        }
-
-        _watchers.Clear();
+            try
+            {
+                watcher.Dispose();
+            }
+            catch
+            {
+            }
+        });
     }
 
     private static InputEvent? Convert(string className, ManagementBaseObject? wmiEvent)
