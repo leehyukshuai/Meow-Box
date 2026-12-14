@@ -23,6 +23,8 @@ internal sealed class TouchpadInputService : NativeWindow, IDisposable
     private readonly Dictionary<nint, RawInputDeviceSnapshot> _deviceCache = [];
     private static readonly RawInputDeviceSnapshot FallbackTouchpadDevice = new(0, 0x0D, 0x05, "Precision touchpad", string.Empty, true);
     private readonly System.Threading.Timer _staleStateTimer;
+    private readonly System.Threading.Timer _longPressTimer;
+    private bool _longPressTimerArmed;
 
     private TouchpadTrackingContext _context = new();
     private TouchpadLiveStateSnapshot _latestState = new()
@@ -64,7 +66,8 @@ internal sealed class TouchpadInputService : NativeWindow, IDisposable
         });
 
         RegisterTouchpadRawInput();
-        _staleStateTimer = new System.Threading.Timer(OnStaleStateTimerTick, null, 50, 50);
+        _staleStateTimer = new System.Threading.Timer(OnStaleStateTimerTick, null, Timeout.Infinite, Timeout.Infinite);
+        _longPressTimer = new System.Threading.Timer(OnLongPressTimerTick, null, Timeout.Infinite, Timeout.Infinite);
     }
 
     public event EventHandler<TouchpadGestureTriggerEventArgs>? GestureTriggered;
@@ -131,13 +134,19 @@ internal sealed class TouchpadInputService : NativeWindow, IDisposable
 
     public void Dispose()
     {
-        if (_disposed)
+        lock (_sync)
         {
-            return;
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            _longPressTimerArmed = false;
+            _staleStateTimer.Dispose();
+            _longPressTimer.Dispose();
         }
 
-        _disposed = true;
-        _staleStateTimer.Dispose();
         UninstallMouseHook();
         DestroyHandle();
     }
@@ -357,6 +366,8 @@ internal sealed class TouchpadInputService : NativeWindow, IDisposable
                 ContactCount = parsed.ContactCount,
                 Contacts = contacts
             };
+
+            UpdateStaleTimerLocked();
         }
 
         if (gestureTriggered is not null)
@@ -372,13 +383,95 @@ internal sealed class TouchpadInputService : NativeWindow, IDisposable
         StateChanged?.Invoke(this, GetLatestState());
     }
 
+    private void UpdateStaleTimerLocked()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        var hasActiveState = _latestState.HasInteraction ||
+                             _latestState.ButtonPressed ||
+                             _latestState.DeepPressed ||
+                             _latestState.Pressure > 0 ||
+                             _latestState.ContactCount > 0 ||
+                             _latestState.Contacts.Count > 0;
+        _staleStateTimer.Change(
+            hasActiveState ? (int)StaleInteractionTimeout.TotalMilliseconds : Timeout.Infinite,
+            Timeout.Infinite);
+    }
+
+    private void ArmLongPressTimerLocked()
+    {
+        if (_disposed || _longPressTimerArmed)
+        {
+            return;
+        }
+
+        _longPressTimerArmed = true;
+        _longPressTimer.Change(_longPressDurationMs, Timeout.Infinite);
+    }
+
+    private void DisarmLongPressTimerLocked()
+    {
+        if (!_longPressTimerArmed)
+        {
+            return;
+        }
+
+        _longPressTimerArmed = false;
+        if (!_disposed)
+        {
+            _longPressTimer.Change(Timeout.Infinite, Timeout.Infinite);
+        }
+    }
+
+    private void OnLongPressTimerTick(object? state)
+    {
+        TouchpadGestureTriggerEventArgs? triggered = null;
+
+        lock (_sync)
+        {
+            if (_disposed || !_longPressTimerArmed)
+            {
+                return;
+            }
+
+            _longPressTimerArmed = false;
+            var now = DateTimeOffset.UtcNow;
+            if (string.IsNullOrWhiteSpace(_context.SessionRegionId) ||
+                _context.GestureSessionPhase != TouchpadGestureSessionPhase.Tracking ||
+                _context.LongPressStartedAt == default ||
+                now - _context.LongPressStartedAt < TimeSpan.FromMilliseconds(_longPressDurationMs - 15))
+            {
+                UpdateStaleTimerLocked();
+                return;
+            }
+
+            _context.GestureSessionPhase = TouchpadGestureSessionPhase.Triggered;
+            _context.LongPressStartedAt = default;
+            triggered = new TouchpadGestureTriggerEventArgs(
+                TouchpadGestureTriggerKind.LongPress,
+                _context.SessionRegionId,
+                _context.StartX,
+                _context.StartY,
+                _context.LastPressure);
+            UpdateStaleTimerLocked();
+        }
+
+        if (triggered is not null)
+        {
+            GestureTriggered?.Invoke(this, triggered);
+        }
+    }
+
     private void OnStaleStateTimerTick(object? state)
     {
         TouchpadLiveStateSnapshot? snapshotToBroadcast = null;
 
         lock (_sync)
         {
-            if (_lastFrameAt == default)
+            if (_disposed || _lastFrameAt == default || _longPressTimerArmed)
             {
                 return;
             }
@@ -386,6 +479,8 @@ internal sealed class TouchpadInputService : NativeWindow, IDisposable
             var now = DateTimeOffset.UtcNow;
             if (now - _lastFrameAt < StaleInteractionTimeout)
             {
+                var remainingMs = Math.Max(10, (int)Math.Ceiling((StaleInteractionTimeout - (now - _lastFrameAt)).TotalMilliseconds));
+                _staleStateTimer.Change(remainingMs, Timeout.Infinite);
                 return;
             }
 
@@ -675,6 +770,7 @@ internal sealed class TouchpadInputService : NativeWindow, IDisposable
             _context.DeepPressed = true;
             _context.GestureSessionPhase = TouchpadGestureSessionPhase.Triggered;
             _context.LongPressStartedAt = default;
+            DisarmLongPressTimerLocked();
             _context.DeepCandidateFrames = deepCandidateFrames;
             return new TouchpadGestureTriggerEventArgs(
                 TouchpadGestureTriggerKind.DeepPress,
@@ -698,12 +794,15 @@ internal sealed class TouchpadInputService : NativeWindow, IDisposable
                 pressure >= lightPressThreshold)
             {
                 _context.LongPressStartedAt = timestamp;
+                ArmLongPressTimerLocked();
             }
 
             if (_context.LongPressStartedAt != default &&
                 timestamp - _context.LongPressStartedAt >= TimeSpan.FromMilliseconds(_longPressDurationMs))
             {
                 _context.GestureSessionPhase = TouchpadGestureSessionPhase.Triggered;
+                _context.LongPressStartedAt = default;
+                DisarmLongPressTimerLocked();
                 _context.DeepCandidateFrames = deepCandidateFrames;
                 return new TouchpadGestureTriggerEventArgs(
                     TouchpadGestureTriggerKind.LongPress,
@@ -712,6 +811,10 @@ internal sealed class TouchpadInputService : NativeWindow, IDisposable
                     _context.StartY,
                     pressure);
             }
+        }
+        else
+        {
+            DisarmLongPressTimerLocked();
         }
 
         _context.DeepCandidateFrames = deepCandidateFrames;
@@ -852,6 +955,7 @@ internal sealed class TouchpadInputService : NativeWindow, IDisposable
         _context.PressStartPressure = 0;
         _context.DeepPressed = false;
         _context.LongPressStartedAt = default;
+        DisarmLongPressTimerLocked();
         _context.DeepCandidateFrames = 0;
         _context.SessionRegionId = null;
         _context.StartX = 0;

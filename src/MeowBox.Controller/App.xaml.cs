@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using Microsoft.UI.Xaml;
 using MeowBox.Controller.Services;
 using MeowBox.Core.Models;
@@ -11,6 +12,8 @@ namespace MeowBox.Controller;
 public partial class App : Application
 {
     private const string SingleInstanceKey = "MeowBox.Controller";
+    private static readonly object CrashLogSync = new();
+    private static int _crashHandlersRegistered;
     private static bool _pendingWindowActivation;
     private static AppInstance? _currentInstance;
 
@@ -22,6 +25,7 @@ public partial class App : Application
 
     public App()
     {
+        RegisterCrashHandlers();
         ApplyStoredLanguagePreference();
         Controller = new MeowBoxController();
         InitializeComponent();
@@ -119,6 +123,7 @@ public partial class App : Application
             }
 
             App.Controller.Initialize(App.MainWindow);
+            _ = App.Controller.GetInstalledAppsAsync();
             App.MainWindow.PresentToFront();
             if (_pendingWindowActivation)
             {
@@ -170,5 +175,90 @@ public partial class App : Application
     private static void OnActivated(object? sender, AppActivationArguments args)
     {
         RequestWindowActivation();
+    }
+
+    private void RegisterCrashHandlers()
+    {
+        if (Interlocked.Exchange(ref _crashHandlersRegistered, 1) != 0)
+        {
+            return;
+        }
+
+        UnhandledException += OnAppUnhandledException;
+        AppDomain.CurrentDomain.UnhandledException += OnDomainUnhandledException;
+        TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
+    }
+
+    private static void OnAppUnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e)
+    {
+        WriteCrashLog("Application.UnhandledException", e.Exception, e.Message, isTerminating: null);
+    }
+
+    private static void OnDomainUnhandledException(object sender, System.UnhandledExceptionEventArgs e)
+    {
+        WriteCrashLog(
+            "AppDomain.UnhandledException",
+            e.ExceptionObject as Exception,
+            e.ExceptionObject is Exception ? null : e.ExceptionObject?.ToString(),
+            e.IsTerminating);
+    }
+
+    private static void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
+    {
+        WriteCrashLog("TaskScheduler.UnobservedTaskException", e.Exception, null, isTerminating: false);
+    }
+
+    private static void WriteCrashLog(string source, Exception? exception, string? fallbackMessage, bool? isTerminating)
+    {
+        try
+        {
+            var directory = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "MeowBox");
+            Directory.CreateDirectory(directory);
+            var logPath = Path.Combine(directory, "crash.log");
+
+            var builder = new StringBuilder();
+            builder.AppendLine("========================================");
+            builder.Append("Timestamp: ").AppendLine(DateTimeOffset.Now.ToString("O"));
+            builder.Append("Source: ").AppendLine(source);
+            if (isTerminating.HasValue)
+            {
+                builder.Append("IsTerminating: ").AppendLine(isTerminating.Value.ToString());
+            }
+
+            if (exception is null)
+            {
+                builder.Append("Message: ").AppendLine(string.IsNullOrWhiteSpace(fallbackMessage) ? "(none)" : fallbackMessage);
+            }
+            else
+            {
+                var depth = 0;
+                for (var current = exception; current is not null && depth < 16; current = current.InnerException, depth++)
+                {
+                    var prefix = depth == 0 ? string.Empty : $"[Inner #{depth}] ";
+                    builder.Append(prefix).Append("Type: ").AppendLine(current.GetType().FullName);
+                    builder.Append(prefix).Append("HResult: 0x").AppendLine(current.HResult.ToString("X8"));
+                    builder.Append(prefix).Append("Message: ").AppendLine(current.Message);
+                    builder.Append(prefix).AppendLine("StackTrace:");
+                    builder.AppendLine(string.IsNullOrWhiteSpace(current.StackTrace) ? "  (no stack trace)" : current.StackTrace);
+                }
+
+                if (!string.IsNullOrWhiteSpace(fallbackMessage) &&
+                    !string.Equals(fallbackMessage, exception.Message, StringComparison.Ordinal))
+                {
+                    builder.Append("AdditionalMessage: ").AppendLine(fallbackMessage);
+                }
+            }
+
+            lock (CrashLogSync)
+            {
+                File.AppendAllText(logPath, builder.ToString(), new UTF8Encoding(false));
+            }
+        }
+        catch
+        {
+            // Crash logging must never throw a secondary exception.
+        }
     }
 }

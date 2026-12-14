@@ -25,6 +25,29 @@ internal static class Program
             return;
         }
 
+        if (args is ["--enable-startup" or "--disable-startup" or "--register-runtime"])
+        {
+            try
+            {
+                var autostartService = new AutostartService();
+                var workerPath = Environment.ProcessPath!;
+                if (args[0] == "--register-runtime")
+                {
+                    autostartService.EnsureElevatedRuntimeTask(workerPath);
+                }
+                else
+                {
+                    autostartService.SetEnabled(args[0] == "--enable-startup", workerPath, preferPriorityStartup: true);
+                }
+            }
+            catch
+            {
+                Environment.ExitCode = 1;
+            }
+
+            return;
+        }
+
         using var mutex = new Mutex(true, "MeowBox.Worker.SingleInstance", out var createdNew);
         if (!createdNew)
         {

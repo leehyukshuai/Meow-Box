@@ -1,8 +1,10 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Security;
+using System.Security.Principal;
 using System.Text;
-using System.Text.Json;
+using System.Xml.Linq;
 using Microsoft.Win32;
 
 namespace MeowBox.Core.Services;
@@ -15,6 +17,8 @@ public sealed class AutostartService
     private const string ScheduledTaskName = "MeowBoxWorker";
     private const string ElevatedRuntimeTaskName = "MeowBoxWorker.Runtime";
     private const string HeadlessArguments = "--headless";
+    private const int ErrorFileNotFound = unchecked((int)0x80070002);
+    private const int SchedSNotRunning = unchecked((int)0x8004130B);
     private static readonly TimeSpan StartupModeCacheDuration = TimeSpan.FromSeconds(10);
 
     private readonly object _startupModeCacheLock = new();
@@ -48,13 +52,8 @@ public sealed class AutostartService
     {
         if (!enabled)
         {
-            var startupMode = GetStartupMode();
+            DeleteScheduledTask(workerExecutablePath);
             DeleteStartupShortcut();
-            if (startupMode == StartupRegistrationMode.ScheduledTask)
-            {
-                DeleteScheduledTask();
-            }
-
             RemoveRunEntry();
             SetCachedStartupMode(StartupRegistrationMode.Disabled);
             return;
@@ -73,20 +72,15 @@ public sealed class AutostartService
 
         if (preferPriorityStartup)
         {
-            CreateScheduledTask(fullWorkerExecutablePath);
+            RegisterTask(ScheduledTaskName, fullWorkerExecutablePath);
             DeleteStartupShortcut();
             RemoveRunEntry();
             SetCachedStartupMode(StartupRegistrationMode.ScheduledTask);
             return;
         }
 
-        var existingStartupMode = GetStartupMode();
+        DeleteScheduledTask(fullWorkerExecutablePath);
         CreateStartupShortcut(fullWorkerExecutablePath);
-        if (existingStartupMode == StartupRegistrationMode.ScheduledTask)
-        {
-            DeleteScheduledTask();
-        }
-
         RemoveRunEntry();
         SetCachedStartupMode(StartupRegistrationMode.StartupShortcut);
     }
@@ -128,107 +122,84 @@ public sealed class AutostartService
             return;
         }
 
-        CreateElevatedRuntimeTask(fullWorkerExecutablePath);
+        RegisterTask(ElevatedRuntimeTaskName, fullWorkerExecutablePath);
     }
 
     public void StartElevatedRuntimeTask()
     {
-        var script = string.Join(Environment.NewLine,
-        [
-            "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8",
-            "Import-Module ScheduledTasks",
-            "Start-ScheduledTask -TaskName " + ToPowerShellLiteral(ElevatedRuntimeTaskName) + " -ErrorAction Stop"
-        ]);
-
-        var result = RunPowerShellHidden(script);
-        if (result.ExitCode != 0)
+        WithRootFolder(folder =>
         {
-            throw new InvalidOperationException(BuildToolErrorMessage("start the elevated runtime task", result));
+            var task = folder.GetTask(ElevatedRuntimeTaskName);
+            try
+            {
+                _ = task.Run(null);
+            }
+            finally
+            {
+                Marshal.ReleaseComObject(task);
+            }
+        });
+    }
+
+    public void StopElevatedRuntimeTask() => StopScheduledTask(ElevatedRuntimeTaskName);
+
+    public void StopStartupTask() => StopScheduledTask(ScheduledTaskName);
+
+    private static void StopScheduledTask(string taskName)
+    {
+        try
+        {
+            WithRootFolder(folder =>
+            {
+                var task = folder.GetTask(taskName);
+                try
+                {
+                    task.Stop(0);
+                }
+                finally
+                {
+                    Marshal.ReleaseComObject(task);
+                }
+            });
+        }
+        catch (Exception ex) when (ex.HResult is ErrorFileNotFound or SchedSNotRunning)
+        {
         }
     }
 
-    public void StopElevatedRuntimeTask()
+    private static T WithRootFolder<T>(Func<ITaskFolder, T> action)
     {
-        StopScheduledTask(ElevatedRuntimeTaskName, "stop the elevated runtime task");
+        var taskServiceType = Type.GetTypeFromProgID("Schedule.Service", throwOnError: true)!;
+        var service = (ITaskService)Activator.CreateInstance(taskServiceType)!;
+        ITaskFolder? rootFolder = null;
+        try
+        {
+            service.Connect();
+            rootFolder = service.GetFolder(@"\");
+            return action(rootFolder);
+        }
+        finally
+        {
+            if (rootFolder is not null)
+            {
+                Marshal.ReleaseComObject(rootFolder);
+            }
+
+            Marshal.ReleaseComObject(service);
+        }
     }
 
-    public void StopStartupTask()
+    private static void WithRootFolder(Action<ITaskFolder> action)
     {
-        StopScheduledTask(ScheduledTaskName, "stop the startup scheduled task");
-    }
-
-    public void BeginDisableSilently()
-    {
-        var shortcutPathLiteral = ToPowerShellLiteral(StartupShortcutPath);
-        var runKeyPathLiteral = ToPowerShellLiteral(RunKeyPath);
-        var entryNameLiteral = ToPowerShellLiteral(EntryName);
-        var scheduledTaskNameLiteral = ToPowerShellLiteral(ScheduledTaskName);
-
-        var script = $@"
-[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-Start-Sleep -Milliseconds 1500
-if (Get-Process -Name 'MeowBox.Worker' -ErrorAction SilentlyContinue | Select-Object -First 1)
-{{
-    exit 0
-}}
-try
-{{
-    if (Test-Path -LiteralPath {shortcutPathLiteral})
-    {{
-        Remove-Item -LiteralPath {shortcutPathLiteral} -Force -ErrorAction SilentlyContinue
-    }}
-}}
-catch
-{{
-}}
-try
-{{
-    $runKey = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey({runKeyPathLiteral}, $true)
-    if ($null -ne $runKey)
-    {{
-        $runKey.DeleteValue({entryNameLiteral}, $false)
-        $runKey.Dispose()
-    }}
-}}
-catch
-{{
-}}
-try
-{{
-    Import-Module ScheduledTasks
-    $task = Get-ScheduledTask -TaskName {scheduledTaskNameLiteral} -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($null -ne $task)
-    {{
-        Unregister-ScheduledTask -TaskName {scheduledTaskNameLiteral} -Confirm:$false -ErrorAction SilentlyContinue
-    }}
-}}
-catch
-{{
-}}";
-
-        StartDetachedPowerShell(script);
-        SetCachedStartupMode(StartupRegistrationMode.Disabled);
-    }
-
-    private static void StopScheduledTask(string taskName, string action)
-    {
-        var script = string.Join(Environment.NewLine,
-        [
-            "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8",
-            "Import-Module ScheduledTasks",
-            "$task = Get-ScheduledTask -TaskName " + ToPowerShellLiteral(taskName) + " -ErrorAction SilentlyContinue | Select-Object -First 1",
-            "if ($null -ne $task)",
-            "{",
-            "    Stop-ScheduledTask -TaskName " + ToPowerShellLiteral(taskName) + " -ErrorAction SilentlyContinue",
-            "}"
-        ]);
-
-        RunScheduledTaskCommand(script, action);
+        _ = WithRootFolder(folder =>
+        {
+            action(folder);
+            return 0;
+        });
     }
 
     private static string StartupShortcutPath =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), StartupShortcutFileName);
-
 
     private StartupRegistrationMode DetectStartupMode()
     {
@@ -326,48 +297,72 @@ catch
         }
     }
 
-    private static void CreateScheduledTask(string workerExecutablePath)
+    private static void RegisterTask(string taskName, string workerExecutablePath)
     {
+        using var identity = WindowsIdentity.GetCurrent();
+        var userSid = identity.User!.Value;
+        var triggerXml = taskName == ScheduledTaskName
+            ? $"<Triggers><LogonTrigger><UserId>{userSid}</UserId></LogonTrigger></Triggers>"
+            : string.Empty;
         var workingDirectory = Path.GetDirectoryName(workerExecutablePath) ?? AppContext.BaseDirectory;
-        var workerPathLiteral = ToPowerShellLiteral(workerExecutablePath);
-        var workingDirectoryLiteral = ToPowerShellLiteral(workingDirectory);
-        var taskNameLiteral = ToPowerShellLiteral(ScheduledTaskName);
-        var descriptionLiteral = ToPowerShellLiteral("Starts the Meow Box background service.");
+        var xml = $"""
+            <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+              {triggerXml}
+              <Principals><Principal id="Worker">
+                <UserId>{userSid}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel>
+              </Principal></Principals>
+              <Settings>
+                <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+                <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+                <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+                <StartWhenAvailable>true</StartWhenAvailable><ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+              </Settings>
+              <Actions Context="Worker"><Exec>
+                <Command>{SecurityElement.Escape(workerExecutablePath)}</Command><Arguments>{HeadlessArguments}</Arguments>
+                <WorkingDirectory>{SecurityElement.Escape(workingDirectory)}</WorkingDirectory>
+              </Exec></Actions>
+            </Task>
+            """;
 
-        var script = $"""
-[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-Import-Module ScheduledTasks
-$taskName = {taskNameLiteral}
-$trigger = New-ScheduledTaskTrigger -AtLogOn
-$principal = New-ScheduledTaskPrincipal -UserId ([System.Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Highest
-$action = New-ScheduledTaskAction -Execute {workerPathLiteral} -Argument {ToPowerShellLiteral(HeadlessArguments)} -WorkingDirectory {workingDirectoryLiteral}
-$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -StartWhenAvailable
-Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Description {descriptionLiteral} -Force | Out-Null
-""";
-
-        RunScheduledTaskCommand(script, "create the startup scheduled task");
+        try
+        {
+            const int taskCreateOrUpdate = 6;
+            const int taskLogonInteractiveToken = 3;
+            WithRootFolder(folder =>
+            {
+                var registered = folder.RegisterTask(taskName, xml, taskCreateOrUpdate, userSid, null, taskLogonInteractiveToken, null);
+                if (registered is not null)
+                {
+                    Marshal.ReleaseComObject(registered);
+                }
+            });
+        }
+        catch (UnauthorizedAccessException) when (!UnelevatedProcessLauncher.IsCurrentProcessElevated())
+        {
+            Elevate(workerExecutablePath, taskName == ScheduledTaskName ? "--enable-startup" : "--register-runtime");
+        }
     }
 
-    private static void CreateElevatedRuntimeTask(string workerExecutablePath)
+    private static void Elevate(string workerExecutablePath, string operationArgument)
     {
-        var workingDirectory = Path.GetDirectoryName(workerExecutablePath) ?? AppContext.BaseDirectory;
-        var workerPathLiteral = ToPowerShellLiteral(workerExecutablePath);
-        var workingDirectoryLiteral = ToPowerShellLiteral(workingDirectory);
-        var taskNameLiteral = ToPowerShellLiteral(ElevatedRuntimeTaskName);
-        var descriptionLiteral = ToPowerShellLiteral("Runs the Meow Box background service with administrator privileges on demand.");
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(workerExecutablePath, operationArgument)
+            {
+                UseShellExecute = true,
+                Verb = "runas"
+            }) ?? throw new InvalidOperationException("Could not start the elevated worker.");
 
-        var script = $"""
-[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-Import-Module ScheduledTasks
-$taskName = {taskNameLiteral}
-$trigger = New-ScheduledTaskTrigger -Once -At ((Get-Date).Date.AddYears(20))
-$action = New-ScheduledTaskAction -Execute {workerPathLiteral} -Argument {ToPowerShellLiteral(HeadlessArguments)} -WorkingDirectory {workingDirectoryLiteral}
-$principal = New-ScheduledTaskPrincipal -UserId ([System.Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Highest
-$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -StartWhenAvailable
-Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Description {descriptionLiteral} -Force | Out-Null
-""";
-
-        RunScheduledTaskCommand(script, "create the elevated runtime task");
+            process.WaitForExit();
+            if (process.ExitCode != 0)
+            {
+                throw new InvalidOperationException("Task Scheduler registration failed.");
+            }
+        }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        {
+            throw new OperationCanceledException("Administrator permission was canceled.", ex);
+        }
     }
 
     private static void DeleteStartupShortcut()
@@ -379,60 +374,22 @@ Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Pr
         }
     }
 
-    private static void DeleteScheduledTask()
+    private static void DeleteScheduledTask(string? workerExecutablePath)
     {
-        var script = string.Join(Environment.NewLine,
-        [
-            "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8",
-            "Import-Module ScheduledTasks",
-            "$task = Get-ScheduledTask -TaskName " + ToPowerShellLiteral(ScheduledTaskName) + " -ErrorAction SilentlyContinue | Select-Object -First 1",
-            "if ($null -ne $task)",
-            "{",
-            "    Unregister-ScheduledTask -TaskName " + ToPowerShellLiteral(ScheduledTaskName) + " -Confirm:$false -ErrorAction Stop",
-            "}"
-        ]);
-
-        RunScheduledTaskCommand(script, "remove the startup scheduled task");
-    }
-
-    private static void RunScheduledTaskCommand(string script, string action)
-    {
-        var result = RunPowerShellHidden(script);
-        if (result.ExitCode == 0)
+        try
         {
-            return;
+            WithRootFolder(folder => folder.DeleteTask(ScheduledTaskName, 0));
         }
-
-        if (!RequiresElevation(result))
+        catch (Exception ex) when (ex.HResult == ErrorFileNotFound)
         {
-            throw new InvalidOperationException(BuildToolErrorMessage(action, result));
         }
-
-        result = RunPowerShellElevated(script);
-        if (result.ExitCode != 0)
+        catch (UnauthorizedAccessException) when (!UnelevatedProcessLauncher.IsCurrentProcessElevated())
         {
-            throw new InvalidOperationException(BuildToolErrorMessage(action, result));
+            var candidatePath = !string.IsNullOrWhiteSpace(workerExecutablePath) && File.Exists(workerExecutablePath)
+                ? Path.GetFullPath(workerExecutablePath)
+                : Path.Combine(AppContext.BaseDirectory, "runtime", "worker", "MeowBox.Worker.exe");
+            Elevate(candidatePath, "--disable-startup");
         }
-    }
-
-    private static bool RequiresElevation(ProcessResult result)
-    {
-        if (result.ExitCode == 0)
-        {
-            return false;
-        }
-
-        var details = string.Join("\n", new[] { result.StandardError, result.StandardOutput }
-            .Where(value => !string.IsNullOrWhiteSpace(value)));
-        if (string.IsNullOrWhiteSpace(details))
-        {
-            return false;
-        }
-
-        return details.Contains("Access is denied", StringComparison.OrdinalIgnoreCase) ||
-               details.Contains("拒绝访问", StringComparison.OrdinalIgnoreCase) ||
-               details.Contains("0x80070005", StringComparison.OrdinalIgnoreCase) ||
-               details.Contains("需要提升", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool TryResolveShortcutTarget(string shortcutPath, out string? targetPath)
@@ -461,51 +418,39 @@ Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Pr
 
     private static bool TryGetScheduledTaskDefinition(string taskName, out ScheduledTaskDefinition taskDefinition)
     {
-        var script = string.Join(Environment.NewLine,
-        [
-            "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8",
-            "Import-Module ScheduledTasks",
-            "$task = Get-ScheduledTask -TaskName " + ToPowerShellLiteral(taskName) + " -ErrorAction SilentlyContinue | Select-Object -First 1",
-            "if ($null -eq $task)",
-            "{",
-            "    [PSCustomObject]@{ Exists = $false } | ConvertTo-Json -Compress",
-            "    exit 0",
-            "}",
-            "$action = $task.Actions | Select-Object -First 1",
-            "[PSCustomObject]@{",
-            "    Exists = $true",
-            "    Command = $action.Execute",
-            "    Arguments = $action.Arguments",
-            "    WorkingDirectory = $action.WorkingDirectory",
-            "} | ConvertTo-Json -Compress"
-        ]);
-
-        var result = RunPowerShell(script);
-        if (result.ExitCode != 0 || string.IsNullOrWhiteSpace(result.StandardOutput))
-        {
-            taskDefinition = default;
-            return false;
-        }
-
+        taskDefinition = default;
         try
         {
-            using var document = JsonDocument.Parse(result.StandardOutput);
-            var root = document.RootElement;
-            if (!root.TryGetProperty("Exists", out var existsProperty) || !existsProperty.GetBoolean())
+            var xmlText = WithRootFolder(folder =>
             {
-                taskDefinition = default;
+                var task = folder.GetTask(taskName);
+                try
+                {
+                    return task.Xml;
+                }
+                finally
+                {
+                    Marshal.ReleaseComObject(task);
+                }
+            });
+
+            var xml = XElement.Parse(xmlText);
+            var ns = xml.Name.Namespace;
+            var action = xml.Element(ns + "Actions")?.Element(ns + "Exec");
+            if (action is null ||
+                (bool?)xml.Element(ns + "Settings")?.Element(ns + "Enabled") == false ||
+                xml.Element(ns + "Principals")?.Element(ns + "Principal")?.Element(ns + "RunLevel")?.Value != "HighestAvailable")
+            {
                 return false;
             }
 
             taskDefinition = new ScheduledTaskDefinition(
-                root.TryGetProperty("Command", out var commandProperty) ? commandProperty.GetString() : null,
-                root.TryGetProperty("Arguments", out var argumentsProperty) ? argumentsProperty.GetString() : null,
-                root.TryGetProperty("WorkingDirectory", out var workingDirectoryProperty) ? workingDirectoryProperty.GetString() : null);
+                action.Element(ns + "Command")?.Value,
+                action.Element(ns + "Arguments")?.Value);
             return true;
         }
-        catch
+        catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or FileNotFoundException)
         {
-            taskDefinition = default;
             return false;
         }
     }
@@ -542,125 +487,30 @@ Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Pr
         return !string.IsNullOrWhiteSpace(candidatePath) && File.Exists(candidatePath);
     }
 
-    private static ProcessResult RunPowerShell(string script, bool requireElevation = false)
+    private readonly record struct ScheduledTaskDefinition(string? Command, string? Arguments);
+
+    [ComImport, Guid("2FABA4C7-4DA9-4013-9697-20CC3FD40F85"), InterfaceType(ComInterfaceType.InterfaceIsIDispatch)]
+    private interface ITaskService
     {
-        return requireElevation
-            ? RunPowerShellElevated(script)
-            : RunPowerShellHidden(script);
+        [DispId(4)] void Connect();
+        [DispId(1)] ITaskFolder GetFolder(string path);
     }
 
-    private static ProcessResult RunPowerShellHidden(string script)
+    [ComImport, Guid("8CFAC062-A080-4C15-9A88-AA7C2AF80DFC"), InterfaceType(ComInterfaceType.InterfaceIsIDispatch)]
+    private interface ITaskFolder
     {
-        var wrappedScript = "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8\n" + script;
-        var encodedCommand = Convert.ToBase64String(Encoding.Unicode.GetBytes(wrappedScript));
-
-        using var process = new Process
-        {
-            StartInfo = new ProcessStartInfo
-            {
-                FileName = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"),
-                Arguments = $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand {encodedCommand}",
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                StandardOutputEncoding = Encoding.UTF8,
-                StandardErrorEncoding = Encoding.UTF8
-            }
-        };
-
-        process.Start();
-        var standardOutput = process.StandardOutput.ReadToEnd().Trim();
-        var standardError = process.StandardError.ReadToEnd().Trim();
-        process.WaitForExit();
-        return new ProcessResult(process.ExitCode, standardOutput, standardError);
+        [DispId(7)] IRegisteredTask GetTask(string name);
+        [DispId(9)] void DeleteTask(string name, int flags);
+        [DispId(10)] IRegisteredTask RegisterTask(string name, string xml, int flags, object user, object? password, int logon, object? sddl);
     }
 
-    private static ProcessResult RunPowerShellElevated(string script)
+    [ComImport, Guid("9C86F320-DEE3-4DD1-B972-A303F26B061E"), InterfaceType(ComInterfaceType.InterfaceIsIDispatch)]
+    private interface IRegisteredTask
     {
-        var errorFilePath = Path.GetTempFileName();
-        try
-        {
-            var wrappedScript = string.Join(Environment.NewLine,
-            [
-                "try",
-                "{",
-                script,
-                "    exit 0",
-                "}",
-                "catch",
-                "{",
-                "    [System.IO.File]::WriteAllText(" + ToPowerShellLiteral(errorFilePath) + ", ($_ | Out-String), [System.Text.Encoding]::UTF8)",
-                "    exit 1",
-                "}"
-            ]);
-            var encodedCommand = Convert.ToBase64String(Encoding.Unicode.GetBytes(wrappedScript));
-            using var process = Process.Start(new ProcessStartInfo
-            {
-                FileName = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"),
-                Arguments = $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand {encodedCommand}",
-                UseShellExecute = true,
-                Verb = "runas",
-                WindowStyle = ProcessWindowStyle.Hidden
-            });
-
-            if (process is null)
-            {
-                return new ProcessResult(1, string.Empty, "Failed to start the elevated PowerShell process.");
-            }
-
-            process.WaitForExit();
-            var standardError = File.Exists(errorFilePath)
-                ? File.ReadAllText(errorFilePath, Encoding.UTF8).Trim()
-                : string.Empty;
-            return new ProcessResult(process.ExitCode, string.Empty, standardError);
-        }
-        catch (Win32Exception exception) when (exception.NativeErrorCode == 1223)
-        {
-            return new ProcessResult(1223, string.Empty, "Administrator permission was canceled.");
-        }
-        finally
-        {
-            try
-            {
-                File.Delete(errorFilePath);
-            }
-            catch
-            {
-            }
-        }
+        [DispId(5)] object Run(object? parameters);
+        [DispId(14)] string Xml { get; }
+        [DispId(17)] void Stop(int flags);
     }
-
-    private static void StartDetachedPowerShell(string script)
-    {
-        var wrappedScript = "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8\n" + script;
-        var encodedCommand = Convert.ToBase64String(Encoding.Unicode.GetBytes(wrappedScript));
-
-        Process.Start(new ProcessStartInfo
-        {
-            FileName = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"),
-            Arguments = $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand {encodedCommand}",
-            UseShellExecute = false,
-            CreateNoWindow = true
-        });
-    }
-
-    private static string ToPowerShellLiteral(string value)
-    {
-        return "'" + value.Replace("'", "''") + "'";
-    }
-
-    private static string BuildToolErrorMessage(string action, ProcessResult result)
-    {
-        var details = string.Join(Environment.NewLine, new[] { result.StandardError, result.StandardOutput }.Where(value => !string.IsNullOrWhiteSpace(value)));
-        return string.IsNullOrWhiteSpace(details)
-            ? $"Could not {action}."
-            : $"Could not {action}. {details}";
-    }
-
-    private readonly record struct ScheduledTaskDefinition(string? Command, string? Arguments, string? WorkingDirectory);
-
-    private readonly record struct ProcessResult(int ExitCode, string StandardOutput, string StandardError);
 
     [ComImport]
     [Guid("00021401-0000-0000-C000-000000000046")]

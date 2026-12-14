@@ -15,7 +15,8 @@ internal sealed class WorkerHost : IDisposable
     private const int StartupShellReadyTimeoutMs = 15000;
     private const int StartupShellReadyPollMs = 250;
     private const int StartupShellReadySettleMs = 1200;
-    private const int BatteryAutomationPollIntervalMs = 2000;
+    private const int ConfigReloadDebounceMs = 150;
+    private const int WatcherReloadSuppressMs = 500;
     private readonly Action _exitCallback;
     private readonly SynchronizationContext _syncContext;
     private readonly int _uiThreadId;
@@ -32,8 +33,10 @@ internal sealed class WorkerHost : IDisposable
     private readonly CancellationTokenSource _shellReadyCancellation = new();
     private readonly object _performanceModeSync = new();
     private readonly object _runtimeMappingSync = new();
+    private readonly object _reloadDebounceSync = new();
 
-    private System.Threading.Timer? _batteryAutomationTimer;
+    private CancellationTokenSource? _reloadDebounceCts;
+    private long _suppressWatcherReloadUntilTicks;
     private FileSystemWatcher? _configWatcher;
     private WmiEventMonitor? _wmiMonitor;
     private TrayIconService? _trayIconService;
@@ -49,6 +52,7 @@ internal sealed class WorkerHost : IDisposable
     private int _batteryStateRestoreInProgress;
     private int _lastSyncedBatteryModeOnDcThresholdPercent = int.MinValue;
     private int _shutdownSignaled;
+    private int _disposed;
 
     public WorkerHost(Action exitCallback)
     {
@@ -74,7 +78,6 @@ internal sealed class WorkerHost : IDisposable
         _touchpadStreamServer = new TouchpadStreamServer(_touchpadInputService.GetLatestState);
         LoadConfiguration();
         StartConfigWatcher();
-        StartBatteryAutomationMonitor();
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
         _ = NotifyControllerAsync(WorkerNotificationType.Started);
         _ = Task.Run(CompleteDeferredStartupAsync);
@@ -87,6 +90,7 @@ internal sealed class WorkerHost : IDisposable
             StartWmiWatcher();
             EnsureAutostartRegistration();
             await RestorePreferredBatteryStateAfterHardwareResetAsync();
+            ScheduleBatteryAutomationEvaluation();
         }
         catch (Exception exception)
         {
@@ -174,8 +178,21 @@ internal sealed class WorkerHost : IDisposable
 
     public void Dispose()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+
         SystemEvents.PowerModeChanged -= OnPowerModeChanged;
-        _shellReadyCancellation.Cancel();
+        CancelPendingWatcherReload();
+        try
+        {
+            _shellReadyCancellation.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+
         _nativeActionService.ReleaseBrightnessAdjustment();
         _touchpadEdgeSlideService.Dispose();
         _configWatcher?.Dispose();
@@ -186,7 +203,6 @@ internal sealed class WorkerHost : IDisposable
         _touchpadInputService.StateChanged -= OnTouchpadStateChanged;
         _touchpadStreamServer.Dispose();
         _touchpadInputService.Dispose();
-        _batteryAutomationTimer?.Dispose();
         _trayIconService?.Dispose();
         _osdService?.Dispose();
         _shellReadyCancellation.Dispose();
@@ -222,17 +238,35 @@ internal sealed class WorkerHost : IDisposable
 
     private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
     {
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            return;
+        }
+
+        if (e.Mode == PowerModes.StatusChange)
+        {
+            ScheduleBatteryAutomationEvaluation();
+            return;
+        }
+
         if (e.Mode != PowerModes.Resume)
         {
             return;
         }
 
-        _ = Task.Run(RestorePreferredBatteryStateAfterHardwareResetAsync);
+        _ = Task.Run(async () =>
+        {
+            await RestorePreferredBatteryStateAfterHardwareResetAsync();
+            ScheduleBatteryAutomationEvaluation();
+        });
     }
 
     private WorkerResponse ReloadConfig()
     {
+        Interlocked.Exchange(ref _suppressWatcherReloadUntilTicks, DateTime.UtcNow.AddMilliseconds(WatcherReloadSuppressMs).Ticks);
+        CancelPendingWatcherReload();
         LoadConfiguration();
+        ScheduleBatteryAutomationEvaluation();
         return new WorkerResponse
         {
             Success = true,
@@ -248,7 +282,6 @@ internal sealed class WorkerHost : IDisposable
         }
 
         NotifyControllerAsync(WorkerNotificationType.Stopped).GetAwaiter().GetResult();
-        _autostartService.BeginDisableSilently();
     }
 
     private WorkerResponse SetPerformanceMode(WorkerRequest request)
@@ -474,15 +507,100 @@ internal sealed class WorkerHost : IDisposable
         _configWatcher.EnableRaisingEvents = true;
     }
 
-    private async void ReloadFromDiskDebounced()
+    private void CancelPendingWatcherReload()
     {
-        await Task.Delay(150);
+        CancellationTokenSource? cts;
+        lock (_reloadDebounceSync)
+        {
+            cts = _reloadDebounceCts;
+            _reloadDebounceCts = null;
+        }
+
+        if (cts is null)
+        {
+            return;
+        }
+
         try
         {
+            cts.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+
+    private void ReloadFromDiskDebounced()
+    {
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            return;
+        }
+
+        CancellationTokenSource? previous;
+        var cts = new CancellationTokenSource();
+        var token = cts.Token;
+        lock (_reloadDebounceSync)
+        {
+            if (Volatile.Read(ref _disposed) != 0)
+            {
+                cts.Dispose();
+                return;
+            }
+
+            previous = _reloadDebounceCts;
+            _reloadDebounceCts = cts;
+        }
+
+        if (previous is not null)
+        {
+            try
+            {
+                previous.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        }
+
+        _ = ReloadFromDiskAfterDelayAsync(cts, token);
+    }
+
+    private async Task ReloadFromDiskAfterDelayAsync(CancellationTokenSource cts, CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(ConfigReloadDebounceMs, token);
+            if (Volatile.Read(ref _disposed) != 0)
+            {
+                return;
+            }
+
+            if (DateTime.UtcNow.Ticks < Interlocked.Read(ref _suppressWatcherReloadUntilTicks))
+            {
+                return;
+            }
+
             LoadConfiguration();
+            ScheduleBatteryAutomationEvaluation();
+        }
+        catch (OperationCanceledException)
+        {
         }
         catch
         {
+        }
+        finally
+        {
+            lock (_reloadDebounceSync)
+            {
+                if (ReferenceEquals(_reloadDebounceCts, cts))
+                {
+                    _reloadDebounceCts = null;
+                }
+            }
+
+            cts.Dispose();
         }
     }
 
@@ -496,14 +614,20 @@ internal sealed class WorkerHost : IDisposable
             : "No OEM WMI class could be subscribed.";
     }
 
-    private void StartBatteryAutomationMonitor()
+    private void ScheduleBatteryAutomationEvaluation()
     {
-        _batteryAutomationTimer ??= new System.Threading.Timer(OnBatteryAutomationTimerTick, null, BatteryAutomationPollIntervalMs, BatteryAutomationPollIntervalMs);
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            return;
+        }
+
+        _ = Task.Run(RunBatteryAutomationEvaluation);
     }
 
-    private void OnBatteryAutomationTimerTick(object? _)
+    private void RunBatteryAutomationEvaluation()
     {
-        if (Interlocked.Exchange(ref _batteryAutomationTickInProgress, 1) != 0)
+        if (Volatile.Read(ref _disposed) != 0 ||
+            Interlocked.Exchange(ref _batteryAutomationTickInProgress, 1) != 0)
         {
             return;
         }
@@ -1255,7 +1379,7 @@ internal sealed class WorkerHost : IDisposable
 
     private void RequestHardExit()
     {
-        Environment.Exit(0);
+        _syncContext.Post(_ => _exitCallback(), null);
     }
 
     private string? ResolveControllerPath()
