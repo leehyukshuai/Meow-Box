@@ -241,6 +241,7 @@ internal sealed class WorkerHost : IDisposable
             }),
             WorkerCommandType.SetPerformanceMode => Task.FromResult(SetPerformanceMode(request)),
             WorkerCommandType.SetChargeLimit => Task.FromResult(SetChargeLimit(request)),
+            WorkerCommandType.PreviewOsd => Task.FromResult(PreviewOsd(request)),
             WorkerCommandType.ReloadConfig => Task.FromResult(ReloadConfig()),
             WorkerCommandType.AnnounceState => Task.FromResult(AnnounceState()),
             WorkerCommandType.StopWorker => Task.FromResult(StopWorker()),
@@ -351,6 +352,40 @@ internal sealed class WorkerHost : IDisposable
             Success = true,
             Battery = batteryState,
             Status = BuildStatus()
+        };
+    }
+
+    private WorkerResponse PreviewOsd(WorkerRequest request)
+    {
+        var current = _configuration.Preferences.Osd;
+        var effectiveDisplayMode = request.OsdDisplayMode switch
+        {
+            OsdDisplayMode.IconOnly => OsdDisplayMode.IconOnly,
+            OsdDisplayMode.TextOnly => OsdDisplayMode.TextOnly,
+            OsdDisplayMode.IconAndText => OsdDisplayMode.IconAndText,
+            _ => current.DisplayMode
+        };
+
+        var previewPreferences = new OsdPreferences
+        {
+            ShowCapsLock = current.ShowCapsLock,
+            DisplayMode = effectiveDisplayMode,
+            DurationMs = OsdPreferences.NormalizeDuration(request.OsdDurationMs ?? current.DurationMs),
+            BackgroundOpacityPercent = OsdPreferences.NormalizeOpacity(request.OsdBackgroundOpacityPercent ?? current.BackgroundOpacityPercent),
+            SizePercent = OsdPreferences.NormalizeSize(request.OsdSizePercent ?? current.SizePercent)
+        };
+
+        var assetKey = string.IsNullOrWhiteSpace(request.PreviewAssetKey)
+            ? BuiltInOsdAsset.PerformanceSmart
+            : request.PreviewAssetKey.Trim();
+        var title = string.IsNullOrWhiteSpace(request.PreviewLabel)
+            ? BatteryControlCatalog.GetPerformanceModeLabel(BatteryControlCatalog.Smart)
+            : request.PreviewLabel.Trim();
+
+        ShowOsd(title, new IconConfiguration { Path = assetKey }, previewPreferences, _configuration.Theme);
+        return new WorkerResponse
+        {
+            Success = true
         };
     }
 
@@ -1073,8 +1108,23 @@ internal sealed class WorkerHost : IDisposable
 
     private void ShowOsd(string title, IconConfiguration icon)
     {
+        ShowOsd(title, icon, _configuration.Preferences.Osd, _configuration.Theme);
+    }
+
+    private void ShowOsd(string title, IconConfiguration icon, OsdPreferences preferences, string themePreference)
+    {
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            return;
+        }
+
         _syncContext.Post(_ =>
         {
+            if (Volatile.Read(ref _disposed) != 0)
+            {
+                return;
+            }
+
             try
             {
                 if (!EnsureInteractiveShellReadyForUi(4000))
@@ -1083,11 +1133,7 @@ internal sealed class WorkerHost : IDisposable
                     return;
                 }
 
-                GetOsdService().Show(
-                    title,
-                    icon,
-                    _configuration.Preferences.Osd,
-                    _configuration.Theme);
+                GetOsdService().Show(title, icon, preferences, themePreference);
             }
             catch (Exception exception)
             {

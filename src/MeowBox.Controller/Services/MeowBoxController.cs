@@ -806,6 +806,26 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         _ = ReloadWorkerAsync();
     }
 
+    public async Task PreviewOsdAsync(
+        string? displayMode = null,
+        int? durationMs = null,
+        int? backgroundOpacityPercent = null,
+        int? sizePercent = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (!ServiceRunning)
+        {
+            return;
+        }
+
+        await _workerPipeClient.PreviewOsdAsync(
+            displayMode,
+            durationMs,
+            backgroundOpacityPercent,
+            sizePercent,
+            cancellationToken: cancellationToken);
+    }
+
     public void SetCapsLockOsdEnabled(bool enabled)
     {
         _configuration.Preferences.Osd.ShowCapsLock = enabled;

@@ -14,6 +14,7 @@ public sealed partial class SettingsPage : Page
     private static readonly Uri BilibiliHomeUri = new("https://space.bilibili.com/687988554");
 
     private bool _isLoading = true;
+    private CancellationTokenSource? _osdPreviewDebounceCts;
 
     public MeowBoxController Controller => App.Controller;
 
@@ -36,6 +37,7 @@ public sealed partial class SettingsPage : Page
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         Controller.PropertyChanged -= OnControllerPropertyChanged;
+        CancelPendingOsdPreview();
     }
 
     private void OnControllerPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -88,12 +90,83 @@ public sealed partial class SettingsPage : Page
         }
 
         var displayMode = (OsdDisplayModeComboBox.SelectedItem as ComboBoxItem)?.Tag as string ?? OsdDisplayMode.IconOnly;
+        var durationMs = (int)OsdDurationNumberBox.Value;
+        var backgroundOpacityPercent = (int)OsdBackgroundOpacityNumberBox.Value;
+        var sizePercent = (int)OsdSizeNumberBox.Value;
         Controller.ApplyOsdPreferences(
-            (int)OsdDurationNumberBox.Value,
+            durationMs,
             displayMode,
-            (int)OsdBackgroundOpacityNumberBox.Value,
-            (int)OsdSizeNumberBox.Value);
+            backgroundOpacityPercent,
+            sizePercent);
         SyncState();
+        ScheduleOsdPreview(displayMode, durationMs, backgroundOpacityPercent, sizePercent);
+    }
+
+    private void ScheduleOsdPreview(string displayMode, int durationMs, int backgroundOpacityPercent, int sizePercent)
+    {
+        if (!Controller.ServiceRunning)
+        {
+            return;
+        }
+
+        CancelPendingOsdPreview();
+        var cts = new CancellationTokenSource();
+        var token = cts.Token;
+        _osdPreviewDebounceCts = cts;
+        _ = PreviewOsdAfterDelayAsync(cts, token, displayMode, durationMs, backgroundOpacityPercent, sizePercent);
+    }
+
+    private async Task PreviewOsdAfterDelayAsync(
+        CancellationTokenSource cts,
+        CancellationToken token,
+        string displayMode,
+        int durationMs,
+        int backgroundOpacityPercent,
+        int sizePercent)
+    {
+        try
+        {
+            await Task.Delay(150, token);
+            if (token.IsCancellationRequested || !Controller.ServiceRunning)
+            {
+                return;
+            }
+
+            await Controller.PreviewOsdAsync(displayMode, durationMs, backgroundOpacityPercent, sizePercent, token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch
+        {
+        }
+        finally
+        {
+            if (ReferenceEquals(_osdPreviewDebounceCts, cts))
+            {
+                _osdPreviewDebounceCts = null;
+            }
+
+            cts.Dispose();
+        }
+    }
+
+    private void CancelPendingOsdPreview()
+    {
+        var cts = _osdPreviewDebounceCts;
+        _osdPreviewDebounceCts = null;
+        if (cts is null)
+        {
+            return;
+        }
+
+        try
+        {
+            cts.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
     }
 
     private void OnThemeSelectionChanged(object sender, SelectionChangedEventArgs e)

@@ -11,6 +11,31 @@ public sealed class WorkerPipeClient
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
     };
 
+    public Task<WorkerResponse?> PreviewOsdAsync(
+        string? displayMode = null,
+        int? durationMs = null,
+        int? backgroundOpacityPercent = null,
+        int? sizePercent = null,
+        string? previewAssetKey = null,
+        string? previewLabel = null,
+        int connectTimeoutMs = 1000,
+        CancellationToken cancellationToken = default)
+    {
+        return SendAsync(
+            new WorkerRequest
+            {
+                Command = WorkerCommandType.PreviewOsd,
+                OsdDisplayMode = displayMode,
+                OsdDurationMs = durationMs,
+                OsdBackgroundOpacityPercent = backgroundOpacityPercent,
+                OsdSizePercent = sizePercent,
+                PreviewAssetKey = previewAssetKey,
+                PreviewLabel = previewLabel
+            },
+            connectTimeoutMs,
+            cancellationToken);
+    }
+
     public async Task<WorkerResponse?> SendAsync(WorkerRequest request, int connectTimeoutMs = 1500, CancellationToken cancellationToken = default)
     {
         try

@@ -25,6 +25,7 @@ public static class WorkerCommandType
     public const string GetBatteryControlState = "GetBatteryControlState";
     public const string SetPerformanceMode = "SetPerformanceMode";
     public const string SetChargeLimit = "SetChargeLimit";
+    public const string PreviewOsd = "PreviewOsd";
     public const string AnnounceState = "AnnounceState";
 }
 
@@ -41,6 +42,18 @@ public sealed class WorkerRequest
     public string? PerformanceModeKey { get; set; }
 
     public int? ChargeLimitPercent { get; set; }
+
+    public string? OsdDisplayMode { get; set; }
+
+    public int? OsdDurationMs { get; set; }
+
+    public int? OsdBackgroundOpacityPercent { get; set; }
+
+    public int? OsdSizePercent { get; set; }
+
+    public string? PreviewAssetKey { get; set; }
+
+    public string? PreviewLabel { get; set; }
 }
 
 public sealed class WorkerResponse
