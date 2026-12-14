@@ -1,6 +1,8 @@
 ﻿using System.ComponentModel;
+using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using MeowBox.Controller.Services;
 using MeowBox.Core.Models;
 using MeowBox.Core.Services;
@@ -32,19 +34,22 @@ public sealed partial class SettingsPage : Page
     {
         Controller.PropertyChanged += OnControllerPropertyChanged;
         SyncState();
+        _ = Controller.RefreshAutostartStateAsync();
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         Controller.PropertyChanged -= OnControllerPropertyChanged;
         CancelPendingOsdPreview();
+        Controller.FlushPendingSaves();
     }
 
     private void OnControllerPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(MeowBoxController.ServiceState) or
-            nameof(MeowBoxController.ServiceRunning) or
+        if (e.PropertyName is nameof(MeowBoxController.ThemePreference) or
             nameof(MeowBoxController.LanguagePreference) or
+            nameof(MeowBoxController.AutostartEnabled) or
+            nameof(MeowBoxController.AutostartBusy) or
             nameof(MeowBoxController.TrayIconEnabled) or
             nameof(MeowBoxController.ShowEasterEggs) or
             nameof(MeowBoxController.OsdDurationMs) or
@@ -60,45 +65,61 @@ public sealed partial class SettingsPage : Page
     private void SyncState()
     {
         _isLoading = true;
-        SelectComboItem(ThemeComboBox, Controller.ThemePreference);
-        SelectComboItem(LanguageComboBox, Controller.LanguagePreference);
-        SelectComboItem(OsdDisplayModeComboBox, Controller.OsdDisplayMode);
-        ServiceToggleSwitch.IsOn = Controller.ServiceState is WorkerServiceState.Running or WorkerServiceState.Starting or WorkerServiceState.Stopping;
-        ServiceToggleSwitch.IsEnabled = Controller.ServiceState is not WorkerServiceState.Starting and not WorkerServiceState.Stopping;
-        TrayIconToggleSwitch.IsOn = Controller.TrayIconEnabled;
-        ShowEasterEggsToggleSwitch.IsOn = Controller.ShowEasterEggs;
-        OsdDurationNumberBox.Value = Controller.OsdDurationMs;
-        OsdDurationDecreaseButton.IsEnabled = OsdDurationNumberBox.Value > OsdDurationNumberBox.Minimum;
-        OsdDurationIncreaseButton.IsEnabled = OsdDurationNumberBox.Value < OsdDurationNumberBox.Maximum;
-        OsdBackgroundOpacityNumberBox.Value = Controller.OsdBackgroundOpacityPercent;
-        OsdBackgroundOpacityDecreaseButton.IsEnabled = OsdBackgroundOpacityNumberBox.Value > OsdBackgroundOpacityNumberBox.Minimum;
-        OsdBackgroundOpacityIncreaseButton.IsEnabled = OsdBackgroundOpacityNumberBox.Value < OsdBackgroundOpacityNumberBox.Maximum;
-        OsdSizeNumberBox.Value = Controller.OsdSizePercent;
-        OsdSizeDecreaseButton.IsEnabled = OsdSizeNumberBox.Value > OsdSizeNumberBox.Minimum;
-        OsdSizeIncreaseButton.IsEnabled = OsdSizeNumberBox.Value < OsdSizeNumberBox.Maximum;
-        CapsLockOsdToggleSwitch.IsOn = Controller.CapsLockOsdEnabled;
-        ConfigPathTextBox.Text = Controller.ConfigPath;
-        _isLoading = false;
+        try
+        {
+            SelectComboItem(ThemeComboBox, Controller.ThemePreference);
+            SelectComboItem(LanguageComboBox, Controller.LanguagePreference);
+            SelectComboItem(OsdDisplayModeComboBox, Controller.OsdDisplayMode);
+            AutostartToggleSwitch.IsOn = Controller.AutostartEnabled;
+            AutostartToggleSwitch.IsEnabled = !Controller.AutostartBusy;
+            TrayIconToggleSwitch.IsOn = Controller.TrayIconEnabled;
+            ShowEasterEggsToggleSwitch.IsOn = Controller.ShowEasterEggs;
+            OsdDurationSlider.Value = Controller.OsdDurationMs;
+            OsdOpacitySlider.Value = Controller.OsdBackgroundOpacityPercent;
+            OsdSizeSlider.Value = Controller.OsdSizePercent;
+            UpdateOsdReadouts(Controller.OsdDurationMs, Controller.OsdBackgroundOpacityPercent, Controller.OsdSizePercent);
+            CapsLockOsdToggleSwitch.IsOn = Controller.CapsLockOsdEnabled;
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void UpdateOsdReadouts(int durationMs, int opacityPercent, int sizePercent)
+    {
+        OsdDurationValueText.Text = string.Format(CultureInfo.CurrentCulture, "{0} ms", durationMs);
+        OsdOpacityValueText.Text = string.Format(CultureInfo.CurrentCulture, "{0}%", opacityPercent);
+        OsdSizeValueText.Text = string.Format(CultureInfo.CurrentCulture, "{0}%", sizePercent);
     }
 
     private void ApplyOsdSettingsFromControls()
     {
-        if (_isLoading || double.IsNaN(OsdDurationNumberBox.Value) ||
-            double.IsNaN(OsdBackgroundOpacityNumberBox.Value) || double.IsNaN(OsdSizeNumberBox.Value))
+        if (_isLoading)
         {
             return;
         }
 
         var displayMode = (OsdDisplayModeComboBox.SelectedItem as ComboBoxItem)?.Tag as string ?? OsdDisplayMode.IconOnly;
-        var durationMs = (int)OsdDurationNumberBox.Value;
-        var backgroundOpacityPercent = (int)OsdBackgroundOpacityNumberBox.Value;
-        var sizePercent = (int)OsdSizeNumberBox.Value;
-        Controller.ApplyOsdPreferences(
+        var durationMs = OsdPreferences.NormalizeDuration((int)Math.Round(OsdDurationSlider.Value));
+        var backgroundOpacityPercent = OsdPreferences.NormalizeOpacity((int)Math.Round(OsdOpacitySlider.Value));
+        var sizePercent = OsdPreferences.NormalizeSize((int)Math.Round(OsdSizeSlider.Value));
+
+        UpdateOsdReadouts(durationMs, backgroundOpacityPercent, sizePercent);
+
+        if (string.Equals(displayMode, Controller.OsdDisplayMode, StringComparison.OrdinalIgnoreCase) &&
+            durationMs == Controller.OsdDurationMs &&
+            backgroundOpacityPercent == Controller.OsdBackgroundOpacityPercent &&
+            sizePercent == Controller.OsdSizePercent)
+        {
+            return;
+        }
+
+        Controller.ScheduleApplyOsdPreferences(
             durationMs,
             displayMode,
             backgroundOpacityPercent,
             sizePercent);
-        SyncState();
         ScheduleOsdPreview(displayMode, durationMs, backgroundOpacityPercent, sizePercent);
     }
 
@@ -178,6 +199,11 @@ public sealed partial class SettingsPage : Page
 
         if (ThemeComboBox.SelectedItem is ComboBoxItem item && item.Tag is string theme)
         {
+            if (string.Equals(theme, Controller.ThemePreference, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
             Controller.ApplyThemePreference(theme);
         }
     }
@@ -203,40 +229,40 @@ public sealed partial class SettingsPage : Page
         await ShowLanguageRestartAsync();
     }
 
+    private async void OnAutostartChanged(object sender, RoutedEventArgs e)
+    {
+        if (_isLoading || AutostartToggleSwitch.IsOn == Controller.AutostartEnabled)
+        {
+            return;
+        }
+
+        var desired = AutostartToggleSwitch.IsOn;
+        try
+        {
+            await Controller.SetAutostartEnabledAsync(desired);
+        }
+        catch (Exception exception)
+        {
+            SyncState();
+            await ShowMessageAsync(
+                ResourceStringService.GetString("Settings.Messages.AutostartFailed.Title", "Could not update startup setting"),
+                exception.Message);
+        }
+    }
+
     private void OnOsdSettingChanged(object sender, SelectionChangedEventArgs e)
     {
         ApplyOsdSettingsFromControls();
     }
 
-    private void OnOsdNumberValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    private void OnOsdSliderValueChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
         ApplyOsdSettingsFromControls();
     }
 
-    private void OnOsdNumberLostFocus(object sender, RoutedEventArgs e)
-    {
-        if (!_isLoading)
-        {
-            SyncState();
-        }
-    }
-
-    private void OnOsdStepClick(object sender, RoutedEventArgs e)
-    {
-        var parts = ((string)((Control)sender).Tag).Split(':');
-        var numberBox = parts[0] switch
-        {
-            "Duration" => OsdDurationNumberBox,
-            "BackgroundOpacity" => OsdBackgroundOpacityNumberBox,
-            _ => OsdSizeNumberBox
-        };
-        var value = double.IsNaN(numberBox.Value) ? numberBox.Minimum : numberBox.Value;
-        numberBox.Value = Math.Clamp(value + int.Parse(parts[1]) * numberBox.SmallChange, numberBox.Minimum, numberBox.Maximum);
-    }
-
     private void OnCapsLockOsdChanged(object sender, RoutedEventArgs e)
     {
-        if (_isLoading)
+        if (_isLoading || CapsLockOsdToggleSwitch.IsOn == Controller.CapsLockOsdEnabled)
         {
             return;
         }
@@ -244,33 +270,9 @@ public sealed partial class SettingsPage : Page
         Controller.SetCapsLockOsdEnabled(CapsLockOsdToggleSwitch.IsOn);
     }
 
-    private async void OnServiceStateChanged(object sender, RoutedEventArgs e)
-    {
-        if (_isLoading)
-        {
-            return;
-        }
-
-        if (ServiceToggleSwitch.IsOn)
-        {
-            if (!await Controller.StartWorkerServiceAsync())
-            {
-                await ShowMessageAsync(
-                    ResourceStringService.GetString("Settings.Messages.StartServiceFailed.Title", "Could not start service"),
-                    ResourceStringService.GetString("Settings.Messages.StartServiceFailed.Body", "The background worker could not be started or did not respond."));
-                SyncState();
-            }
-        }
-        else
-        {
-            await Controller.StopWorkerServiceAsync();
-            SyncState();
-        }
-    }
-
     private void OnTrayIconChanged(object sender, RoutedEventArgs e)
     {
-        if (_isLoading)
+        if (_isLoading || TrayIconToggleSwitch.IsOn == Controller.TrayIconEnabled)
         {
             return;
         }
@@ -280,7 +282,7 @@ public sealed partial class SettingsPage : Page
 
     private void OnShowEasterEggsChanged(object sender, RoutedEventArgs e)
     {
-        if (_isLoading)
+        if (_isLoading || ShowEasterEggsToggleSwitch.IsOn == Controller.ShowEasterEggs)
         {
             return;
         }

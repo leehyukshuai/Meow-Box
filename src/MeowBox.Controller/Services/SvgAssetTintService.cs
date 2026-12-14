@@ -6,10 +6,34 @@ namespace MeowBox.Controller.Services;
 internal static class SvgAssetTintService
 {
     private const string TintMarker = "data-meow-tint=\"cat\"";
+    private static readonly Dictionary<string, string> RawSvgCache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<(string FileName, string FillColor), SvgImageSource> SourceCache = new();
+    private static readonly object RawSvgSync = new();
 
     public static async Task<SvgImageSource> CreateTintedImageSourceAsync(string fileName, string fillColor)
     {
-        var svg = ApplyFill(await File.ReadAllTextAsync(GetAssetPath(fileName)), fillColor);
+        var cacheKey = (fileName.ToLowerInvariant(), fillColor.ToUpperInvariant());
+        if (SourceCache.TryGetValue(cacheKey, out var cachedSource))
+        {
+            return cachedSource;
+        }
+
+        string rawSvg;
+        lock (RawSvgSync)
+        {
+            RawSvgCache.TryGetValue(fileName, out rawSvg!);
+        }
+
+        if (rawSvg is null)
+        {
+            rawSvg = await File.ReadAllTextAsync(GetAssetPath(fileName));
+            lock (RawSvgSync)
+            {
+                RawSvgCache[fileName] = rawSvg;
+            }
+        }
+
+        var svg = ApplyFill(rawSvg, fillColor);
         var source = new SvgImageSource();
 
         using var stream = new InMemoryRandomAccessStream();
@@ -26,6 +50,7 @@ internal static class SvgAssetTintService
 
         stream.Seek(0);
         await source.SetSourceAsync(stream);
+        SourceCache[cacheKey] = source;
         return source;
     }
 

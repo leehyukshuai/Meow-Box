@@ -1216,7 +1216,7 @@
     <value>智能模式会将硬件切换为智能模式。适合日常使用，会在性能、温度和噪音之间自动取得平衡。</value>
   </data>
   <data name="PerformanceBatteryInfoBar.Title" xml:space="preserve">
-    <value />
+    <value>省电模式</value>
   </data>
   <data name="PerformanceBatteryInfoBar.Message" xml:space="preserve">
     <value>省电模式会将硬件切换为省电模式，并开启 Windows 节能模式。适合离电使用或低电量场景，会优先延长续航并降低后台耗电。插电后会自动退出省电模式，并使用默认的性能模式。</value>
@@ -1336,4 +1336,13 @@
   <data name="ShortcutRecorder.Listening" xml:space="preserve"><value>请按下组合键，Esc 取消</value></data>
   <data name="ShortcutRecorder.Hint" xml:space="preserve"><value>可直接录制组合键，或在下方手动微调（适用于 Win+H 等系统拦截快捷键）。</value></data>
   <data name="ShortcutRecorder.UnsupportedKey" xml:space="preserve"><value>不支持该按键，请改按其他按键或按 Esc 取消</value></data>
+  <data name="Battery.Overview.PowerSource" xml:space="preserve"><value>供电状态</value></data>
+  <data name="Battery.Overview.Level" xml:space="preserve"><value>当前电量</value></data>
+  <data name="Battery.Overview.Health" xml:space="preserve"><value>电池健康</value></data>
+  <data name="Battery.Overview.ChargeLimit" xml:space="preserve"><value>充电上限</value></data>
+  <data name="Battery.Overview.Unknown" xml:space="preserve"><value>--</value></data>
+  <data name="AutostartTitleText.Text" xml:space="preserve"><value>开机自动启动</value></data>
+  <data name="AutostartDescriptionText.Text" xml:space="preserve"><value>登录 Windows 时自动启动后台服务，与当前运行状态相互独立。</value></data>
+  <data name="Settings.Messages.AutostartFailed.Title" xml:space="preserve"><value>无法更改开机自启设置</value></data>
+  <data name="ConfigCardDescriptionText.Text" xml:space="preserve"><value>配置保存在本地 config.json 中，你可以随时打开配置文件夹或恢复默认设置。</value></data>
 </root>

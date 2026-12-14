@@ -1216,7 +1216,7 @@
     <value>Smart sets the hardware to Smart mode. Use it for everyday work; it automatically balances performance, temperature, and noise.</value>
   </data>
   <data name="PerformanceBatteryInfoBar.Title" xml:space="preserve">
-    <value></value>
+    <value>Battery saver</value>
   </data>
   <data name="PerformanceBatteryInfoBar.Message" xml:space="preserve">
     <value>Battery saver sets the hardware to Battery saver mode and enables Windows Energy Saver. Use it on battery power or when charge is low; it prioritizes longer runtime and lower background power use. When AC power is connected, Battery saver exits automatically and switches to the default performance mode.</value>
@@ -1336,4 +1336,13 @@
   <data name="ShortcutRecorder.Listening" xml:space="preserve"><value>Press a shortcut, Esc to cancel</value></data>
   <data name="ShortcutRecorder.Hint" xml:space="preserve"><value>Press a key combination directly, or adjust modifiers and primary key below (for Win+H, etc.).</value></data>
   <data name="ShortcutRecorder.UnsupportedKey" xml:space="preserve"><value>Key not supported — try another key or Esc to cancel</value></data>
+  <data name="Battery.Overview.PowerSource" xml:space="preserve"><value>Power source</value></data>
+  <data name="Battery.Overview.Level" xml:space="preserve"><value>Battery level</value></data>
+  <data name="Battery.Overview.Health" xml:space="preserve"><value>Battery health</value></data>
+  <data name="Battery.Overview.ChargeLimit" xml:space="preserve"><value>Charge limit</value></data>
+  <data name="Battery.Overview.Unknown" xml:space="preserve"><value>--</value></data>
+  <data name="AutostartTitleText.Text" xml:space="preserve"><value>Start with Windows</value></data>
+  <data name="AutostartDescriptionText.Text" xml:space="preserve"><value>Automatically start the background service when you sign in to Windows.</value></data>
+  <data name="Settings.Messages.AutostartFailed.Title" xml:space="preserve"><value>Could not update startup setting</value></data>
+  <data name="ConfigCardDescriptionText.Text" xml:space="preserve"><value>Settings are stored locally in config.json. You can open the folder or restore defaults at any time.</value></data>
 </root>

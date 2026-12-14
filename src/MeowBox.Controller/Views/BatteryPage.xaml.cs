@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using Microsoft.UI;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -16,6 +17,8 @@ public sealed partial class BatteryPage : Page
     private const string PerformanceCatDarkFill = "#D8E0EA";
     private const double PerformanceCatLightOpacity = 0.24;
     private const double PerformanceCatDarkOpacity = 0.42;
+    private const double CompactOverviewThresholdDip = 780d;
+
     private bool _isLoading;
     private bool _isActive;
     private bool _isApplyingChargeLimit;
@@ -29,6 +32,7 @@ public sealed partial class BatteryPage : Page
         InitializeComponent();
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
+        SizeChanged += OnPageSizeChanged;
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -40,6 +44,7 @@ public sealed partial class BatteryPage : Page
         Controller.PropertyChanged += OnControllerPropertyChanged;
         ActualThemeChanged += OnActualThemeChanged;
         ApplyStaticLabels();
+        UpdateOverviewLayout(ActualWidth);
         UpdatePerformanceCatArtSources();
         SyncState();
         _ = InitializeBatteryControlsAsync(_pageLifetimeCts.Token);
@@ -55,6 +60,47 @@ public sealed partial class BatteryPage : Page
         _pageLifetimeCts = null;
     }
 
+    private void OnPageSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        UpdateOverviewLayout(e.NewSize.Width);
+    }
+
+    private void UpdateOverviewLayout(double width)
+    {
+        if (width <= 0)
+        {
+            return;
+        }
+
+        var compact = width < CompactOverviewThresholdDip;
+        if (compact)
+        {
+            PowerOverviewGrid.ColumnDefinitions[2].Width = new GridLength(0);
+            PowerOverviewGrid.ColumnDefinitions[3].Width = new GridLength(0);
+            Grid.SetRow(OverviewPowerSourceCell, 0);
+            Grid.SetColumn(OverviewPowerSourceCell, 0);
+            Grid.SetRow(OverviewBatteryLevelCell, 0);
+            Grid.SetColumn(OverviewBatteryLevelCell, 1);
+            Grid.SetRow(OverviewBatteryHealthCell, 1);
+            Grid.SetColumn(OverviewBatteryHealthCell, 0);
+            Grid.SetRow(OverviewChargeLimitCell, 1);
+            Grid.SetColumn(OverviewChargeLimitCell, 1);
+        }
+        else
+        {
+            PowerOverviewGrid.ColumnDefinitions[2].Width = new GridLength(1, GridUnitType.Star);
+            PowerOverviewGrid.ColumnDefinitions[3].Width = new GridLength(1, GridUnitType.Star);
+            Grid.SetRow(OverviewPowerSourceCell, 0);
+            Grid.SetColumn(OverviewPowerSourceCell, 0);
+            Grid.SetRow(OverviewBatteryLevelCell, 0);
+            Grid.SetColumn(OverviewBatteryLevelCell, 1);
+            Grid.SetRow(OverviewBatteryHealthCell, 0);
+            Grid.SetColumn(OverviewBatteryHealthCell, 2);
+            Grid.SetRow(OverviewChargeLimitCell, 0);
+            Grid.SetColumn(OverviewChargeLimitCell, 3);
+        }
+    }
+
     private void OnControllerPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(MeowBoxController.BatteryControlBusy) or
@@ -65,6 +111,8 @@ public sealed partial class BatteryPage : Page
             nameof(MeowBoxController.CurrentPerformanceSelectionKey) or
             nameof(MeowBoxController.CurrentChargeLimitPercent) or
             nameof(MeowBoxController.CurrentBatteryHealthPercent) or
+            nameof(MeowBoxController.CurrentBatteryLevelPercent) or
+            nameof(MeowBoxController.IsAcPowered) or
             nameof(MeowBoxController.SwitchToBatteryModeOnDcThresholdPercent) or
             nameof(MeowBoxController.ResetChargeLimitToFullOnStartup) or
             nameof(MeowBoxController.ShowEasterEggs) or
@@ -82,11 +130,17 @@ public sealed partial class BatteryPage : Page
     private void OnActualThemeChanged(FrameworkElement sender, object args)
     {
         UpdatePerformanceCatArtSources();
-        SyncBatteryHealthUi();
+        SyncState();
     }
 
     private void ApplyStaticLabels()
     {
+        OverviewPowerSourceLabel.Text = ResourceStringService.GetString("Battery.Overview.PowerSource", "Power source");
+        OverviewBatteryLevelLabel.Text = ResourceStringService.GetString("Battery.Overview.Level", "Battery level");
+        OverviewBatteryHealthLabel.Text = ResourceStringService.GetString("Battery.Overview.Health", "Battery health");
+        OverviewChargeLimitLabel.Text = ResourceStringService.GetString("Battery.Overview.ChargeLimit", "Charge limit");
+        StartServiceFromBatteryButton.Content = ResourceStringService.GetString("QuickService.Start", "Start service");
+
         PerformanceSilentButton.Content = CreatePerformanceModeButtonContent(
             ResourceStringService.GetString("PerformanceSilentInfoBar.Title", "Silent mode"),
             "\uE708");
@@ -96,6 +150,9 @@ public sealed partial class BatteryPage : Page
         PerformanceExtremeButton.Content = CreatePerformanceModeButtonContent(
             ResourceStringService.GetString("PerformanceExtremeInfoBar.Title", "Extreme mode"),
             "\uE945");
+        PerformanceBatteryButton.Content = CreatePerformanceModeButtonContent(
+            ResourceStringService.GetString("PerformanceBatteryInfoBar.Title", "Battery saver"),
+            "\uEBB5");
     }
 
     private void SyncState()
@@ -109,27 +166,29 @@ public sealed partial class BatteryPage : Page
         RuntimeNoticeInfoBar.Title = BuildRuntimeStateText();
         RuntimeNoticeInfoBar.Message = Controller.BatteryControlStatusMessage;
         RuntimeNoticeInfoBar.Severity = ResolveRuntimeNoticeSeverity();
-
         RuntimeNoticeInfoBar.Visibility = showNotice ? Visibility.Visible : Visibility.Collapsed;
         RuntimeNoticeInfoBar.IsOpen = showNotice;
-        Grid.SetRow(PerformanceCard, showNotice ? 1 : 0);
-        Grid.SetRow(ChargeCard, showNotice ? 2 : 1);
-        PerformanceCard.Visibility = canShowBatteryControls ? Visibility.Visible : Visibility.Collapsed;
-        ChargeCard.Visibility = canShowBatteryControls ? Visibility.Visible : Visibility.Collapsed;
 
+        var showStartAction = !Controller.ServiceRunning &&
+            Controller.ServiceState is not WorkerServiceState.Starting and not WorkerServiceState.Stopping;
+        StartServiceFromBatteryButton.Visibility = showStartAction ? Visibility.Visible : Visibility.Collapsed;
+        StartServiceFromBatteryButton.IsEnabled = showStartAction;
+
+        PowerOverviewCard.Visibility = canShowBatteryControls ? Visibility.Visible : Visibility.Collapsed;
+        if (canShowBatteryControls)
+        {
+            SyncPowerOverviewUi();
+        }
+
+        // Keep PerformanceCard and ChargeCard visible even when service is stopped so offline config stays accessible.
         var controlsEnabled = Controller.BatteryControlsEnabled;
-        var batterySaverTriggered = string.Equals(
-            BatteryControlCatalog.NormalizeSelectedPerformanceModeKey(Controller.CurrentPerformanceSelectionKey),
-            BatteryControlCatalog.Battery,
-            StringComparison.OrdinalIgnoreCase);
-        var performanceModeButtonsEnabled = controlsEnabled && !batterySaverTriggered;
-        PerformanceSilentButton.IsEnabled = performanceModeButtonsEnabled;
-        PerformanceSmartButton.IsEnabled = performanceModeButtonsEnabled;
-        PerformanceExtremeButton.IsEnabled = performanceModeButtonsEnabled;
+        PerformanceSilentButton.IsEnabled = controlsEnabled;
+        PerformanceSmartButton.IsEnabled = controlsEnabled;
+        PerformanceExtremeButton.IsEnabled = controlsEnabled;
+        PerformanceBatteryButton.IsEnabled = controlsEnabled;
 
-        SyncPerformanceModeSelectionUi(Controller.CurrentPerformanceSelectionKey, batterySaverTriggered);
+        SyncPerformanceModeSelectionUi(Controller.CurrentPerformanceSelectionKey);
         SetSelectedChargeLimit(_requestedChargeLimitPercent ?? Controller.CurrentChargeLimitPercent);
-        SyncBatteryHealthUi();
         SetSelectedComboBoxTag(SwitchToBatteryModeOnDcComboBox, Controller.SwitchToBatteryModeOnDcThresholdPercent);
         ChargeStartupApplyToggleSwitch.IsOn = Controller.ResetChargeLimitToFullOnStartup;
 
@@ -140,6 +199,39 @@ public sealed partial class BatteryPage : Page
         ChargeStartupApplyToggleSwitch.IsEnabled = !Controller.BatteryControlBusy;
 
         _isLoading = false;
+    }
+
+    private void SyncPowerOverviewUi()
+    {
+        var unknown = ResourceStringService.GetString("Battery.Overview.Unknown", "--");
+
+        if (Controller.IsAcPowered.HasValue)
+        {
+            var ac = Controller.IsAcPowered.Value;
+            PowerSourceValueTextBlock.Text = ac
+                ? ResourceStringService.GetString("QuickHub.Power.Ac", "Plugged in")
+                : ResourceStringService.GetString("QuickHub.Power.Battery", "On battery");
+            OverviewPowerSourceIcon.Glyph = ac ? "\uE83E" : "\uE850";
+        }
+        else
+        {
+            PowerSourceValueTextBlock.Text = unknown;
+            OverviewPowerSourceIcon.Glyph = "\uE850";
+        }
+
+        BatteryLevelValueTextBlock.Text = Controller.CurrentBatteryLevelPercent is >= 0 and <= 100
+            ? Controller.CurrentBatteryLevelPercent.ToString(CultureInfo.CurrentCulture) + "%"
+            : unknown;
+
+        var limit = Controller.CurrentChargeLimitPercent;
+        OverviewChargeLimitValueTextBlock.Text = limit >= 100
+            ? ResourceStringService.GetString("QuickHub.ChargeLimitOff", "100% (Off)")
+            : string.Format(
+                CultureInfo.CurrentCulture,
+                ResourceStringService.GetString("QuickHub.ChargeLimitFormat", "Limit {0}%"),
+                limit);
+
+        SyncBatteryHealthUi();
     }
 
     private void SyncBatteryHealthUi()
@@ -174,6 +266,32 @@ public sealed partial class BatteryPage : Page
                 ? ColorHelper.FromArgb(255, 255, 125, 125)
                 : ColorHelper.FromArgb(255, 180, 52, 52)
         };
+    }
+
+    private async void OnStartServiceClick(object sender, RoutedEventArgs e)
+    {
+        StartServiceFromBatteryButton.IsEnabled = false;
+        try
+        {
+            await Controller.StartWorkerServiceAsync();
+            if (_isActive && Controller.ServiceRunning && Controller.WorkerElevated && !Controller.BatteryStateKnown)
+            {
+                await Controller.RefreshBatteryControlStateAsync();
+            }
+        }
+        catch (Exception exception)
+        {
+            await ShowMessageAsync(
+                ResourceStringService.GetString("Battery.Error.Failed", "Battery controls failed"),
+                exception.Message);
+        }
+        finally
+        {
+            if (_isActive)
+            {
+                SyncState();
+            }
+        }
     }
 
     private async Task InitializeBatteryControlsAsync(CancellationToken cancellationToken)
@@ -215,7 +333,8 @@ public sealed partial class BatteryPage : Page
             return;
         }
 
-        if (_isLoading || string.Equals(modeKey, Controller.CurrentPerformanceSelectionKey, StringComparison.OrdinalIgnoreCase))
+        if (_isLoading || !Controller.BatteryControlsEnabled ||
+            string.Equals(modeKey, Controller.CurrentPerformanceSelectionKey, StringComparison.OrdinalIgnoreCase))
         {
             return;
         }
@@ -297,35 +416,28 @@ public sealed partial class BatteryPage : Page
         Controller.MovePerformanceCycleModeDown(modeKey);
     }
 
-    private void SyncPerformanceModeSelectionUi(string modeKey, bool batterySaverTriggered = false)
+    private void SyncPerformanceModeSelectionUi(string modeKey)
     {
         var normalized = BatteryControlCatalog.NormalizeSelectedPerformanceModeKey(modeKey);
-        if (batterySaverTriggered ||
-            string.Equals(normalized, BatteryControlCatalog.Battery, StringComparison.OrdinalIgnoreCase))
-        {
-            ApplyPerformanceModeButtonSelectionState(PerformanceSilentButton, selected: false);
-            ApplyPerformanceModeButtonSelectionState(PerformanceSmartButton, selected: false);
-            ApplyPerformanceModeButtonSelectionState(PerformanceExtremeButton, selected: false);
-            PerformanceModeDescriptionTextBlock.Text = ResourceStringService.GetString("PerformanceModeDisabledByBatterySaver.Message", string.Empty);
-            SetPerformanceCatArt(BatteryControlCatalog.Battery);
-            return;
-        }
 
         var selectedButton = normalized switch
         {
             var key when string.Equals(key, BatteryControlCatalog.Silent, StringComparison.OrdinalIgnoreCase) => PerformanceSilentButton,
             var key when string.Equals(key, BatteryControlCatalog.Extreme, StringComparison.OrdinalIgnoreCase) => PerformanceExtremeButton,
+            var key when string.Equals(key, BatteryControlCatalog.Battery, StringComparison.OrdinalIgnoreCase) => PerformanceBatteryButton,
             _ => PerformanceSmartButton
         };
 
         ApplyPerformanceModeButtonSelectionState(PerformanceSilentButton, ReferenceEquals(selectedButton, PerformanceSilentButton));
         ApplyPerformanceModeButtonSelectionState(PerformanceSmartButton, ReferenceEquals(selectedButton, PerformanceSmartButton));
         ApplyPerformanceModeButtonSelectionState(PerformanceExtremeButton, ReferenceEquals(selectedButton, PerformanceExtremeButton));
+        ApplyPerformanceModeButtonSelectionState(PerformanceBatteryButton, ReferenceEquals(selectedButton, PerformanceBatteryButton));
 
         var messageKey = normalized switch
         {
             var key when string.Equals(key, BatteryControlCatalog.Silent, StringComparison.OrdinalIgnoreCase) => "PerformanceSilentInfoBar.Message",
             var key when string.Equals(key, BatteryControlCatalog.Extreme, StringComparison.OrdinalIgnoreCase) => "PerformanceExtremeInfoBar.Message",
+            var key when string.Equals(key, BatteryControlCatalog.Battery, StringComparison.OrdinalIgnoreCase) => "PerformanceBatteryInfoBar.Message",
             _ => "PerformanceSmartInfoBar.Message"
         };
 
@@ -463,22 +575,13 @@ public sealed partial class BatteryPage : Page
 
     private static object CreatePerformanceModeButtonContent(string label, string glyph)
     {
-        var content = new Grid
-        {
-            ColumnSpacing = 0
-        };
-        content.ColumnDefinitions.Add(new ColumnDefinition
-        {
-            Width = new GridLength(3)
-        });
-        content.ColumnDefinitions.Add(new ColumnDefinition
-        {
-            Width = new GridLength(1, GridUnitType.Star)
-        });
+        var content = new Grid { ColumnSpacing = 0 };
+        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3) });
+        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
         var indicator = new Border
         {
-            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            Background = new SolidColorBrush(Colors.Transparent),
             CornerRadius = new CornerRadius(8, 0, 0, 8),
             Margin = new Thickness(0)
         };
@@ -488,7 +591,7 @@ public sealed partial class BatteryPage : Page
         {
             Orientation = Orientation.Horizontal,
             Spacing = 8,
-            Margin = new Thickness(6, 8, 10, 8)
+            Margin = new Thickness(8, 8, 12, 8)
         };
         Grid.SetColumn(body, 1);
         body.Children.Add(new FontIcon
@@ -508,19 +611,25 @@ public sealed partial class BatteryPage : Page
         return content;
     }
 
-    private static void ApplyPerformanceModeButtonSelectionState(Button button, bool selected)
+    private void ApplyPerformanceModeButtonSelectionState(Button button, bool selected)
     {
-        button.Style = (Style)Application.Current.Resources["SubtleButtonStyle"];
-        button.BorderThickness = new Thickness(1);
         var enabled = button.IsEnabled;
+        var dark = ActualTheme == ElementTheme.Dark;
         var accentColor = GetPerformanceModeAccentColor(button.Tag as string);
-        button.BorderBrush = selected && enabled
-            ? new SolidColorBrush(ColorHelper.FromArgb(160, accentColor.R, accentColor.G, accentColor.B))
-            : (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"];
-        button.Background = selected && enabled
-            ? new SolidColorBrush(ColorHelper.FromArgb(22, accentColor.R, accentColor.G, accentColor.B))
-            : (Brush)Application.Current.Resources["LayerFillColorAltBrush"];
-        button.Opacity = enabled ? 1 : 0.9;
+
+        button.BorderThickness = new Thickness(1);
+        if (selected && enabled)
+        {
+            button.BorderBrush = new SolidColorBrush(ColorHelper.FromArgb(dark ? (byte)165 : (byte)145, accentColor.R, accentColor.G, accentColor.B));
+            button.Background = new SolidColorBrush(ColorHelper.FromArgb(dark ? (byte)30 : (byte)24, accentColor.R, accentColor.G, accentColor.B));
+        }
+        else
+        {
+            button.ClearValue(Control.BorderBrushProperty);
+            button.ClearValue(Control.BackgroundProperty);
+        }
+
+        button.Opacity = enabled ? 1.0 : 0.65;
 
         if (button.Content is not Grid content || content.Children.Count < 2)
         {
@@ -531,13 +640,18 @@ public sealed partial class BatteryPage : Page
         {
             indicator.Background = selected && enabled
                 ? new SolidColorBrush(accentColor)
-                : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+                : new SolidColorBrush(Colors.Transparent);
         }
 
         if (content.Children[1] is StackPanel body)
         {
-            var normalBrush = (Brush)Application.Current.Resources["TextFillColorPrimaryBrush"];
-            var disabledBrush = (Brush)Application.Current.Resources["TextFillColorDisabledBrush"];
+            var normalBrush = new SolidColorBrush(dark
+                ? ColorHelper.FromArgb(255, 243, 246, 250)
+                : ColorHelper.FromArgb(255, 34, 38, 45));
+            var disabledBrush = new SolidColorBrush(dark
+                ? ColorHelper.FromArgb(140, 195, 202, 213)
+                : ColorHelper.FromArgb(140, 96, 104, 115));
+
             foreach (var child in body.Children)
             {
                 switch (child)
@@ -565,6 +679,7 @@ public sealed partial class BatteryPage : Page
         {
             var key when string.Equals(key, BatteryControlCatalog.Silent, StringComparison.OrdinalIgnoreCase) => ColorHelper.FromArgb(255, 92, 146, 220),
             var key when string.Equals(key, BatteryControlCatalog.Extreme, StringComparison.OrdinalIgnoreCase) => ColorHelper.FromArgb(255, 217, 146, 78),
+            var key when string.Equals(key, BatteryControlCatalog.Battery, StringComparison.OrdinalIgnoreCase) => ColorHelper.FromArgb(255, 68, 178, 134),
             _ => ColorHelper.FromArgb(255, 88, 166, 103)
         };
     }
@@ -631,27 +746,5 @@ public sealed partial class BatteryPage : Page
         };
 
         await dialog.ShowAsync();
-    }
-
-    private Task InvokeOnUiThreadAsync(Func<Task> action)
-    {
-        var completionSource = new TaskCompletionSource<object?>();
-        if (!DispatcherQueue.TryEnqueue(async () =>
-            {
-                try
-                {
-                    await action();
-                    completionSource.TrySetResult(null);
-                }
-                catch (Exception exception)
-                {
-                    completionSource.TrySetException(exception);
-                }
-            }))
-        {
-            completionSource.TrySetException(new InvalidOperationException(ResourceStringService.GetString("Error.UIThread", "Could not switch to the UI thread.")));
-        }
-
-        return completionSource.Task;
     }
 }

@@ -14,6 +14,7 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
 {
     private readonly AppConfigService _configService = new();
     private readonly InstalledAppService _installedAppService = new();
+    private readonly AutostartService _autostartService = new();
     private readonly ControllerPipeServer _controllerPipeServer;
     private readonly WorkerPipeClient _workerPipeClient = new();
     private readonly WorkerProcessService _workerProcessService = new();
@@ -37,11 +38,15 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
     private bool _isReloadingConfiguration;
     private string _languagePreference = AppLanguagePreference.System;
     private bool _trayIconEnabled;
+    private bool _autostartEnabled;
+    private bool _autostartBusy;
     private bool _showEasterEggs;
     private bool _workerElevated;
     private bool _batteryControlBusy;
     private bool _batteryStateKnown;
     private bool _batteryControlSupported;
+    private bool? _isAcPowered;
+    private int _currentBatteryLevelPercent = -1;
     private string _batteryControlStatusMessage = ResourceStringService.GetString("Battery.Status.DefaultMessage", "Start the background service to view or change the current power status.");
     private int _switchToBatteryModeOnDcThresholdPercent = BatteryControlCatalog.AutoSwitchNeverThreshold;
     private string _currentPerformanceModeKey = BatteryControlCatalog.DefaultPerformanceModeKey;
@@ -159,6 +164,30 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
     {
         get => _trayIconEnabled;
         private set => SetProperty(ref _trayIconEnabled, value);
+    }
+
+    public bool AutostartEnabled
+    {
+        get => _autostartEnabled;
+        private set => SetProperty(ref _autostartEnabled, value);
+    }
+
+    public bool AutostartBusy
+    {
+        get => _autostartBusy;
+        private set => SetProperty(ref _autostartBusy, value);
+    }
+
+    public bool? IsAcPowered
+    {
+        get => _isAcPowered;
+        private set => SetProperty(ref _isAcPowered, value);
+    }
+
+    public int CurrentBatteryLevelPercent
+    {
+        get => _currentBatteryLevelPercent;
+        private set => SetProperty(ref _currentBatteryLevelPercent, value);
     }
 
     public bool ShowEasterEggs
@@ -913,7 +942,82 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         SaveConfiguration();
     }
 
+    public async Task RefreshAutostartStateAsync()
+    {
+        try
+        {
+            var enabled = await Task.Run(_autostartService.IsEnabled);
+            if (_dispatcherQueue is not null)
+            {
+                _dispatcherQueue.TryEnqueue(() => AutostartEnabled = enabled);
+            }
+            else
+            {
+                AutostartEnabled = enabled;
+            }
+        }
+        catch
+        {
+        }
+    }
+
+    public async Task SetAutostartEnabledAsync(bool enabled)
+    {
+        if (AutostartBusy)
+        {
+            return;
+        }
+
+        var previous = AutostartEnabled;
+        AutostartBusy = true;
+        AutostartEnabled = enabled;
+        try
+        {
+            var workerExecutablePath = _workerProcessService.ResolveWorkerExecutablePath() ?? _workerProcessService.WorkerExecutablePath;
+            await Task.Run(() => _autostartService.SetEnabled(enabled, workerExecutablePath, preferPriorityStartup: true));
+            AutostartEnabled = await Task.Run(_autostartService.IsEnabled);
+        }
+        catch
+        {
+            AutostartEnabled = previous;
+            throw;
+        }
+        finally
+        {
+            AutostartBusy = false;
+        }
+    }
+
     public void ApplyOsdPreferences(int durationMs, string? displayMode, int backgroundOpacityPercent, int sizePercent)
+    {
+        UpdateOsdConfigurationInMemory(durationMs, displayMode, backgroundOpacityPercent, sizePercent);
+        SaveConfiguration();
+        _ = ReloadWorkerAsync();
+    }
+
+    public void ScheduleApplyOsdPreferences(int durationMs, string? displayMode, int backgroundOpacityPercent, int sizePercent, int delayMs = 150)
+    {
+        if (IsReloadingConfiguration)
+        {
+            return;
+        }
+
+        UpdateOsdConfigurationInMemory(durationMs, displayMode, backgroundOpacityPercent, sizePercent);
+
+        CancellationToken token;
+        lock (_debouncedSaveSync)
+        {
+            _hasPendingDebouncedSave = true;
+            _debouncedSaveCts?.Cancel();
+            _debouncedSaveCts?.Dispose();
+            _debouncedSaveCts = new CancellationTokenSource();
+            token = _debouncedSaveCts.Token;
+        }
+
+        _ = RunDebouncedSaveAsync(delayMs, token);
+    }
+
+    private void UpdateOsdConfigurationInMemory(int durationMs, string? displayMode, int backgroundOpacityPercent, int sizePercent)
     {
         _configuration.Preferences.Osd.DurationMs = OsdPreferences.NormalizeDuration(durationMs);
         _configuration.Preferences.Osd.DisplayMode = displayMode switch
@@ -926,8 +1030,6 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         _configuration.Preferences.Osd.SizePercent = OsdPreferences.NormalizeSize(sizePercent);
 
         SyncOsdPreferenceState();
-        SaveConfiguration();
-        _ = ReloadWorkerAsync();
     }
 
     public async Task PreviewOsdAsync(
@@ -1586,6 +1688,8 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
 
         CurrentChargeLimitPercent = BatteryControlCatalog.NormalizeChargeLimitPercent(state.ChargeLimitPercent);
         CurrentBatteryHealthPercent = state.BatteryHealthPercent;
+        IsAcPowered = state.IsAcPowered;
+        CurrentBatteryLevelPercent = state.BatteryLevelPercent;
     }
 
     private void ReloadPerformanceCycleModeItems()
@@ -1682,6 +1786,8 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
     {
         BatteryStateKnown = false;
         BatteryControlSupported = false;
+        IsAcPowered = null;
+        CurrentBatteryLevelPercent = -1;
         BatteryControlStatusMessage = statusMessage;
     }
 

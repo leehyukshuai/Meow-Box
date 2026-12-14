@@ -1,10 +1,16 @@
-<Page x:Class="MeowBox.Controller.Views.SettingsPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="http://schemas.microsoft.com/expression/blend/2008" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="d">
+<Page
+    x:Class="MeowBox.Controller.Views.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
     <ScrollViewer HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
         <Grid Padding="{StaticResource AppPagePadding}">
             <StackPanel Spacing="16">
                 <StackPanel Spacing="10">
                     <StackPanel Orientation="Horizontal" Spacing="10" Margin="2,0,0,0">
-                        <FontIcon FontFamily="Segoe Fluent Icons" FontSize="16" Glyph="" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <FontIcon FontFamily="Segoe Fluent Icons" FontSize="16" Glyph="&#xE790;" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         <TextBlock x:Uid="AppearanceCardTitleText" Style="{StaticResource CardTitleTextBlockStyle}" Text="Appearance" />
                     </StackPanel>
                     <Border Style="{StaticResource SettingsGroupStyle}">
@@ -51,9 +57,10 @@
                         </StackPanel>
                     </Border>
                 </StackPanel>
+
                 <StackPanel Spacing="10">
                     <StackPanel Orientation="Horizontal" Spacing="10" Margin="2,0,0,0">
-                        <FontIcon FontFamily="Segoe Fluent Icons" FontSize="16" Glyph="" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <FontIcon FontFamily="Segoe Fluent Icons" FontSize="16" Glyph="&#xE7E8;" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         <TextBlock x:Uid="ServiceCardTitleText" Style="{StaticResource CardTitleTextBlockStyle}" Text="Service" />
                     </StackPanel>
                     <Border Style="{StaticResource SettingsGroupStyle}">
@@ -64,9 +71,16 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel VerticalAlignment="Center" Spacing="4">
-                                    <TextBlock x:Uid="ServiceRunningText" x:Name="ServiceRunningText" Style="{StaticResource SettingLabelStyle}" Text="Running" />
+                                    <TextBlock x:Uid="AutostartTitleText" x:Name="AutostartTitleText" Style="{StaticResource SettingLabelStyle}" Text="Start with Windows" />
+                                    <TextBlock x:Uid="AutostartDescriptionText" Style="{StaticResource CaptionTextBlockStyle}" Text="Automatically start the background service when you sign in to Windows." TextWrapping="Wrap" />
                                 </StackPanel>
-                                <ToggleSwitch Style="{StaticResource AlignedToggleSwitchStyle}" x:Name="ServiceToggleSwitch" Grid.Column="1" Toggled="OnServiceStateChanged" AutomationProperties.LabeledBy="{Binding ElementName=ServiceRunningText}" />
+                                <ToggleSwitch
+                                    x:Name="AutostartToggleSwitch"
+                                    AutomationProperties.AutomationId="AutostartToggleSwitch"
+                                    AutomationProperties.LabeledBy="{Binding ElementName=AutostartTitleText}"
+                                    Style="{StaticResource AlignedToggleSwitchStyle}"
+                                    Grid.Column="1"
+                                    Toggled="OnAutostartChanged" />
                             </Grid>
                             <Grid Style="{StaticResource SettingRowStyle}" BorderThickness="0">
                                 <Grid.ColumnDefinitions>
@@ -76,14 +90,20 @@
                                 <StackPanel VerticalAlignment="Center" Spacing="4">
                                     <TextBlock x:Uid="TrayIconText" x:Name="TrayIconText" Style="{StaticResource SettingLabelStyle}" Text="Tray icon" />
                                 </StackPanel>
-                                <ToggleSwitch Style="{StaticResource AlignedToggleSwitchStyle}" x:Name="TrayIconToggleSwitch" Grid.Column="1" Toggled="OnTrayIconChanged" AutomationProperties.LabeledBy="{Binding ElementName=TrayIconText}" />
+                                <ToggleSwitch
+                                    x:Name="TrayIconToggleSwitch"
+                                    Style="{StaticResource AlignedToggleSwitchStyle}"
+                                    Grid.Column="1"
+                                    Toggled="OnTrayIconChanged"
+                                    AutomationProperties.LabeledBy="{Binding ElementName=TrayIconText}" />
                             </Grid>
                         </StackPanel>
                     </Border>
                 </StackPanel>
+
                 <StackPanel Spacing="10">
                     <StackPanel Orientation="Horizontal" Spacing="10" Margin="2,0,0,0">
-                        <FontIcon FontFamily="Segoe Fluent Icons" FontSize="16" Glyph="" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <FontIcon FontFamily="Segoe Fluent Icons" FontSize="16" Glyph="&#xE7F4;" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         <TextBlock x:Uid="OsdSettingsTitleText" Style="{StaticResource CardTitleTextBlockStyle}" Text="On-screen display" />
                     </StackPanel>
                     <Border Style="{StaticResource SettingsGroupStyle}">
@@ -102,6 +122,7 @@
                                     <ComboBoxItem x:Uid="OsdDisplayTitleOnlyItem" Content="Title only" Tag="TextOnly" />
                                 </ComboBox>
                             </Grid>
+
                             <Grid Style="{StaticResource SettingRowStyle}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -110,19 +131,29 @@
                                 <StackPanel VerticalAlignment="Center" Spacing="4">
                                     <TextBlock x:Uid="OsdDurationSettingLabel" x:Name="OsdDurationSettingLabel" Style="{StaticResource SettingLabelStyle}" Text="Duration (ms)" />
                                 </StackPanel>
-                                <Grid Grid.Column="1" Width="184" ColumnSpacing="6" VerticalAlignment="Center">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="32" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="32" />
-                                    </Grid.ColumnDefinitions>
-                                    <RepeatButton x:Name="OsdDurationDecreaseButton" x:Uid="DecreaseValueButton" Content="−" Padding="0" Height="32" HorizontalAlignment="Stretch" Tag="Duration:-1" Click="OnOsdStepClick" />
-                                    <NumberBox x:Name="OsdDurationNumberBox" Grid.Column="1" Minimum="200" Maximum="2000" SmallChange="100" LargeChange="100"
-                                        SpinButtonPlacementMode="Hidden" HorizontalAlignment="Stretch"
-                                        ValueChanged="OnOsdNumberValueChanged" LostFocus="OnOsdNumberLostFocus" AutomationProperties.LabeledBy="{Binding ElementName=OsdDurationSettingLabel}" />
-                                    <RepeatButton x:Name="OsdDurationIncreaseButton" x:Uid="IncreaseValueButton" Grid.Column="2" Content="+" Padding="0" Height="32" HorizontalAlignment="Stretch" Tag="Duration:1" Click="OnOsdStepClick" />
-                                </Grid>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                                    <Slider
+                                        x:Name="OsdDurationSlider"
+                                        AutomationProperties.AutomationId="OsdDurationSlider"
+                                        AutomationProperties.LabeledBy="{Binding ElementName=OsdDurationSettingLabel}"
+                                        Width="180"
+                                        Minimum="200"
+                                        Maximum="2000"
+                                        StepFrequency="100"
+                                        SmallChange="100"
+                                        LargeChange="200"
+                                        IsThumbToolTipEnabled="False"
+                                        ValueChanged="OnOsdSliderValueChanged"
+                                        VerticalAlignment="Center" />
+                                    <TextBlock
+                                        x:Name="OsdDurationValueText"
+                                        Width="56"
+                                        TextAlignment="Right"
+                                        Style="{StaticResource CardBodyTextBlockStyle}"
+                                        VerticalAlignment="Center" />
+                                </StackPanel>
                             </Grid>
+
                             <Grid Style="{StaticResource SettingRowStyle}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -131,19 +162,29 @@
                                 <StackPanel VerticalAlignment="Center" Spacing="4">
                                     <TextBlock x:Uid="OsdOpacitySettingLabel" x:Name="OsdOpacitySettingLabel" Style="{StaticResource SettingLabelStyle}" Text="Background opacity (%)" />
                                 </StackPanel>
-                                <Grid Grid.Column="1" Width="184" ColumnSpacing="6" VerticalAlignment="Center">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="32" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="32" />
-                                    </Grid.ColumnDefinitions>
-                                    <RepeatButton x:Name="OsdBackgroundOpacityDecreaseButton" x:Uid="DecreaseValueButton" Content="−" Padding="0" Height="32" HorizontalAlignment="Stretch" Tag="BackgroundOpacity:-1" Click="OnOsdStepClick" />
-                                    <NumberBox x:Name="OsdBackgroundOpacityNumberBox" Grid.Column="1" Minimum="0" Maximum="100" SmallChange="10" LargeChange="10"
-                                        SpinButtonPlacementMode="Hidden" HorizontalAlignment="Stretch"
-                                        ValueChanged="OnOsdNumberValueChanged" LostFocus="OnOsdNumberLostFocus" AutomationProperties.LabeledBy="{Binding ElementName=OsdOpacitySettingLabel}" />
-                                    <RepeatButton x:Name="OsdBackgroundOpacityIncreaseButton" x:Uid="IncreaseValueButton" Grid.Column="2" Content="+" Padding="0" Height="32" HorizontalAlignment="Stretch" Tag="BackgroundOpacity:1" Click="OnOsdStepClick" />
-                                </Grid>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                                    <Slider
+                                        x:Name="OsdOpacitySlider"
+                                        AutomationProperties.AutomationId="OsdOpacitySlider"
+                                        AutomationProperties.LabeledBy="{Binding ElementName=OsdOpacitySettingLabel}"
+                                        Width="180"
+                                        Minimum="0"
+                                        Maximum="100"
+                                        StepFrequency="5"
+                                        SmallChange="5"
+                                        LargeChange="10"
+                                        IsThumbToolTipEnabled="False"
+                                        ValueChanged="OnOsdSliderValueChanged"
+                                        VerticalAlignment="Center" />
+                                    <TextBlock
+                                        x:Name="OsdOpacityValueText"
+                                        Width="56"
+                                        TextAlignment="Right"
+                                        Style="{StaticResource CardBodyTextBlockStyle}"
+                                        VerticalAlignment="Center" />
+                                </StackPanel>
                             </Grid>
+
                             <Grid Style="{StaticResource SettingRowStyle}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -152,19 +193,29 @@
                                 <StackPanel VerticalAlignment="Center" Spacing="4">
                                     <TextBlock x:Uid="OsdScaleSettingLabel" x:Name="OsdScaleSettingLabel" Style="{StaticResource SettingLabelStyle}" Text="Size (%)" />
                                 </StackPanel>
-                                <Grid Grid.Column="1" Width="184" ColumnSpacing="6" VerticalAlignment="Center">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="32" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="32" />
-                                    </Grid.ColumnDefinitions>
-                                    <RepeatButton x:Name="OsdSizeDecreaseButton" x:Uid="DecreaseValueButton" Content="−" Padding="0" Height="32" HorizontalAlignment="Stretch" Tag="Size:-1" Click="OnOsdStepClick" />
-                                    <NumberBox x:Name="OsdSizeNumberBox" Grid.Column="1" Minimum="50" Maximum="200" SmallChange="10" LargeChange="10"
-                                        SpinButtonPlacementMode="Hidden" HorizontalAlignment="Stretch"
-                                        ValueChanged="OnOsdNumberValueChanged" LostFocus="OnOsdNumberLostFocus" AutomationProperties.LabeledBy="{Binding ElementName=OsdScaleSettingLabel}" />
-                                    <RepeatButton x:Name="OsdSizeIncreaseButton" x:Uid="IncreaseValueButton" Grid.Column="2" Content="+" Padding="0" Height="32" HorizontalAlignment="Stretch" Tag="Size:1" Click="OnOsdStepClick" />
-                                </Grid>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                                    <Slider
+                                        x:Name="OsdSizeSlider"
+                                        AutomationProperties.AutomationId="OsdSizeSlider"
+                                        AutomationProperties.LabeledBy="{Binding ElementName=OsdScaleSettingLabel}"
+                                        Width="180"
+                                        Minimum="50"
+                                        Maximum="200"
+                                        StepFrequency="5"
+                                        SmallChange="5"
+                                        LargeChange="10"
+                                        IsThumbToolTipEnabled="False"
+                                        ValueChanged="OnOsdSliderValueChanged"
+                                        VerticalAlignment="Center" />
+                                    <TextBlock
+                                        x:Name="OsdSizeValueText"
+                                        Width="56"
+                                        TextAlignment="Right"
+                                        Style="{StaticResource CardBodyTextBlockStyle}"
+                                        VerticalAlignment="Center" />
+                                </StackPanel>
                             </Grid>
+
                             <Grid Style="{StaticResource SettingRowStyle}" BorderThickness="0">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -179,16 +230,18 @@
                         </StackPanel>
                     </Border>
                 </StackPanel>
+
                 <Border x:Name="DeviceCard" Style="{StaticResource PanelCardStyle}">
-                    <StackPanel Spacing="14">
+                    <StackPanel Spacing="12">
                         <TextBlock x:Uid="DeviceCardTitleText" Style="{StaticResource SectionTitleTextBlockStyle}" Text="Configuration" />
-                        <TextBox x:Uid="ConfigPathTextBox" x:Name="ConfigPathTextBox" Header="Config file" IsReadOnly="True" />
+                        <TextBlock x:Uid="ConfigCardDescriptionText" Style="{StaticResource CardBodyTextBlockStyle}" Text="Settings are stored locally in config.json. You can open the folder or restore defaults at any time." TextWrapping="Wrap" />
                         <StackPanel Orientation="Horizontal" Spacing="12">
-                            <Button x:Uid="OpenConfigFolderButton" Click="OnOpenConfigFolderClick" Content="Open config folder" Style="{StaticResource AccentButtonStyle}" />
-                            <Button x:Uid="RestoreDefaultsButton" Click="OnRestoreDefaultsClick" Content="Restore defaults" Style="{StaticResource DangerButtonStyle}" />
+                            <Button x:Name="OpenConfigFolderButton" x:Uid="OpenConfigFolderButton" Click="OnOpenConfigFolderClick" Content="Open config folder" Style="{StaticResource AccentButtonStyle}" />
+                            <Button x:Name="RestoreDefaultsButton" x:Uid="RestoreDefaultsButton" Click="OnRestoreDefaultsClick" Content="Restore defaults" Style="{StaticResource DangerButtonStyle}" />
                         </StackPanel>
                     </StackPanel>
                 </Border>
+
                 <Border x:Name="SupportCard" Style="{StaticResource PanelCardStyle}">
                     <StackPanel Spacing="14">
                         <Grid ColumnSpacing="16">
