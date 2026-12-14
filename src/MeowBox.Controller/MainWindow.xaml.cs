@@ -1,26 +1,34 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using Microsoft.UI;
+using Microsoft.UI.Composition.SystemBackdrops;
+using Microsoft.UI.Input;
+using Microsoft.UI.Text;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using MeowBox.Controller.Services;
 using MeowBox.Controller.Views;
 using MeowBox.Core.Services;
 using WinRT.Interop;
+using Windows.Foundation;
 using Windows.Graphics;
+using Windows.UI;
 
 namespace MeowBox.Controller;
 
 public sealed partial class MainWindow : Window
 {
-    private const int InitialWidth = 1080;
-    private const int InitialHeight = 760;
-    private const int MinimumWidth = InitialWidth;
-    private const int MinimumHeight = InitialHeight;
+    private const int InitialWidth = 1020;
+    private const int InitialHeight = 720;
+    private const int MinimumWidth = 760;
+    private const int MinimumHeight = 560;
+    private const double CompactBrandThresholdDip = 840d;
     private const int GwlWndProc = -4;
     private const int WmGetMinMaxInfo = 0x0024;
+    private const int DwmwaUseImmersiveDarkMode = 20;
     private const int SwRestore = 9;
     private const uint SwpNoMove = 0x0002;
     private const uint SwpNoSize = 0x0001;
@@ -36,19 +44,41 @@ public sealed partial class MainWindow : Window
         ["settings"] = typeof(SettingsPage)
     };
 
+    private readonly Dictionary<string, (Button Button, TextBlock Label, Border Indicator)> _navItems;
 
     private AppWindow? _appWindow;
+    private InputNonClientPointerSource? _nonClientInputSource;
     private IntPtr _windowHandle;
     private IntPtr _previousWndProc;
     private WindowProcDelegate? _windowProcDelegate;
+    private string _currentNavKey = "keyboard";
+    private bool _micaSupported;
 
     public MainWindow()
     {
         InitializeComponent();
+
+        _navItems = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["keyboard"] = (NavMappingsButton, NavMappingsLabel, NavMappingsIndicator),
+            ["touchpad"] = (NavTouchpadButton, NavTouchpadLabel, NavTouchpadIndicator),
+            ["battery"] = (NavBatteryButton, NavBatteryLabel, NavBatteryIndicator),
+            ["settings"] = (NavSettingsButton, NavSettingsLabel, NavSettingsIndicator)
+        };
+
         ApplyLocalizedShellText();
+        ConfigureBackdrop();
         ConfigureWindowChrome();
         ConfigureNavigation();
+
         Controller.PropertyChanged += OnControllerPropertyChanged;
+        App.ThemeService.ResolvedThemeChanged += OnResolvedThemeChanged;
+        RootGrid.ActualThemeChanged += OnRootActualThemeChanged;
+        AppTitleBar.Loaded += OnTitleBarLayoutChanged;
+        AppTitleBar.SizeChanged += OnTitleBarLayoutChanged;
+        TopNavBar.SizeChanged += OnTitleBarLayoutChanged;
+        ServiceControlsPanel.SizeChanged += OnTitleBarLayoutChanged;
+        SizeChanged += OnWindowSizeChanged;
         Closed += OnWindowClosed;
     }
 
@@ -75,6 +105,42 @@ public sealed partial class MainWindow : Window
     private void ApplyLocalizedShellText()
     {
         Title = ResourceStringService.GetString("App.Title", "Meow Box");
+
+        SetNavItemLabel("keyboard", ResourceStringService.GetString("MappingsItem.Content", "Keyboard"));
+        SetNavItemLabel("touchpad", ResourceStringService.GetString("TouchpadItem.Content", "Touch"));
+        SetNavItemLabel("battery", ResourceStringService.GetString("BatteryItem.Content", "Power"));
+        SetNavItemLabel("settings", ResourceStringService.GetString("SettingsItem.Content", "Settings"));
+    }
+
+    private void SetNavItemLabel(string key, string label)
+    {
+        if (!_navItems.TryGetValue(key, out var item))
+        {
+            return;
+        }
+
+        item.Label.Text = label;
+        AutomationProperties.SetName(item.Button, label);
+    }
+
+    private void ConfigureBackdrop()
+    {
+        try
+        {
+            if (MicaController.IsSupported())
+            {
+                SystemBackdrop = new MicaBackdrop();
+                _micaSupported = true;
+                RootGrid.Background = new SolidColorBrush(Colors.Transparent);
+                return;
+            }
+        }
+        catch
+        {
+        }
+
+        _micaSupported = false;
+        UpdateFallbackRootBackground();
     }
 
     private void ConfigureWindowChrome()
@@ -82,6 +148,7 @@ public sealed partial class MainWindow : Window
         _windowHandle = WindowNative.GetWindowHandle(this);
         var windowId = Win32Interop.GetWindowIdFromWindow(_windowHandle);
         _appWindow = AppWindow.GetFromWindowId(windowId);
+        _appWindow.Changed += OnAppWindowChanged;
 
         if (_appWindow.Presenter is OverlappedPresenter presenter)
         {
@@ -96,27 +163,41 @@ public sealed partial class MainWindow : Window
             _appWindow.SetIcon(applicationIconPath);
         }
 
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(TitleBarDragRegion);
+
+        if (AppWindowTitleBar.IsCustomizationSupported())
+        {
+            _appWindow.TitleBar.ExtendsContentIntoTitleBar = true;
+            _appWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+        }
+
+        try
+        {
+            _nonClientInputSource = InputNonClientPointerSource.GetForWindowId(windowId);
+        }
+        catch
+        {
+            _nonClientInputSource = null;
+        }
+
         InstallWindowProc();
         _appWindow.Resize(GetWindowSizePixels(InitialWidth, InitialHeight));
+
+        ApplyTitleBarTheme(RootGrid.ActualTheme);
         UpdateServiceIndicator();
         UpdateQuickServiceButton();
+        UpdateTitleBarMetricsAndPassthrough();
     }
 
     private void ConfigureNavigation()
     {
-        ShellNavigationView.SelectedItem = MappingsItem;
         Navigate("keyboard");
     }
 
-    private void OnNavigationSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    private void OnNavButtonClick(object sender, RoutedEventArgs e)
     {
-        if (args.IsSettingsSelected)
-        {
-            Navigate("settings");
-            return;
-        }
-
-        if (args.SelectedItemContainer?.Tag is string key)
+        if (sender is Button { Tag: string key })
         {
             Navigate(key);
         }
@@ -124,11 +205,215 @@ public sealed partial class MainWindow : Window
 
     private void Navigate(string key)
     {
-        if (_pages.TryGetValue(key, out var pageType))
+        if (!_pages.TryGetValue(key, out var pageType))
         {
-            Controller.SetTouchpadMonitoringActive(string.Equals(key, "touchpad", StringComparison.OrdinalIgnoreCase));
-            ContentFrame.Navigate(pageType);
-            UpdatePageChrome(key);
+            return;
+        }
+
+        _currentNavKey = key;
+        UpdateNavSelectionVisuals(key);
+
+        if (ContentFrame.CurrentSourcePageType == pageType)
+        {
+            return;
+        }
+
+        Controller.SetTouchpadMonitoringActive(string.Equals(key, "touchpad", StringComparison.OrdinalIgnoreCase));
+        ContentFrame.Navigate(pageType);
+    }
+
+    private void UpdateNavSelectionVisuals(string activeKey)
+    {
+        var isDark = RootGrid.ActualTheme == ElementTheme.Dark;
+        var activeBg = new SolidColorBrush(isDark
+            ? Color.FromArgb(24, 255, 255, 255)
+            : Color.FromArgb(16, 0, 0, 0));
+        var activeBorder = new SolidColorBrush(isDark
+            ? Color.FromArgb(26, 255, 255, 255)
+            : Color.FromArgb(22, 0, 0, 0));
+        var transparent = new SolidColorBrush(Colors.Transparent);
+
+        foreach (var (key, item) in _navItems)
+        {
+            var isSelected = string.Equals(key, activeKey, StringComparison.OrdinalIgnoreCase);
+            item.Button.Background = isSelected ? activeBg : transparent;
+            item.Button.BorderBrush = isSelected ? activeBorder : transparent;
+            item.Label.FontWeight = isSelected ? FontWeights.SemiBold : FontWeights.Normal;
+            item.Indicator.Visibility = isSelected ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
+    private void OnResolvedThemeChanged(object? sender, ElementTheme theme)
+    {
+        DispatcherQueue.TryEnqueue(() => ApplyTitleBarTheme(theme));
+    }
+
+    private void OnRootActualThemeChanged(FrameworkElement sender, object args)
+    {
+        ApplyTitleBarTheme(sender.ActualTheme);
+    }
+
+    private void ApplyTitleBarTheme(ElementTheme theme)
+    {
+        var isDark = theme == ElementTheme.Dark;
+
+        if (!_micaSupported)
+        {
+            UpdateFallbackRootBackground();
+        }
+
+        UpdateNavSelectionVisuals(_currentNavKey);
+
+        if (_windowHandle != IntPtr.Zero && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+        {
+            try
+            {
+                var dark = isDark ? 1 : 0;
+                _ = DwmSetWindowAttribute(_windowHandle, DwmwaUseImmersiveDarkMode, ref dark, sizeof(int));
+            }
+            catch
+            {
+            }
+        }
+
+        if (_appWindow is null || !AppWindowTitleBar.IsCustomizationSupported())
+        {
+            return;
+        }
+
+        var titleBar = _appWindow.TitleBar;
+        titleBar.ButtonBackgroundColor = Colors.Transparent;
+        titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
+
+        if (isDark)
+        {
+            titleBar.ButtonForegroundColor = Color.FromArgb(255, 243, 246, 250);
+            titleBar.ButtonHoverForegroundColor = Colors.White;
+            titleBar.ButtonHoverBackgroundColor = Color.FromArgb(24, 255, 255, 255);
+            titleBar.ButtonPressedForegroundColor = Color.FromArgb(255, 214, 220, 228);
+            titleBar.ButtonPressedBackgroundColor = Color.FromArgb(16, 255, 255, 255);
+            titleBar.ButtonInactiveForegroundColor = Color.FromArgb(255, 138, 146, 160);
+        }
+        else
+        {
+            titleBar.ButtonForegroundColor = Color.FromArgb(255, 34, 38, 45);
+            titleBar.ButtonHoverForegroundColor = Colors.Black;
+            titleBar.ButtonHoverBackgroundColor = Color.FromArgb(18, 0, 0, 0);
+            titleBar.ButtonPressedForegroundColor = Color.FromArgb(255, 68, 74, 84);
+            titleBar.ButtonPressedBackgroundColor = Color.FromArgb(12, 0, 0, 0);
+            titleBar.ButtonInactiveForegroundColor = Color.FromArgb(255, 134, 140, 150);
+        }
+    }
+
+    private void UpdateFallbackRootBackground()
+    {
+        if (Application.Current.Resources.TryGetValue("ApplicationPageBackgroundThemeBrush", out var brushObj) &&
+            brushObj is Brush brush)
+        {
+            RootGrid.Background = brush;
+        }
+    }
+
+    private void OnTitleBarLayoutChanged(object sender, RoutedEventArgs e)
+    {
+        UpdateTitleBarMetricsAndPassthrough();
+    }
+
+    private void OnWindowSizeChanged(object sender, WindowSizeChangedEventArgs args)
+    {
+        UpdateResponsiveTitleBarChrome(args.Size.Width);
+        UpdateTitleBarMetricsAndPassthrough();
+    }
+
+    private void OnAppWindowChanged(AppWindow sender, AppWindowChangedEventArgs args)
+    {
+        if (args.DidSizeChange || args.DidPresenterChange)
+        {
+            DispatcherQueue.TryEnqueue(UpdateTitleBarMetricsAndPassthrough);
+        }
+    }
+
+    private void UpdateResponsiveTitleBarChrome(double windowWidthDip)
+    {
+        if (windowWidthDip <= 0)
+        {
+            return;
+        }
+
+        AppTitleTextBlock.Visibility = windowWidthDip < CompactBrandThresholdDip
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+    }
+
+    private void UpdateTitleBarMetricsAndPassthrough()
+    {
+        if (_appWindow is null || RootGrid.XamlRoot is null)
+        {
+            return;
+        }
+
+        var scale = RootGrid.XamlRoot.RasterizationScale;
+        if (scale <= 0)
+        {
+            return;
+        }
+
+        if (AppWindowTitleBar.IsCustomizationSupported())
+        {
+            var leftInsetDip = _appWindow.TitleBar.LeftInset / scale;
+            var rightInsetDip = _appWindow.TitleBar.RightInset > 0
+                ? _appWindow.TitleBar.RightInset / scale
+                : 138d;
+
+            LeftInsetColumn.Width = new GridLength(Math.Max(0, leftInsetDip));
+            RightInsetColumn.Width = new GridLength(Math.Max(138d, rightInsetDip));
+        }
+
+        if (AppTitleBar.ActualWidth > 0)
+        {
+            UpdateResponsiveTitleBarChrome(AppTitleBar.ActualWidth);
+        }
+
+        if (_nonClientInputSource is null)
+        {
+            return;
+        }
+
+        var passthroughRects = new List<RectInt32>(2);
+        TryAddPassthroughRect(TopNavBar, scale, passthroughRects);
+        TryAddPassthroughRect(ServiceControlsPanel, scale, passthroughRects);
+
+        try
+        {
+            _nonClientInputSource.SetRegionRects(NonClientRegionKind.Passthrough, passthroughRects.ToArray());
+        }
+        catch
+        {
+        }
+    }
+
+    private static void TryAddPassthroughRect(FrameworkElement element, double scale, List<RectInt32> target)
+    {
+        if (element.Visibility != Visibility.Visible || element.ActualWidth <= 0 || element.ActualHeight <= 0)
+        {
+            return;
+        }
+
+        try
+        {
+            var transform = element.TransformToVisual(null);
+            var origin = transform.TransformPoint(new Point(0, 0));
+            var x = (int)Math.Floor(origin.X * scale);
+            var y = (int)Math.Floor(origin.Y * scale);
+            var width = (int)Math.Ceiling(element.ActualWidth * scale);
+            var height = (int)Math.Ceiling(element.ActualHeight * scale);
+            if (width > 0 && height > 0)
+            {
+                target.Add(new RectInt32(x, y, width, height));
+            }
+        }
+        catch
+        {
         }
     }
 
@@ -171,13 +456,14 @@ public sealed partial class MainWindow : Window
             {
                 UpdateServiceIndicator();
                 UpdateQuickServiceButton();
+                UpdateTitleBarMetricsAndPassthrough();
             });
         }
     }
 
     private void UpdateServiceIndicator()
     {
-        ServiceStatusTextBlock.Text = Controller.ServiceState switch
+        var statusText = Controller.ServiceState switch
         {
             WorkerServiceState.Running => ResourceStringService.GetString("ServiceStatus.Running", "Service running"),
             WorkerServiceState.Starting => ResourceStringService.GetString("ServiceStatus.Starting", "Service starting"),
@@ -185,6 +471,9 @@ public sealed partial class MainWindow : Window
             WorkerServiceState.UnexpectedlyStopped => ResourceStringService.GetString("ServiceStatus.WorkerStopped", "Background worker stopped"),
             _ => ResourceStringService.GetString("ServiceStatus.Stopped", "Service stopped")
         };
+
+        ServiceStatusTextBlock.Text = statusText;
+        ToolTipService.SetToolTip(ServiceStatusBadge, statusText);
 
         var glowColor = Controller.ServiceState switch
         {
@@ -221,23 +510,13 @@ public sealed partial class MainWindow : Window
             WorkerServiceState.Stopping => ResourceStringService.GetString("QuickService.Stopping", "Stopping..."),
             _ => ResourceStringService.GetString("QuickService.Start", "Start service")
         };
+
+        QuickServiceButtonIcon.Glyph = Controller.ServiceState is WorkerServiceState.Running or WorkerServiceState.Stopping
+            ? "\uE71A"
+            : "\uE768";
+
+        AutomationProperties.SetName(QuickServiceButton, QuickServiceButtonTextBlock.Text);
         QuickServiceButton.IsEnabled = Controller.ServiceState is not WorkerServiceState.Starting and not WorkerServiceState.Stopping;
-    }
-
-    private void UpdatePageChrome(string key)
-    {
-        var title = key switch
-        {
-            "keyboard" => MappingsItem.Content as string,
-            "touchpad" => TouchpadItem.Content as string,
-            "battery" => BatteryItem.Content as string,
-            "settings" => SettingsItem.Content as string,
-            _ => null
-        };
-
-        PageContextTextBlock.Text = string.IsNullOrWhiteSpace(title)
-            ? ResourceStringService.GetString("App.Title", "Meow Box")
-            : title;
     }
 
     private async void OnQuickServiceButtonClick(object sender, RoutedEventArgs e)
@@ -263,12 +542,20 @@ public sealed partial class MainWindow : Window
         {
             UpdateServiceIndicator();
             UpdateQuickServiceButton();
+            UpdateTitleBarMetricsAndPassthrough();
         }
     }
 
     private void OnWindowClosed(object sender, WindowEventArgs args)
     {
         Controller.PropertyChanged -= OnControllerPropertyChanged;
+        App.ThemeService.ResolvedThemeChanged -= OnResolvedThemeChanged;
+        RootGrid.ActualThemeChanged -= OnRootActualThemeChanged;
+        if (_appWindow is not null)
+        {
+            _appWindow.Changed -= OnAppWindowChanged;
+        }
+
         RestoreWindowProc();
         App.Controller.Dispose();
     }
@@ -323,4 +610,7 @@ public sealed partial class MainWindow : Window
 
     [DllImport("kernel32.dll")]
     private static extern int MulDiv(int number, int numerator, int denominator);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int valueSize);
 }

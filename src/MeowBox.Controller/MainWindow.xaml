@@ -7,163 +7,331 @@
     mc:Ignorable="d"
     Title="Meow Box">
 
-    <Grid x:Name="RootGrid" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+    <Grid x:Name="RootGrid" Background="Transparent">
         <Grid.RowDefinitions>
-            <RowDefinition Height="56" />
+            <RowDefinition Height="48" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
+        <!-- Single 48px Integrated Native Mica Title Bar -->
         <Grid
             x:Name="AppTitleBar"
             Grid.Row="0"
-            Background="{ThemeResource LayerFillColorAltBrush}">
+            Height="48"
+            Background="Transparent">
             <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="LeftInsetColumn" Width="0" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition x:Name="RightInsetColumn" Width="138" />
             </Grid.ColumnDefinitions>
 
+            <!-- Drag Hit Target Layer spanning full title bar behind interactive elements -->
+            <Border
+                x:Name="TitleBarDragRegion"
+                Grid.Column="0"
+                Grid.ColumnSpan="5"
+                Background="Transparent" />
+
+            <!-- Left: Compact Brand -->
             <StackPanel
-                Margin="16,0,0,0"
+                x:Name="BrandPanel"
+                Grid.Column="1"
+                Margin="14,0,12,0"
                 VerticalAlignment="Center"
+                IsHitTestVisible="False"
                 Orientation="Horizontal"
-                Spacing="12">
+                Spacing="8">
                 <Border
-                    Width="38"
-                    Height="38"
+                    Width="26"
+                    Height="26"
                     Background="{StaticResource ShellAccentSoftBrush}"
-                    CornerRadius="10">
+                    CornerRadius="7">
                     <FontIcon
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center"
                         FontFamily="Segoe Fluent Icons"
-                        FontSize="18"
+                        FontSize="13"
                         Glyph="&#xE765;" />
                 </Border>
 
-                <StackPanel Spacing="0">
-                    <TextBlock
-                        x:Uid="AppTitleTextBlock"
-                        x:Name="AppTitleTextBlock"
-                        Style="{StaticResource TitleBarTitleTextBlockStyle}"
-                        Text="Meow Box" />
-                    <TextBlock
-                        x:Name="PageContextTextBlock"
-                        Style="{StaticResource TitleBarSubtitleTextBlockStyle}"
-                        Text="Keyboard" />
-                </StackPanel>
+                <TextBlock
+                    x:Uid="AppTitleTextBlock"
+                    x:Name="AppTitleTextBlock"
+                    VerticalAlignment="Center"
+                    FontSize="13.5"
+                    FontWeight="SemiBold"
+                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                    Text="Meow Box" />
             </StackPanel>
 
+            <!-- Center-Left: Compact Top Navigation Bar (room reserved for future NFC tab) -->
             <StackPanel
-                Grid.Column="1"
-                Margin="0,0,16,0"
+                x:Name="TopNavBar"
+                Grid.Column="2"
+                HorizontalAlignment="Left"
                 VerticalAlignment="Center"
                 Orientation="Horizontal"
-                Spacing="12">
+                Spacing="4">
+
+                <Button
+                    x:Name="NavMappingsButton"
+                    Height="32"
+                    Padding="10,0"
+                    AutomationProperties.AutomationId="NavMappingsButton"
+                    Background="Transparent"
+                    BorderBrush="Transparent"
+                    BorderThickness="1"
+                    Click="OnNavButtonClick"
+                    CornerRadius="6"
+                    Tag="keyboard"
+                    UseSystemFocusVisuals="True"
+                    VerticalContentAlignment="Stretch">
+                    <Grid>
+                        <StackPanel
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal"
+                            Spacing="6">
+                            <FontIcon
+                                FontFamily="Segoe Fluent Icons"
+                                FontSize="13"
+                                Glyph="&#xE765;" />
+                            <TextBlock
+                                x:Name="NavMappingsLabel"
+                                VerticalAlignment="Center"
+                                FontSize="13"
+                                Text="Keyboard" />
+                        </StackPanel>
+                        <Border
+                            x:Name="NavMappingsIndicator"
+                            Width="16"
+                            Height="2.5"
+                            Margin="0,0,0,1"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Bottom"
+                            Background="{ThemeResource AccentFillColorDefaultBrush}"
+                            CornerRadius="1.5"
+                            Visibility="Collapsed" />
+                    </Grid>
+                </Button>
+
+                <Button
+                    x:Name="NavTouchpadButton"
+                    Height="32"
+                    Padding="10,0"
+                    AutomationProperties.AutomationId="NavTouchpadButton"
+                    Background="Transparent"
+                    BorderBrush="Transparent"
+                    BorderThickness="1"
+                    Click="OnNavButtonClick"
+                    CornerRadius="6"
+                    Tag="touchpad"
+                    UseSystemFocusVisuals="True"
+                    VerticalContentAlignment="Stretch">
+                    <Grid>
+                        <StackPanel
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal"
+                            Spacing="6">
+                            <FontIcon
+                                FontFamily="Segoe Fluent Icons"
+                                FontSize="13"
+                                Glyph="&#xEFA5;" />
+                            <TextBlock
+                                x:Name="NavTouchpadLabel"
+                                VerticalAlignment="Center"
+                                FontSize="13"
+                                Text="Touch" />
+                        </StackPanel>
+                        <Border
+                            x:Name="NavTouchpadIndicator"
+                            Width="16"
+                            Height="2.5"
+                            Margin="0,0,0,1"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Bottom"
+                            Background="{ThemeResource AccentFillColorDefaultBrush}"
+                            CornerRadius="1.5"
+                            Visibility="Collapsed" />
+                    </Grid>
+                </Button>
+
+                <Button
+                    x:Name="NavBatteryButton"
+                    Height="32"
+                    Padding="10,0"
+                    AutomationProperties.AutomationId="NavBatteryButton"
+                    Background="Transparent"
+                    BorderBrush="Transparent"
+                    BorderThickness="1"
+                    Click="OnNavButtonClick"
+                    CornerRadius="6"
+                    Tag="battery"
+                    UseSystemFocusVisuals="True"
+                    VerticalContentAlignment="Stretch">
+                    <Grid>
+                        <StackPanel
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal"
+                            Spacing="6">
+                            <FontIcon
+                                FontFamily="Segoe Fluent Icons"
+                                FontSize="13"
+                                Glyph="&#xE7E8;" />
+                            <TextBlock
+                                x:Name="NavBatteryLabel"
+                                VerticalAlignment="Center"
+                                FontSize="13"
+                                Text="Power" />
+                        </StackPanel>
+                        <Border
+                            x:Name="NavBatteryIndicator"
+                            Width="16"
+                            Height="2.5"
+                            Margin="0,0,0,1"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Bottom"
+                            Background="{ThemeResource AccentFillColorDefaultBrush}"
+                            CornerRadius="1.5"
+                            Visibility="Collapsed" />
+                    </Grid>
+                </Button>
+
+                <Button
+                    x:Name="NavSettingsButton"
+                    Height="32"
+                    Padding="10,0"
+                    AutomationProperties.AutomationId="NavSettingsButton"
+                    Background="Transparent"
+                    BorderBrush="Transparent"
+                    BorderThickness="1"
+                    Click="OnNavButtonClick"
+                    CornerRadius="6"
+                    Tag="settings"
+                    UseSystemFocusVisuals="True"
+                    VerticalContentAlignment="Stretch">
+                    <Grid>
+                        <StackPanel
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal"
+                            Spacing="6">
+                            <FontIcon
+                                FontFamily="Segoe Fluent Icons"
+                                FontSize="13"
+                                Glyph="&#xE713;" />
+                            <TextBlock
+                                x:Name="NavSettingsLabel"
+                                VerticalAlignment="Center"
+                                FontSize="13"
+                                Text="Settings" />
+                        </StackPanel>
+                        <Border
+                            x:Name="NavSettingsIndicator"
+                            Width="16"
+                            Height="2.5"
+                            Margin="0,0,0,1"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Bottom"
+                            Background="{ThemeResource AccentFillColorDefaultBrush}"
+                            CornerRadius="1.5"
+                            Visibility="Collapsed" />
+                    </Grid>
+                </Button>
+            </StackPanel>
+
+            <!-- Right (left of system caption buttons): Compact Status + Service Button -->
+            <StackPanel
+                x:Name="ServiceControlsPanel"
+                Grid.Column="3"
+                Margin="8,0,10,0"
+                VerticalAlignment="Center"
+                Orientation="Horizontal"
+                Spacing="8">
+
                 <Border
                     x:Name="ServiceStatusBadge"
-                    Style="{StaticResource BadgeBorderStyle}">
+                    Height="28"
+                    Padding="8,0"
+                    VerticalAlignment="Center"
+                    Background="{ThemeResource ControlFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="14">
                     <StackPanel
                         VerticalAlignment="Center"
                         Orientation="Horizontal"
-                        Spacing="8">
+                        Spacing="6">
                         <Grid
-                            Width="16"
-                            Height="16"
+                            Width="14"
+                            Height="14"
                             VerticalAlignment="Center">
                             <Ellipse
                                 x:Name="ServiceStatusGlow"
-                                Width="16"
-                                Height="16"
+                                Width="14"
+                                Height="14"
                                 Fill="#00000000" />
                             <Ellipse
                                 x:Name="ServiceStatusHalo"
-                                Width="10"
-                                Height="10"
+                                Width="9"
+                                Height="9"
                                 Fill="#FF4A4A4A" />
                             <Ellipse
                                 x:Name="ServiceStatusCore"
-                                Width="6"
-                                Height="6"
+                                Width="5"
+                                Height="5"
                                 Fill="#FF707070" />
                         </Grid>
                         <TextBlock
                             x:Name="ServiceStatusTextBlock"
                             VerticalAlignment="Center"
-                            Style="{StaticResource CaptionTextBlockStyle}"
+                            FontSize="12"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                             Text="Service stopped" />
                     </StackPanel>
                 </Border>
 
                 <Button
                     x:Name="QuickServiceButton"
+                    Height="28"
+                    Padding="10,0"
+                    VerticalAlignment="Center"
+                    AutomationProperties.AutomationId="QuickServiceButton"
                     Click="OnQuickServiceButtonClick"
-                    Style="{StaticResource AccentButtonStyle}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE768;" />
-                        <TextBlock x:Name="QuickServiceButtonTextBlock" Text="Start service" />
+                    CornerRadius="6"
+                    Style="{StaticResource AccentButtonStyle}"
+                    UseSystemFocusVisuals="True">
+                    <StackPanel
+                        VerticalAlignment="Center"
+                        Orientation="Horizontal"
+                        Spacing="6">
+                        <FontIcon
+                            x:Name="QuickServiceButtonIcon"
+                            FontFamily="Segoe Fluent Icons"
+                            FontSize="11"
+                            Glyph="&#xE768;" />
+                        <TextBlock
+                            x:Name="QuickServiceButtonTextBlock"
+                            VerticalAlignment="Center"
+                            FontSize="12"
+                            Text="Start service" />
                     </StackPanel>
                 </Button>
             </StackPanel>
 
+            <!-- Subtle bottom hairline divider -->
             <Border
-                Grid.ColumnSpan="2"
+                Grid.Column="0"
+                Grid.ColumnSpan="5"
                 VerticalAlignment="Bottom"
-                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                BorderThickness="0,0,0,1" />
+                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="0,0,0,1"
+                IsHitTestVisible="False" />
         </Grid>
 
-        <NavigationView
-            x:Name="ShellNavigationView"
-            Grid.Row="1"
-            AlwaysShowHeader="False"
-            CompactModeThresholdWidth="900"
-            CompactPaneLength="48"
-            ExpandedModeThresholdWidth="1240"
-            IsBackButtonVisible="Collapsed"
-            IsPaneVisible="True"
-            IsPaneToggleButtonVisible="True"
-            IsSettingsVisible="False"
-            OpenPaneLength="200"
-            PaneDisplayMode="Left"
-            SelectionChanged="OnNavigationSelectionChanged">
-
-            <NavigationView.MenuItems>
-                <NavigationViewItem
-                    x:Uid="MappingsItem"
-                    x:Name="MappingsItem"
-                    Content="Keyboard"
-                    Tag="keyboard">
-                    <NavigationViewItem.Icon>
-                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE765;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem
-                    x:Uid="TouchpadItem"
-                    x:Name="TouchpadItem"
-                    Content="Touch"
-                    Tag="touchpad">
-                    <NavigationViewItem.Icon>
-                        <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xEFA5;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem
-                    x:Uid="BatteryItem"
-                    x:Name="BatteryItem"
-                    Content="Power"
-                    Tag="battery">
-                    <NavigationViewItem.Icon>
-                        <FontIcon FontFamily="Segoe Fluent Icons" FontSize="15" Glyph="&#xE7E8;" />
-                    </NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem
-                    x:Uid="SettingsItem"
-                    x:Name="SettingsItem"
-                    Content="Settings"
-                    Icon="Setting"
-                    Tag="settings" />
-            </NavigationView.MenuItems>
-
-            <Frame x:Name="ContentFrame" />
-        </NavigationView>
+        <!-- Main Page Content Frame -->
+        <Frame
+            x:Name="ContentFrame"
+            Grid.Row="1" />
     </Grid>
 </Window>
