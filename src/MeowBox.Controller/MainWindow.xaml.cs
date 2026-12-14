@@ -127,6 +127,14 @@ public sealed partial class MainWindow : Window
     {
         try
         {
+            if (DesktopAcrylicController.IsSupported())
+            {
+                SystemBackdrop = new DesktopAcrylicBackdrop();
+                _micaSupported = true;
+                RootGrid.Background = new SolidColorBrush(Colors.Transparent);
+                return;
+            }
+
             if (MicaController.IsSupported())
             {
                 SystemBackdrop = new MicaBackdrop();

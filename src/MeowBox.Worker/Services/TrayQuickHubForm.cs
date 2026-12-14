@@ -28,7 +28,11 @@ internal sealed class TrayQuickHubForm : Form
     private const int DwmwaUseImmersiveDarkMode = 20;
     private const int DwmwaWindowCornerPreference = 33;
     private const int DwmwaBorderColor = 34;
+    private const int DwmwaSystemBackdropType = 38;
     private const int DwmwcpRound = 2;
+    private const int DwmsbtTransientWindow = 3;
+    private const int WcaAccentPolicy = 19;
+    private const int AccentEnableAcrylicBlurBehind = 4;
     private const uint MonitorDefaultToNearest = 2;
     private const int MdtEffectiveDpi = 0;
 
@@ -57,6 +61,7 @@ internal sealed class TrayQuickHubForm : Form
     private float _dpiScale = 1f;
     private long _lastDeactivatedTicks;
     private bool _suppressDeactivateHide;
+    private bool _acrylicEnabled;
 
     private Font _brandFont = null!;
     private Font _statusFont = null!;
@@ -322,14 +327,20 @@ internal sealed class TrayQuickHubForm : Form
         base.WndProc(ref m);
     }
 
+    protected override void OnPaintBackground(PaintEventArgs e)
+    {
+        if (!_acrylicEnabled)
+        {
+            base.OnPaintBackground(e);
+        }
+    }
+
     protected override void OnPaint(PaintEventArgs e)
     {
-        base.OnPaint(e);
-
         var g = e.Graphics;
+        g.Clear(_acrylicEnabled ? Color.Transparent : _palette.SurfaceBackground);
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-        g.Clear(_palette.SurfaceBackground);
+        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
 
         var pad = S(OuterPaddingDip);
         var contentWidth = ClientSize.Width - (pad * 2);
@@ -345,20 +356,39 @@ internal sealed class TrayQuickHubForm : Form
             g.FillEllipse(dotBrush, pad, dotY, dotSize, dotSize);
         }
 
+        using var leftFormat = new StringFormat(StringFormat.GenericTypographic)
+        {
+            Alignment = StringAlignment.Near,
+            LineAlignment = StringAlignment.Center,
+            Trimming = StringTrimming.EllipsisCharacter,
+            FormatFlags = StringFormatFlags.NoWrap
+        };
+        using var rightFormat = new StringFormat(StringFormat.GenericTypographic)
+        {
+            Alignment = StringAlignment.Far,
+            LineAlignment = StringAlignment.Center,
+            Trimming = StringTrimming.EllipsisCharacter,
+            FormatFlags = StringFormatFlags.NoWrap
+        };
+
         var brandText = "Meow Box";
         var brandX = pad + dotSize + S(8);
-        var brandSize = TextRenderer.MeasureText(g, brandText, _brandFont, new Size(contentWidth, headerHeight), TextFormatFlags.NoPadding);
-        var brandY = headerTop + ((headerHeight - brandSize.Height) / 2);
-        TextRenderer.DrawText(g, brandText, _brandFont, new Point(brandX, brandY), _palette.PrimaryText, TextFormatFlags.NoPadding);
+        var brandMeasured = g.MeasureString(brandText, _brandFont, contentWidth, leftFormat);
+        using (var brandBrush = new SolidBrush(_palette.PrimaryText))
+        {
+            g.DrawString(brandText, _brandFont, brandBrush, new RectangleF(brandX, headerTop, MathF.Ceiling(brandMeasured.Width) + S(2), headerHeight), leftFormat);
+        }
 
         var statusText = _state.IsListening
             ? ResourceStringService.GetString("Tray.Status.Running", "Running")
             : ResourceStringService.GetString("Tray.Status.Paused", "Paused");
-        var statusX = brandX + brandSize.Width + S(8);
-        var statusSize = TextRenderer.MeasureText(g, statusText, _statusFont, new Size(contentWidth, headerHeight), TextFormatFlags.NoPadding);
-        var statusY = headerTop + ((headerHeight - statusSize.Height) / 2) + S(1);
+        var statusX = brandX + (int)MathF.Ceiling(brandMeasured.Width) + S(8);
+        var statusWidth = Math.Max(S(24), _openControllerButton.Left - statusX - S(6));
         var statusColor = _state.IsListening ? _palette.SecondaryText : _palette.StatusPausedText;
-        TextRenderer.DrawText(g, statusText, _statusFont, new Point(statusX, statusY), statusColor, TextFormatFlags.NoPadding);
+        using (var statusBrush = new SolidBrush(statusColor))
+        {
+            g.DrawString(statusText, _statusFont, statusBrush, new RectangleF(statusX, headerTop + S(1), statusWidth, headerHeight), leftFormat);
+        }
 
         // Divider 1
         var divider1Y = headerTop + headerHeight + S(11);
@@ -371,51 +401,38 @@ internal sealed class TrayQuickHubForm : Form
         var perfHeaderY = divider1Y + S(10);
         var sectionHeaderHeight = S(18);
         var perfTitle = ResourceStringService.GetString("QuickHub.PerformanceSection", "Performance");
-        TextRenderer.DrawText(
-            g,
-            perfTitle,
-            _sectionFont,
-            new Rectangle(pad, perfHeaderY, contentWidth / 2, sectionHeaderHeight),
-            _palette.SecondaryText,
-            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
-
-        var powerRightText = BuildPowerSummaryText(_state.Battery);
-        if (!string.IsNullOrEmpty(powerRightText))
+        using (var secondaryBrush = new SolidBrush(_palette.SecondaryText))
         {
-            TextRenderer.DrawText(
-                g,
-                powerRightText,
+            g.DrawString(perfTitle, _sectionFont, secondaryBrush, new RectangleF(pad, perfHeaderY, contentWidth / 2f, sectionHeaderHeight), leftFormat);
+
+            var powerRightText = BuildPowerSummaryText(_state.Battery);
+            if (!string.IsNullOrEmpty(powerRightText))
+            {
+                g.DrawString(
+                    powerRightText,
+                    _sectionFont,
+                    secondaryBrush,
+                    new RectangleF(pad + (contentWidth / 3f), perfHeaderY, contentWidth - (contentWidth / 3f), sectionHeaderHeight),
+                    rightFormat);
+            }
+
+            // Section 2 header: Smart charging + current charge limit
+            var chargeHeaderY = perfHeaderY + sectionHeaderHeight + S(6) + S(36) + S(12);
+            var chargeTitle = ResourceStringService.GetString("QuickHub.ChargingSection", "Smart charging");
+            g.DrawString(chargeTitle, _sectionFont, secondaryBrush, new RectangleF(pad, chargeHeaderY, contentWidth / 2f, sectionHeaderHeight), leftFormat);
+
+            var chargeRightText = BuildChargeLimitSummaryText(_state.Battery);
+            g.DrawString(
+                chargeRightText,
                 _sectionFont,
-                new Rectangle(pad + (contentWidth / 3), perfHeaderY, contentWidth - (contentWidth / 3), sectionHeaderHeight),
-                _palette.SecondaryText,
-                TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
-        }
+                secondaryBrush,
+                new RectangleF(pad + (contentWidth / 3f), chargeHeaderY, contentWidth - (contentWidth / 3f), sectionHeaderHeight),
+                rightFormat);
 
-        // Section 2 header: Smart charging + current charge limit
-        var chargeHeaderY = perfHeaderY + sectionHeaderHeight + S(6) + S(36) + S(12);
-        var chargeTitle = ResourceStringService.GetString("QuickHub.ChargingSection", "Smart charging");
-        TextRenderer.DrawText(
-            g,
-            chargeTitle,
-            _sectionFont,
-            new Rectangle(pad, chargeHeaderY, contentWidth / 2, sectionHeaderHeight),
-            _palette.SecondaryText,
-            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
-
-        var chargeRightText = BuildChargeLimitSummaryText(_state.Battery);
-        TextRenderer.DrawText(
-            g,
-            chargeRightText,
-            _sectionFont,
-            new Rectangle(pad + (contentWidth / 3), chargeHeaderY, contentWidth - (contentWidth / 3), sectionHeaderHeight),
-            _palette.SecondaryText,
-            TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
-
-        // Divider 2
-        var divider2Y = chargeHeaderY + sectionHeaderHeight + S(6) + S(34) + S(12);
-        using (var dividerPen = new Pen(_palette.Divider, 1f))
-        {
-            g.DrawLine(dividerPen, pad, divider2Y, pad + contentWidth, divider2Y);
+            // Divider 2
+            var divider2Y = chargeHeaderY + sectionHeaderHeight + S(6) + S(34) + S(12);
+            using var dividerPen2 = new Pen(_palette.Divider, 1f);
+            g.DrawLine(dividerPen2, pad, divider2Y, pad + contentWidth, divider2Y);
         }
 
         // Subtle inner frame fallback when DWM border attribute is unavailable
@@ -538,41 +555,94 @@ internal sealed class TrayQuickHubForm : Form
     private void ApplyPalette(bool darkTheme)
     {
         _palette = darkTheme ? HubPalette.Dark : HubPalette.Light;
-        BackColor = _palette.SurfaceBackground;
+        BackColor = _acrylicEnabled ? Color.Black : _palette.SurfaceBackground;
         _openControllerButton.Palette = _palette;
+        _openControllerButton.AcrylicBackdrop = _acrylicEnabled;
         foreach (var button in _performanceButtons)
         {
             button.Palette = _palette;
+            button.AcrylicBackdrop = _acrylicEnabled;
         }
 
         foreach (var button in _chargeButtons)
         {
             button.Palette = _palette;
+            button.AcrylicBackdrop = _acrylicEnabled;
         }
 
         _pauseToggleButton.Palette = _palette;
+        _pauseToggleButton.AcrylicBackdrop = _acrylicEnabled;
     }
 
     private void ApplyDwmChrome(bool darkTheme)
     {
-        if (!IsHandleCreated || !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+        if (!IsHandleCreated)
         {
             return;
         }
 
+        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+        {
+            try
+            {
+                var dark = darkTheme ? 1 : 0;
+                _ = DwmSetWindowAttribute(Handle, DwmwaUseImmersiveDarkMode, ref dark, sizeof(int));
+
+                var backdrop = DwmsbtTransientWindow;
+                _ = DwmSetWindowAttribute(Handle, DwmwaSystemBackdropType, ref backdrop, sizeof(int));
+
+                var round = DwmwcpRound;
+                _ = DwmSetWindowAttribute(Handle, DwmwaWindowCornerPreference, ref round, sizeof(int));
+
+                var borderColor = ToColorRef(_palette.Border);
+                _ = DwmSetWindowAttribute(Handle, DwmwaBorderColor, ref borderColor, sizeof(int));
+            }
+            catch
+            {
+            }
+        }
+
+        // Use real-time Acrylic blur-behind so frosted translucency stays active reliably
+        // (including across tray/IPC activation without falling back to flat inactive gray).
+        _acrylicEnabled = TryEnableAcrylicBlurBehind(darkTheme);
+        ApplyPalette(darkTheme);
+    }
+
+    private bool TryEnableAcrylicBlurBehind(bool darkTheme)
+    {
         try
         {
-            var dark = darkTheme ? 1 : 0;
-            _ = DwmSetWindowAttribute(Handle, DwmwaUseImmersiveDarkMode, ref dark, sizeof(int));
+            var tint = darkTheme
+                ? Color.FromArgb(140, 18, 20, 26)
+                : Color.FromArgb(175, 244, 246, 250);
+            var accent = new AccentPolicy
+            {
+                AccentState = AccentEnableAcrylicBlurBehind,
+                AccentFlags = 0,
+                GradientColor = ToAbgr(tint)
+            };
 
-            var round = DwmwcpRound;
-            _ = DwmSetWindowAttribute(Handle, DwmwaWindowCornerPreference, ref round, sizeof(int));
-
-            var borderColor = ToColorRef(_palette.Border);
-            _ = DwmSetWindowAttribute(Handle, DwmwaBorderColor, ref borderColor, sizeof(int));
+            var size = Marshal.SizeOf<AccentPolicy>();
+            var accentPtr = Marshal.AllocHGlobal(size);
+            try
+            {
+                Marshal.StructureToPtr(accent, accentPtr, false);
+                var data = new WindowCompositionAttributeData
+                {
+                    Attribute = WcaAccentPolicy,
+                    Data = accentPtr,
+                    SizeOfData = size
+                };
+                return SetWindowCompositionAttribute(Handle, ref data) != 0;
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(accentPtr);
+            }
         }
         catch
         {
+            return false;
         }
     }
 
@@ -662,6 +732,8 @@ internal sealed class TrayQuickHubForm : Form
 
     private static int ToColorRef(Color color) => color.R | (color.G << 8) | (color.B << 16);
 
+    private static int ToAbgr(Color color) => (color.A << 24) | (color.B << 16) | (color.G << 8) | color.R;
+
     private enum HubButtonRole
     {
         SubtleHeader,
@@ -692,45 +764,45 @@ internal sealed class TrayQuickHubForm : Form
     {
         public static readonly HubPalette Dark = new(
             SurfaceBackground: Color.FromArgb(30, 32, 38),
-            Border: Color.FromArgb(60, 64, 74),
-            Divider: Color.FromArgb(48, 52, 62),
+            Border: Color.FromArgb(72, 78, 92),
+            Divider: Color.FromArgb(72, 255, 255, 255),
             PrimaryText: Color.FromArgb(245, 247, 250),
-            SecondaryText: Color.FromArgb(164, 171, 184),
-            DisabledText: Color.FromArgb(105, 111, 122),
-            TileBackground: Color.FromArgb(42, 45, 54),
-            TileHoverBackground: Color.FromArgb(54, 58, 70),
-            TilePressedBackground: Color.FromArgb(36, 39, 46),
-            TileBorder: Color.FromArgb(62, 66, 78),
-            SelectedBackground: Color.FromArgb(47, 116, 224),
-            SelectedHoverBackground: Color.FromArgb(60, 129, 236),
+            SecondaryText: Color.FromArgb(192, 198, 210),
+            DisabledText: Color.FromArgb(115, 121, 134),
+            TileBackground: Color.FromArgb(92, 58, 63, 76),
+            TileHoverBackground: Color.FromArgb(135, 76, 82, 98),
+            TilePressedBackground: Color.FromArgb(72, 44, 48, 58),
+            TileBorder: Color.FromArgb(52, 255, 255, 255),
+            SelectedBackground: Color.FromArgb(232, 47, 116, 224),
+            SelectedHoverBackground: Color.FromArgb(245, 60, 129, 236),
             SelectedText: Color.FromArgb(255, 255, 255),
             StatusRunningDot: Color.FromArgb(60, 203, 127),
             StatusPausedDot: Color.FromArgb(245, 176, 65),
             StatusPausedText: Color.FromArgb(245, 190, 96),
-            PausedFooterBackground: Color.FromArgb(64, 52, 32),
-            PausedFooterHoverBackground: Color.FromArgb(78, 63, 38),
-            PausedFooterBorder: Color.FromArgb(156, 118, 52));
+            PausedFooterBackground: Color.FromArgb(156, 84, 66, 36),
+            PausedFooterHoverBackground: Color.FromArgb(182, 102, 80, 44),
+            PausedFooterBorder: Color.FromArgb(176, 178, 134, 62));
 
         public static readonly HubPalette Light = new(
             SurfaceBackground: Color.FromArgb(249, 250, 252),
-            Border: Color.FromArgb(214, 219, 228),
-            Divider: Color.FromArgb(228, 232, 239),
-            PrimaryText: Color.FromArgb(28, 32, 38),
-            SecondaryText: Color.FromArgb(98, 106, 118),
-            DisabledText: Color.FromArgb(162, 168, 178),
-            TileBackground: Color.FromArgb(238, 241, 246),
-            TileHoverBackground: Color.FromArgb(227, 232, 240),
-            TilePressedBackground: Color.FromArgb(216, 222, 232),
-            TileBorder: Color.FromArgb(216, 221, 230),
-            SelectedBackground: Color.FromArgb(0, 103, 192),
-            SelectedHoverBackground: Color.FromArgb(16, 115, 204),
+            Border: Color.FromArgb(204, 210, 220),
+            Divider: Color.FromArgb(46, 0, 0, 0),
+            PrimaryText: Color.FromArgb(24, 28, 34),
+            SecondaryText: Color.FromArgb(84, 92, 104),
+            DisabledText: Color.FromArgb(148, 154, 166),
+            TileBackground: Color.FromArgb(148, 255, 255, 255),
+            TileHoverBackground: Color.FromArgb(198, 255, 255, 255),
+            TilePressedBackground: Color.FromArgb(118, 232, 236, 244),
+            TileBorder: Color.FromArgb(36, 0, 0, 0),
+            SelectedBackground: Color.FromArgb(236, 0, 103, 192),
+            SelectedHoverBackground: Color.FromArgb(248, 16, 115, 204),
             SelectedText: Color.FromArgb(255, 255, 255),
             StatusRunningDot: Color.FromArgb(22, 163, 74),
             StatusPausedDot: Color.FromArgb(217, 119, 6),
             StatusPausedText: Color.FromArgb(180, 95, 6),
-            PausedFooterBackground: Color.FromArgb(254, 243, 199),
-            PausedFooterHoverBackground: Color.FromArgb(253, 230, 138),
-            PausedFooterBorder: Color.FromArgb(217, 155, 38));
+            PausedFooterBackground: Color.FromArgb(196, 254, 243, 199),
+            PausedFooterHoverBackground: Color.FromArgb(224, 253, 230, 138),
+            PausedFooterBorder: Color.FromArgb(190, 217, 155, 38));
     }
 
     private sealed class HubTileButton : Control
@@ -739,6 +811,7 @@ internal sealed class TrayQuickHubForm : Form
         private bool _hovered;
         private bool _pressed;
         private bool _isSelected;
+        private bool _acrylicBackdrop;
         private int _cornerRadius = 7;
         private HubPalette _palette = HubPalette.Dark;
 
@@ -790,6 +863,19 @@ internal sealed class TrayQuickHubForm : Form
             {
                 _palette = value;
                 Invalidate();
+            }
+        }
+
+        public bool AcrylicBackdrop
+        {
+            get => _acrylicBackdrop;
+            set
+            {
+                if (_acrylicBackdrop != value)
+                {
+                    _acrylicBackdrop = value;
+                    Invalidate();
+                }
             }
         }
 
@@ -848,12 +934,20 @@ internal sealed class TrayQuickHubForm : Form
             Invalidate();
         }
 
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            if (!_acrylicBackdrop)
+            {
+                base.OnPaintBackground(e);
+            }
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
+            g.Clear(_acrylicBackdrop ? Color.Transparent : _palette.SurfaceBackground);
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-            g.Clear(_palette.SurfaceBackground);
+            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
 
             var rect = new RectangleF(0.5f, 0.5f, Width - 1f, Height - 1f);
             var radius = Math.Min(_cornerRadius, Math.Min(rect.Width, rect.Height) / 2f);
@@ -884,7 +978,7 @@ internal sealed class TrayQuickHubForm : Form
             {
                 fillColor = _pressed
                     ? _palette.TilePressedBackground
-                    : _hovered ? _palette.TileHoverBackground : _palette.SurfaceBackground;
+                    : _hovered ? _palette.TileHoverBackground : Color.Transparent;
                 borderColor = _hovered ? _palette.TileBorder : Color.Transparent;
                 textColor = _palette.SecondaryText;
             }
@@ -899,8 +993,11 @@ internal sealed class TrayQuickHubForm : Form
 
             using (var path = CreateRoundedPath(rect, radius))
             {
-                using var fillBrush = new SolidBrush(fillColor);
-                g.FillPath(fillBrush, path);
+                if (fillColor != Color.Transparent)
+                {
+                    using var fillBrush = new SolidBrush(fillColor);
+                    g.FillPath(fillBrush, path);
+                }
 
                 if (borderColor != Color.Transparent)
                 {
@@ -915,13 +1012,15 @@ internal sealed class TrayQuickHubForm : Form
                 }
             }
 
-            TextRenderer.DrawText(
-                g,
-                Text,
-                Font,
-                ClientRectangle,
-                textColor,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            using var textBrush = new SolidBrush(textColor);
+            using var format = new StringFormat(StringFormat.GenericTypographic)
+            {
+                Alignment = StringAlignment.Center,
+                LineAlignment = StringAlignment.Center,
+                Trimming = StringTrimming.EllipsisCharacter,
+                FormatFlags = StringFormatFlags.NoWrap
+            };
+            g.DrawString(Text, Font, textBrush, new RectangleF(0, 0, Width, Height), format);
         }
 
         private static GraphicsPath CreateRoundedPath(RectangleF rect, float radius)
@@ -943,6 +1042,26 @@ internal sealed class TrayQuickHubForm : Form
         public int X = x;
         public int Y = y;
     }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct AccentPolicy
+    {
+        public int AccentState;
+        public int AccentFlags;
+        public int GradientColor;
+        public int AnimationId;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WindowCompositionAttributeData
+    {
+        public int Attribute;
+        public IntPtr Data;
+        public int SizeOfData;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern int SetWindowCompositionAttribute(IntPtr hwnd, ref WindowCompositionAttributeData data);
 
     [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr hWnd);

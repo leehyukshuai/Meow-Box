@@ -6,9 +6,9 @@
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
             <Color x:Key="AppBackgroundColor">#FFF7F2E8</Color>
-            <Color x:Key="AppPaneBackgroundColor">#FFFAF6EE</Color>
-            <Color x:Key="AppCardBackgroundColor">#FFFFFCF7</Color>
-            <Color x:Key="AppSubtleBackgroundColor">#FFF1ECE2</Color>
+            <Color x:Key="AppPaneBackgroundColor">#CCFAF6EE</Color>
+            <Color x:Key="AppCardBackgroundColor">#C8FFFCF7</Color>
+            <Color x:Key="AppSubtleBackgroundColor">#AEF1ECE2</Color>
             <Color x:Key="AppSubtleBackgroundPointerOverColor">#FFEDE5D8</Color>
             <Color x:Key="AppSubtleBackgroundPressedColor">#FFE4DACB</Color>
             <Color x:Key="AppStrokeColor">#FFE1D8CA</Color>
@@ -32,9 +32,9 @@
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
             <Color x:Key="AppBackgroundColor">#FF111318</Color>
-            <Color x:Key="AppPaneBackgroundColor">#FF171A20</Color>
-            <Color x:Key="AppCardBackgroundColor">#FF1B1F26</Color>
-            <Color x:Key="AppSubtleBackgroundColor">#FF20252D</Color>
+            <Color x:Key="AppPaneBackgroundColor">#B8171A20</Color>
+            <Color x:Key="AppCardBackgroundColor">#B81B1F26</Color>
+            <Color x:Key="AppSubtleBackgroundColor">#9E20252D</Color>
             <Color x:Key="AppSubtleBackgroundPointerOverColor">#FF2A303A</Color>
             <Color x:Key="AppSubtleBackgroundPressedColor">#FF242A33</Color>
             <Color x:Key="AppStrokeColor">#FF323A46</Color>
@@ -58,9 +58,9 @@
         </ResourceDictionary>
         <ResourceDictionary x:Key="Default">
             <Color x:Key="AppBackgroundColor">#FF111318</Color>
-            <Color x:Key="AppPaneBackgroundColor">#FF171A20</Color>
-            <Color x:Key="AppCardBackgroundColor">#FF1B1F26</Color>
-            <Color x:Key="AppSubtleBackgroundColor">#FF20252D</Color>
+            <Color x:Key="AppPaneBackgroundColor">#B8171A20</Color>
+            <Color x:Key="AppCardBackgroundColor">#B81B1F26</Color>
+            <Color x:Key="AppSubtleBackgroundColor">#9E20252D</Color>
             <Color x:Key="AppSubtleBackgroundPointerOverColor">#FF2A303A</Color>
             <Color x:Key="AppSubtleBackgroundPressedColor">#FF242A33</Color>
             <Color x:Key="AppStrokeColor">#FF323A46</Color>
