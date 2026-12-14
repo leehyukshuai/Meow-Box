@@ -1,0 +1,33 @@
+<UserControl
+    x:Class="MeowBox.Controller.Controls.ShortcutRecorderControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <StackPanel Spacing="6">
+        <Button
+            x:Name="RecordButton"
+            Click="OnRecordButtonClick"
+            PreviewKeyDown="OnRecordButtonPreviewKeyDown"
+            KeyUp="OnRecordButtonKeyUp"
+            LostFocus="OnRecordButtonLostFocus"
+            HorizontalAlignment="Left"
+            Style="{StaticResource SubtleButtonStyle}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <FontIcon
+                    x:Name="RecordButtonIcon"
+                    FontFamily="Segoe Fluent Icons"
+                    FontSize="13"
+                    Glyph="&#xE765;" />
+                <TextBlock x:Name="RecordButtonLabel" />
+            </StackPanel>
+        </Button>
+
+        <TextBlock
+            x:Name="RecorderHintText"
+            Style="{StaticResource CaptionTextBlockStyle}"
+            TextWrapping="WrapWholeWords" />
+    </StackPanel>
+</UserControl>

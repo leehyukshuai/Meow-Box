@@ -1327,4 +1327,13 @@
   <data name="QuickHub.ChargeLimitOff" xml:space="preserve"><value>100% (关闭)</value></data>
   <data name="QuickHub.PauseButton" xml:space="preserve"><value>暂停映射</value></data>
   <data name="QuickHub.ResumeButton" xml:space="preserve"><value>恢复映射</value></data>
+  <data name="Mapping.Summary.DisabledShort" xml:space="preserve"><value>已禁用</value></data>
+  <data name="Mapping.Summary.OpenAppFormat" xml:space="preserve"><value>打开 {0}</value></data>
+  <data name="Mapping.EnabledHint.Active" xml:space="preserve"><value>按下该按键时将执行下方自定义动作。</value></data>
+  <data name="Mapping.EnabledHint.Disabled" xml:space="preserve"><value>已禁用映射，按下该按键时不会触发自定义动作。</value></data>
+  <data name="Action.OpenApp.NoTarget" xml:space="preserve"><value>未选择应用</value></data>
+  <data name="ShortcutRecorder.Record" xml:space="preserve"><value>录制快捷键</value></data>
+  <data name="ShortcutRecorder.Listening" xml:space="preserve"><value>请按下组合键，Esc 取消</value></data>
+  <data name="ShortcutRecorder.Hint" xml:space="preserve"><value>可直接录制组合键，或在下方手动微调（适用于 Win+H 等系统拦截快捷键）。</value></data>
+  <data name="ShortcutRecorder.UnsupportedKey" xml:space="preserve"><value>不支持该按键，请改按其他按键或按 Esc 取消</value></data>
 </root>

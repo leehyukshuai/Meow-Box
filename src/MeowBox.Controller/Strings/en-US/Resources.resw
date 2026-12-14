@@ -1327,4 +1327,13 @@
   <data name="QuickHub.ChargeLimitOff" xml:space="preserve"><value>100% (Off)</value></data>
   <data name="QuickHub.PauseButton" xml:space="preserve"><value>Pause remapping</value></data>
   <data name="QuickHub.ResumeButton" xml:space="preserve"><value>Resume remapping</value></data>
+  <data name="Mapping.Summary.DisabledShort" xml:space="preserve"><value>Disabled</value></data>
+  <data name="Mapping.Summary.OpenAppFormat" xml:space="preserve"><value>Open {0}</value></data>
+  <data name="Mapping.EnabledHint.Active" xml:space="preserve"><value>Custom action runs when this key is pressed.</value></data>
+  <data name="Mapping.EnabledHint.Disabled" xml:space="preserve"><value>Remapping is disabled; pressing this key will not trigger a custom action.</value></data>
+  <data name="Action.OpenApp.NoTarget" xml:space="preserve"><value>No application selected</value></data>
+  <data name="ShortcutRecorder.Record" xml:space="preserve"><value>Record shortcut</value></data>
+  <data name="ShortcutRecorder.Listening" xml:space="preserve"><value>Press a shortcut, Esc to cancel</value></data>
+  <data name="ShortcutRecorder.Hint" xml:space="preserve"><value>Press a key combination directly, or adjust modifiers and primary key below (for Win+H, etc.).</value></data>
+  <data name="ShortcutRecorder.UnsupportedKey" xml:space="preserve"><value>Key not supported — try another key or Esc to cancel</value></data>
 </root>

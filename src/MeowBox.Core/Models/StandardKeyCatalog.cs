@@ -236,6 +236,16 @@ public static class StandardKeyCatalog
         return All.FirstOrDefault(option => string.Equals(option.Key, key.Trim(), StringComparison.OrdinalIgnoreCase));
     }
 
+    public static StandardKeyOption? GetOptionByVirtualKey(ushort virtualKey)
+    {
+        if (virtualKey == 0)
+        {
+            return null;
+        }
+
+        return All.FirstOrDefault(option => option.VirtualKey == virtualKey);
+    }
+
     public static KeyChordModifierOption? GetModifierOption(string? key)
     {
         if (string.IsNullOrWhiteSpace(key))

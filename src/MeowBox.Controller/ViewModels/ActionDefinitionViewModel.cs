@@ -12,6 +12,7 @@ public sealed class ActionDefinitionViewModel : ObservableObject
     private List<string> _modifierKeys;
     private string _target;
     private string _arguments;
+    private Func<string?, string?>? _appDisplayNameResolver;
 
     public ActionDefinitionViewModel(ActionDefinitionConfiguration? model = null)
     {
@@ -90,13 +91,55 @@ public sealed class ActionDefinitionViewModel : ObservableObject
     public string Target
     {
         get => _target;
-        set => SetProperty(ref _target, value ?? string.Empty);
+        set
+        {
+            if (SetProperty(ref _target, value ?? string.Empty))
+            {
+                NotifyTargetDisplayNameChanged();
+            }
+        }
     }
 
     public string Arguments
     {
         get => _arguments;
         set => SetProperty(ref _arguments, value ?? string.Empty);
+    }
+
+    public bool HasTarget => !string.IsNullOrWhiteSpace(_target);
+
+    public Visibility HasTargetVisibility => HasTarget ? Visibility.Visible : Visibility.Collapsed;
+
+    public string TargetDisplayName
+    {
+        get
+        {
+            if (!HasTarget)
+            {
+                return ResourceStringService.GetString("Action.OpenApp.NoTarget", "No application selected");
+            }
+
+            return _appDisplayNameResolver?.Invoke(_target)
+                ?? InstalledAppService.FormatFallbackDisplayName(_target)
+                ?? _target.Trim();
+        }
+    }
+
+    public string TargetSecondaryText => HasTarget ? _target.Trim() : string.Empty;
+
+    public void SetAppDisplayNameResolver(Func<string?, string?>? resolver)
+    {
+        _appDisplayNameResolver = resolver;
+        NotifyTargetDisplayNameChanged();
+    }
+
+    public void NotifyTargetDisplayNameChanged()
+    {
+        OnPropertyChanged(nameof(HasTarget));
+        OnPropertyChanged(nameof(HasTargetVisibility));
+        OnPropertyChanged(nameof(TargetDisplayName));
+        OnPropertyChanged(nameof(TargetSecondaryText));
+        OnPropertyChanged(nameof(ActionDescription));
     }
 
     public string ActionLabel => ActionCatalog.GetLabel(Type);
@@ -167,6 +210,49 @@ public sealed class ActionDefinitionViewModel : ObservableObject
     {
         PrimaryKeyGroup = StandardKeyCatalog.NormalizeGroupKey(group);
         ClearPrimaryKeyIfGroupMismatch();
+    }
+
+    public void ApplyKeyChord(string primaryKey, IEnumerable<string> modifiers)
+    {
+        var normalizedKey = StandardKeyCatalog.NormalizeKey(primaryKey);
+        if (string.IsNullOrWhiteSpace(normalizedKey))
+        {
+            return;
+        }
+
+        var normalizedModifiers = StandardKeyCatalog.NormalizeModifierKeys(modifiers);
+        var preferredGroup = StandardKeyCatalog.GetPreferredGroupKey(normalizedKey);
+        var changed = false;
+
+        if (!string.Equals(_primaryKeyGroup, preferredGroup, StringComparison.OrdinalIgnoreCase))
+        {
+            _primaryKeyGroup = preferredGroup;
+            changed = true;
+        }
+
+        if (!string.Equals(_primaryKey, normalizedKey, StringComparison.OrdinalIgnoreCase))
+        {
+            _primaryKey = normalizedKey;
+            changed = true;
+        }
+
+        if (!_modifierKeys.SequenceEqual(normalizedModifiers, StringComparer.OrdinalIgnoreCase))
+        {
+            _modifierKeys = [.. normalizedModifiers];
+            changed = true;
+        }
+
+        if (!changed)
+        {
+            return;
+        }
+
+        OnPropertyChanged(nameof(PrimaryKeyGroup));
+        OnPropertyChanged(nameof(PrimaryKey));
+        OnPropertyChanged(nameof(PrimaryKeyLabel));
+        OnPropertyChanged(nameof(ModifierSelectionSignature));
+        OnPropertyChanged(nameof(KeyChordDisplayText));
+        OnPropertyChanged(nameof(ActionDescription));
     }
 
     public bool HasModifier(string key)

@@ -15,6 +15,7 @@ public sealed class InstalledAppService
 {
     private readonly object _sync = new();
     private Task<IReadOnlyList<InstalledAppEntry>>? _scanTask;
+    private Dictionary<string, string>? _displayNameByTarget;
 
     public Task<IReadOnlyList<InstalledAppEntry>> GetInstalledAppsAsync()
     {
@@ -25,11 +26,125 @@ public sealed class InstalledAppService
                 _scanTask.IsCanceled ||
                 (_scanTask.IsCompletedSuccessfully && _scanTask.Result.Count == 0))
             {
-                _scanTask = Task.Run(ScanAppsFolder);
+                _scanTask = Task.Run(() =>
+                {
+                    var apps = ScanAppsFolder();
+                    var lookup = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var app in apps)
+                    {
+                        if (!string.IsNullOrWhiteSpace(app.LaunchTarget) && !string.IsNullOrWhiteSpace(app.Name))
+                        {
+                            lookup.TryAdd(app.LaunchTarget, app.Name);
+                        }
+
+                        if (!string.IsNullOrWhiteSpace(app.AppId) && !string.IsNullOrWhiteSpace(app.Name))
+                        {
+                            lookup.TryAdd(app.AppId, app.Name);
+                        }
+                    }
+
+                    lock (_sync)
+                    {
+                        _displayNameByTarget = lookup;
+                    }
+
+                    return apps;
+                });
             }
 
             return _scanTask;
         }
+    }
+
+    public string? TryResolveDisplayName(string? target)
+    {
+        if (string.IsNullOrWhiteSpace(target))
+        {
+            return null;
+        }
+
+        var trimmed = target.Trim().Trim('"');
+        Dictionary<string, string>? lookup;
+        lock (_sync)
+        {
+            lookup = _displayNameByTarget;
+        }
+
+        if (lookup is not null)
+        {
+            if (lookup.TryGetValue(trimmed, out var exactName))
+            {
+                return exactName;
+            }
+
+            const string prefix = @"shell:AppsFolder\";
+            if (trimmed.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
+                lookup.TryGetValue(trimmed[prefix.Length..], out var appIdName))
+            {
+                return appIdName;
+            }
+        }
+
+        return FormatFallbackDisplayName(trimmed);
+    }
+
+    public static string? FormatFallbackDisplayName(string? target)
+    {
+        if (string.IsNullOrWhiteSpace(target))
+        {
+            return null;
+        }
+
+        var trimmed = target.Trim().Trim('"');
+        const string prefix = @"shell:AppsFolder\";
+        var candidate = trimmed.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+            ? trimmed[prefix.Length..]
+            : trimmed;
+
+        // If it looks like a file path or contains path separators, take the clean file stem.
+        var lastSep = candidate.LastIndexOfAny(['\\', '/']);
+        if (lastSep >= 0 && lastSep < candidate.Length - 1)
+        {
+            candidate = candidate[(lastSep + 1)..];
+        }
+
+        var ext = Path.GetExtension(candidate);
+        if (ext.Equals(".exe", StringComparison.OrdinalIgnoreCase) ||
+            ext.Equals(".lnk", StringComparison.OrdinalIgnoreCase) ||
+            ext.Equals(".bat", StringComparison.OrdinalIgnoreCase) ||
+            ext.Equals(".cmd", StringComparison.OrdinalIgnoreCase))
+        {
+            var stem = Path.GetFileNameWithoutExtension(candidate);
+            if (!string.IsNullOrWhiteSpace(stem))
+            {
+                return stem;
+            }
+        }
+
+        // For UWP AUMIDs like Microsoft.WindowsCalculator_8wekyb3d8bbwe!App, extract the friendly package prefix.
+        var bangIndex = candidate.IndexOf('!');
+        if (bangIndex > 0)
+        {
+            var packagePart = candidate[..bangIndex];
+            var underscoreIndex = packagePart.IndexOf('_');
+            if (underscoreIndex > 0)
+            {
+                packagePart = packagePart[..underscoreIndex];
+            }
+
+            var lastDot = packagePart.LastIndexOf('.');
+            if (lastDot >= 0 && lastDot < packagePart.Length - 1)
+            {
+                packagePart = packagePart[(lastDot + 1)..];
+            }
+
+            if (!string.IsNullOrWhiteSpace(packagePart))
+            {
+                return packagePart;
+            }
+        }
+
+        return candidate;
     }
 
     private static IReadOnlyList<InstalledAppEntry> ScanAppsFolder()

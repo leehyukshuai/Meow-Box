@@ -15,8 +15,15 @@ public sealed partial class MappingsPage : Page
     private const string PeekCatDarkFill = "#CBD4E0";
     private const double PeekCatLightOpacity = 0.24;
     private const double PeekCatDarkOpacity = 0.30;
+    private const double CompactListThresholdDip = 880d;
+    private const double CompactListWidthDip = 260d;
+    private const double RegularListWidthDip = 300d;
 
+    private MappingDefinitionViewModel? _subscribedMapping;
     private ActionDefinitionViewModel? _subscribedAction;
+    private bool _isSyncingSelection;
+    private string _baselineTarget = string.Empty;
+    private string _baselineArguments = string.Empty;
 
     public MeowBoxController Controller => App.Controller;
 
@@ -26,6 +33,7 @@ public sealed partial class MappingsPage : Page
         DataContext = Controller;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
+        SizeChanged += OnPageSizeChanged;
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -33,17 +41,43 @@ public sealed partial class MappingsPage : Page
         Controller.PropertyChanged += OnControllerPropertyChanged;
         Controller.MappingItems.CollectionChanged += OnMappingItemsCollectionChanged;
         App.ThemeService.ResolvedThemeChanged += OnResolvedThemeChanged;
-        SubscribeToSelectedMappingAction();
+        HandleSelectedMappingChanged();
+        UpdateResponsiveColumnWidth(ActualWidth);
         UpdatePeekCatArtSource();
         UpdateEmptyStates();
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        ShortcutRecorder.CancelRecording();
+        FlushTextEditsIfChanged();
+        Controller.FlushPendingSaves();
         Controller.PropertyChanged -= OnControllerPropertyChanged;
         Controller.MappingItems.CollectionChanged -= OnMappingItemsCollectionChanged;
         App.ThemeService.ResolvedThemeChanged -= OnResolvedThemeChanged;
-        UnsubscribeFromSelectedMappingAction();
+        UnsubscribeFromSelectedMapping();
+    }
+
+    private void OnPageSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        UpdateResponsiveColumnWidth(e.NewSize.Width);
+    }
+
+    private void UpdateResponsiveColumnWidth(double width)
+    {
+        if (width <= 0)
+        {
+            return;
+        }
+
+        var targetWidth = width < CompactListThresholdDip
+            ? CompactListWidthDip
+            : RegularListWidthDip;
+
+        if (Math.Abs(MappingsListColumn.Width.Value - targetWidth) > 0.5d)
+        {
+            MappingsListColumn.Width = new GridLength(targetWidth);
+        }
     }
 
     private void OnResolvedThemeChanged(object? sender, ElementTheme e)
@@ -51,24 +85,46 @@ public sealed partial class MappingsPage : Page
         UpdatePeekCatArtSource();
     }
 
-    private void SubscribeToSelectedMappingAction()
+    private void HandleSelectedMappingChanged()
     {
-        var action = Controller.SelectedMapping?.Action;
-        if (ReferenceEquals(action, _subscribedAction))
+        ShortcutRecorder.CancelRecording();
+        SubscribeToSelectedMapping();
+        SyncToggleFromSelectedMapping();
+        CaptureTextBaselines();
+        UpdateEmptyStates();
+    }
+
+    private void SubscribeToSelectedMapping()
+    {
+        var mapping = Controller.SelectedMapping;
+        if (ReferenceEquals(mapping, _subscribedMapping))
         {
             return;
         }
 
-        UnsubscribeFromSelectedMappingAction();
-        _subscribedAction = action;
+        UnsubscribeFromSelectedMapping();
+        _subscribedMapping = mapping;
+        _subscribedAction = mapping?.Action;
+
+        if (_subscribedMapping is not null)
+        {
+            _subscribedMapping.PropertyChanged += OnSelectedMappingPropertyChanged;
+        }
+
         if (_subscribedAction is not null)
         {
             _subscribedAction.PropertyChanged += OnSelectedMappingActionChanged;
         }
     }
 
-    private void UnsubscribeFromSelectedMappingAction()
+    private void UnsubscribeFromSelectedMapping()
     {
+        if (_subscribedMapping is not null)
+        {
+            _subscribedMapping.PropertyChanged -= OnSelectedMappingPropertyChanged;
+            _subscribedMapping = null;
+        }
+
         if (_subscribedAction is not null)
         {
             _subscribedAction.PropertyChanged -= OnSelectedMappingActionChanged;
@@ -76,9 +132,36 @@ public sealed partial class MappingsPage : Page
         }
     }
 
+    private void SyncToggleFromSelectedMapping()
+    {
+        _isSyncingSelection = true;
+        try
+        {
+            MappingEnabledToggleSwitch.IsOn = Controller.SelectedMapping?.Enabled ?? false;
+        }
+        finally
+        {
+            _isSyncingSelection = false;
+        }
+    }
+
+    private void CaptureTextBaselines()
+    {
+        _baselineTarget = Controller.SelectedMapping?.Action.Target ?? string.Empty;
+        _baselineArguments = Controller.SelectedMapping?.Action.Arguments ?? string.Empty;
+    }
+
+    private void OnSelectedMappingPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MappingDefinitionViewModel.Enabled))
+        {
+            SyncToggleFromSelectedMapping();
+        }
+    }
+
     private void OnSelectedMappingActionChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (Controller.IsReloadingConfiguration)
+        if (_isSyncingSelection || Controller.IsReloadingConfiguration)
         {
             return;
         }
@@ -98,6 +181,7 @@ public sealed partial class MappingsPage : Page
         if (!string.IsNullOrWhiteSpace(target) && Controller.SelectedMapping is not null)
         {
             Controller.SelectedMapping.Action.Target = target;
+            CaptureTextBaselines();
             TrySaveMappingAsync();
         }
     }
@@ -108,6 +192,7 @@ public sealed partial class MappingsPage : Page
         if (!string.IsNullOrWhiteSpace(path) && Controller.SelectedMapping is not null)
         {
             Controller.SelectedMapping.Action.Target = path;
+            CaptureTextBaselines();
             TrySaveMappingAsync();
         }
     }
@@ -126,6 +211,8 @@ public sealed partial class MappingsPage : Page
         }
 
         Controller.SetSelectedActionType(actionType);
+        SyncToggleFromSelectedMapping();
+        CaptureTextBaselines();
         TrySaveMappingAsync();
     }
 
@@ -137,39 +224,63 @@ public sealed partial class MappingsPage : Page
         }
 
         Controller.ClearSelectedMappingAction();
+        SyncToggleFromSelectedMapping();
+        CaptureTextBaselines();
         TrySaveMappingAsync();
     }
 
     private void OnMappingEditorLostFocus(object sender, RoutedEventArgs e)
     {
-        if (Controller.IsReloadingConfiguration)
+        FlushTextEditsIfChanged();
+    }
+
+    private void FlushTextEditsIfChanged()
+    {
+        if (_isSyncingSelection || Controller.IsReloadingConfiguration || Controller.SelectedMapping is null)
         {
             return;
         }
 
+        var currentTarget = Controller.SelectedMapping.Action.Target ?? string.Empty;
+        var currentArguments = Controller.SelectedMapping.Action.Arguments ?? string.Empty;
+        if (string.Equals(currentTarget, _baselineTarget, StringComparison.Ordinal) &&
+            string.Equals(currentArguments, _baselineArguments, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _baselineTarget = currentTarget;
+        _baselineArguments = currentArguments;
         TrySaveMappingAsync();
     }
 
     private void OnMappingEnabledChanged(object sender, RoutedEventArgs e)
     {
-        if (Controller.IsReloadingConfiguration || Controller.SelectedMapping is null)
+        if (_isSyncingSelection || Controller.IsReloadingConfiguration || Controller.SelectedMapping is null)
         {
             return;
         }
 
+        var desired = MappingEnabledToggleSwitch.IsOn;
+        if (Controller.SelectedMapping.Enabled == desired)
+        {
+            return;
+        }
+
+        Controller.SelectedMapping.Enabled = desired;
         TrySaveMappingAsync();
     }
 
     private async void TrySaveMappingAsync()
     {
-        if (Controller.IsReloadingConfiguration || Controller.SelectedMapping is null)
+        if (_isSyncingSelection || Controller.IsReloadingConfiguration || Controller.SelectedMapping is null)
         {
             return;
         }
 
         try
         {
-            Controller.SaveSelectedMapping();
+            Controller.ScheduleSaveSelectedMapping();
         }
         catch (Exception exception)
         {
@@ -184,11 +295,14 @@ public sealed partial class MappingsPage : Page
     {
         if (e.PropertyName == nameof(MeowBoxController.SelectedMapping))
         {
-            DispatcherQueue.TryEnqueue(() =>
+            if (DispatcherQueue.HasThreadAccess)
             {
-                SubscribeToSelectedMappingAction();
-                UpdateEmptyStates();
-            });
+                HandleSelectedMappingChanged();
+            }
+            else
+            {
+                DispatcherQueue.TryEnqueue(HandleSelectedMappingChanged);
+            }
         }
         else if (e.PropertyName == nameof(MeowBoxController.ShowEasterEggs))
         {

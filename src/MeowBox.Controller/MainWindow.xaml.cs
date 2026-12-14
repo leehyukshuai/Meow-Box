@@ -565,6 +565,7 @@ public sealed partial class MainWindow : Window
         }
 
         RestoreWindowProc();
+        App.Controller.FlushPendingSaves();
         App.Controller.Dispose();
     }
 

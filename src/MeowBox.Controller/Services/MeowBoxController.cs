@@ -19,6 +19,10 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
     private readonly WorkerProcessService _workerProcessService = new();
     private readonly TouchpadStreamClient _touchpadStreamClient = new();
     private readonly SemaphoreSlim _serviceOperationGate = new(1, 1);
+    private readonly object _configWriteSync = new();
+    private readonly object _debouncedSaveSync = new();
+    private CancellationTokenSource? _debouncedSaveCts;
+    private bool _hasPendingDebouncedSave;
 
     private DispatcherQueue? _dispatcherQueue;
     private AppConfiguration _configuration = AppConfiguration.CreateDefault();
@@ -441,9 +445,107 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
             return;
         }
 
+        CancelPendingDebouncedSave();
         RefreshMappingReferences();
         SaveConfiguration();
         _ = ReloadWorkerAsync();
+    }
+
+    public void ScheduleSaveSelectedMapping(int delayMs = 150)
+    {
+        if (IsReloadingConfiguration || SelectedMapping is null)
+        {
+            return;
+        }
+
+        RefreshMappingReferences();
+
+        CancellationToken token;
+        lock (_debouncedSaveSync)
+        {
+            _hasPendingDebouncedSave = true;
+            _debouncedSaveCts?.Cancel();
+            _debouncedSaveCts?.Dispose();
+            _debouncedSaveCts = new CancellationTokenSource();
+            token = _debouncedSaveCts.Token;
+        }
+
+        _ = RunDebouncedSaveAsync(delayMs, token);
+    }
+
+    public void FlushPendingSaves()
+    {
+        var shouldFlush = false;
+        lock (_debouncedSaveSync)
+        {
+            if (_hasPendingDebouncedSave)
+            {
+                shouldFlush = true;
+                _hasPendingDebouncedSave = false;
+            }
+
+            _debouncedSaveCts?.Cancel();
+            _debouncedSaveCts?.Dispose();
+            _debouncedSaveCts = null;
+        }
+
+        if (!shouldFlush || IsReloadingConfiguration)
+        {
+            return;
+        }
+
+        RefreshMappingReferences();
+        SaveConfiguration();
+        _ = ReloadWorkerAsync();
+    }
+
+    private void CancelPendingDebouncedSave()
+    {
+        lock (_debouncedSaveSync)
+        {
+            _hasPendingDebouncedSave = false;
+            _debouncedSaveCts?.Cancel();
+            _debouncedSaveCts?.Dispose();
+            _debouncedSaveCts = null;
+        }
+    }
+
+    private async Task RunDebouncedSaveAsync(int delayMs, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(delayMs, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        if (cancellationToken.IsCancellationRequested || IsReloadingConfiguration)
+        {
+            return;
+        }
+
+        lock (_debouncedSaveSync)
+        {
+            if (cancellationToken.IsCancellationRequested || !_hasPendingDebouncedSave)
+            {
+                return;
+            }
+
+            _hasPendingDebouncedSave = false;
+        }
+
+        var snapshot = CaptureConfigurationSnapshot();
+        await Task.Run(() =>
+        {
+            lock (_configWriteSync)
+            {
+                _configService.Save(snapshot);
+            }
+        });
+
+        await ReloadWorkerAsync();
     }
 
     public void SaveTouchpadConfiguration()
@@ -476,7 +578,29 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
 
     public async Task<IReadOnlyList<InstalledAppEntry>> GetInstalledAppsAsync()
     {
-        return await _installedAppService.GetInstalledAppsAsync();
+        var apps = await _installedAppService.GetInstalledAppsAsync();
+        NotifyMappingAppDisplayNames();
+        return apps;
+    }
+
+    private void NotifyMappingAppDisplayNames()
+    {
+        void Refresh()
+        {
+            foreach (var mapping in MappingItems)
+            {
+                mapping.Action.NotifyTargetDisplayNameChanged();
+            }
+        }
+
+        if (_dispatcherQueue is not null)
+        {
+            _dispatcherQueue.TryEnqueue(Refresh);
+        }
+        else
+        {
+            Refresh();
+        }
     }
 
     public void OpenFolder(string path)
@@ -1019,11 +1143,28 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        FlushPendingSaves();
         _controllerPipeServer.Dispose();
         _touchpadStreamClient.SnapshotReceived -= OnTouchpadSnapshotReceived;
         _touchpadStreamClient.ConnectionChanged -= OnTouchpadStreamConnectionChanged;
         _touchpadStreamClient.Dispose();
         _serviceOperationGate.Dispose();
+    }
+
+    private AppConfiguration CaptureConfigurationSnapshot()
+    {
+        _configuration.Theme = App.ThemeService.CurrentPreference;
+        _configuration.Keys = KeyItems.Select(item => item.ToConfiguration()).ToList();
+        _configuration.Mappings = MappingItems.Select(item => item.ToConfiguration()).ToList();
+        _configuration.Touchpad = Touchpad.ToConfiguration();
+        return new AppConfiguration
+        {
+            Theme = _configuration.Theme,
+            Preferences = _configuration.Preferences,
+            Touchpad = _configuration.Touchpad,
+            Keys = [.. _configuration.Keys],
+            Mappings = [.. _configuration.Mappings]
+        };
     }
 
     private void SaveConfiguration()
@@ -1033,11 +1174,12 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
             return;
         }
 
-        _configuration.Theme = App.ThemeService.CurrentPreference;
-        _configuration.Keys = KeyItems.Select(item => item.ToConfiguration()).ToList();
-        _configuration.Mappings = MappingItems.Select(item => item.ToConfiguration()).ToList();
-        _configuration.Touchpad = Touchpad.ToConfiguration();
-        _configService.Save(_configuration);
+        CancelPendingDebouncedSave();
+        var snapshot = CaptureConfigurationSnapshot();
+        lock (_configWriteSync)
+        {
+            _configService.Save(snapshot);
+        }
     }
 
     private async Task ReloadWorkerAsync()
@@ -1071,7 +1213,9 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
             MappingItems.Clear();
             foreach (var mapping in _configuration.Mappings)
             {
-                MappingItems.Add(new MappingDefinitionViewModel(mapping));
+                var viewModel = new MappingDefinitionViewModel(mapping);
+                viewModel.Action.SetAppDisplayNameResolver(_installedAppService.TryResolveDisplayName);
+                MappingItems.Add(viewModel);
             }
 
             SelectedActionTag = ActionTags.FirstOrDefault();
