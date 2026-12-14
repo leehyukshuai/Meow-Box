@@ -1,0 +1,75 @@
+using System.Xml.Linq;
+using MeowBox.Core.Models;
+using MeowBox.Core.Services;
+using Xunit;
+
+namespace MeowBox.Tests;
+
+public sealed class LocalizationParityTests
+{
+    private static string FindRepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null)
+        {
+            if (File.Exists(Path.Combine(dir.FullName, "Directory.Build.props")) &&
+                Directory.Exists(Path.Combine(dir.FullName, "src", "MeowBox.Controller")))
+            {
+                return dir.FullName;
+            }
+
+            dir = dir.Parent;
+        }
+
+        throw new DirectoryNotFoundException("Could not locate repository root.");
+    }
+
+    private static Dictionary<string, string> LoadResw(string path)
+    {
+        var doc = XDocument.Load(path);
+        return doc.Root!
+            .Elements("data")
+            .ToDictionary(
+                e => e.Attribute("name")!.Value,
+                e => e.Element("value")?.Value ?? string.Empty,
+                StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void ResourcesResw_EnUsAndZhCnHaveExactKeyParityNonEmptyValuesAndNoCorruption()
+    {
+        var root = FindRepoRoot();
+        var en = LoadResw(Path.Combine(root, "src", "MeowBox.Controller", "Strings", "en-US", "Resources.resw"));
+        var zh = LoadResw(Path.Combine(root, "src", "MeowBox.Controller", "Strings", "zh-CN", "Resources.resw"));
+
+        Assert.NotEmpty(en);
+        Assert.Equal(en.Count, zh.Count);
+        Assert.Empty(en.Keys.Except(zh.Keys));
+        Assert.Empty(zh.Keys.Except(en.Keys));
+
+        foreach (var (key, value) in en)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(value), $"en-US key '{key}' is empty.");
+            Assert.DoesNotContain('\uFFFD', value);
+        }
+
+        foreach (var (key, value) in zh)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(value), $"zh-CN key '{key}' is empty.");
+            Assert.DoesNotContain('\uFFFD', value);
+            Assert.DoesNotContain("??", value);
+        }
+    }
+
+    [Fact]
+    public void ActionCatalog_ProvidesAll21ActionsInEnglishAndChinese()
+    {
+        AppLanguageService.Apply(AppLanguagePreference.English);
+        Assert.Equal(21, ActionCatalog.All.Count);
+        Assert.All(ActionCatalog.All, a => Assert.False(string.IsNullOrWhiteSpace(a.Label)));
+
+        AppLanguageService.Apply(AppLanguagePreference.Chinese);
+        Assert.Equal(21, ActionCatalog.All.Count);
+        Assert.All(ActionCatalog.All, a => Assert.False(string.IsNullOrWhiteSpace(a.Label)));
+    }
+}

@@ -33,11 +33,13 @@ public sealed class TouchpadTriggerActionEditorViewModel : ObservableObject
                 nameof(ActionDefinitionViewModel.PrimaryKey) or
                 nameof(ActionDefinitionViewModel.ModifierSelectionSignature) or
                 nameof(ActionDefinitionViewModel.Target) or
+                nameof(ActionDefinitionViewModel.TargetDisplayName) or
                 nameof(ActionDefinitionViewModel.Arguments))
             {
                 OnPropertyChanged(nameof(ActionSummary));
                 OnPropertyChanged(nameof(ActionDescription));
                 OnPropertyChanged(nameof(ActionIconGlyph));
+                OnPropertyChanged(nameof(ListItemOpacity));
                 OnPropertyChanged(nameof(StandardActionPickerVisibility));
                 OnPropertyChanged(nameof(SimpleEdgeSlideMappingVisibility));
                 OnPropertyChanged(nameof(IsEdgeSlideMappingOff));
@@ -62,11 +64,41 @@ public sealed class TouchpadTriggerActionEditorViewModel : ObservableObject
 
     public ActionDefinitionViewModel Action => _action;
 
-    public string ActionSummary => _simpleEdgeSlideMapping ? GetEdgeSlideMappingLabel() : Action.ActionLabel;
+    public string ActionSummary => _simpleEdgeSlideMapping ? GetEdgeSlideMappingLabel() : BuildStandardActionSummary();
 
     public string ActionDescription => _simpleEdgeSlideMapping ? GetEdgeSlideMappingDescription() : Action.ActionDescription;
 
     public string ActionIconGlyph => _simpleEdgeSlideMapping ? GetEdgeSlideMappingGlyph() : Action.ActionIconGlyph;
+
+    public double ListItemOpacity => Action.HasAssignedAction ? 1.0 : 0.58;
+
+    private string BuildStandardActionSummary()
+    {
+        if (!Action.HasAssignedAction)
+        {
+            return ActionCatalog.NoActionLabel;
+        }
+
+        if (string.Equals(Action.Type, HotkeyActionType.OpenApplication, StringComparison.OrdinalIgnoreCase))
+        {
+            return Action.HasTarget
+                ? string.Format(
+                    System.Globalization.CultureInfo.CurrentCulture,
+                    ResourceStringService.GetString("Mapping.Summary.OpenAppFormat", "Open {0}"),
+                    Action.TargetDisplayName)
+                : ActionCatalog.GetLabel(HotkeyActionType.OpenApplication);
+        }
+
+        if (string.Equals(Action.Type, HotkeyActionType.SendStandardKey, StringComparison.OrdinalIgnoreCase))
+        {
+            var chordText = Action.KeyChordDisplayText;
+            return !string.IsNullOrWhiteSpace(chordText)
+                ? chordText
+                : ActionCatalog.GetLabel(HotkeyActionType.SendStandardKey);
+        }
+
+        return Action.ActionLabel;
+    }
 
     public bool IsEdgeSlideMappingOff
     {

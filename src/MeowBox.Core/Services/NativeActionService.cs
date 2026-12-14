@@ -173,32 +173,101 @@ public sealed class NativeActionService
         TryReleaseBrightnessDevice();
     }
 
-    public async Task ToggleAirplaneModeAsync()
+    // The per-medium COM classes registered under Control\RadioManagement.
+    internal static readonly Guid[] RadioManagers =
+    [
+        new("833A69FB-5E17-4893-85A5-1EF469217372"), // WLAN
+        new("AFD198AC-5F30-4E89-A789-5DDF60A69366"), // Bluetooth
+        new("1910E202-236A-43E6-9469-FE0B3149F3D9")  // WWAN
+    ];
+
+    public Task ToggleAirplaneModeAsync() => Task.Run(() =>
     {
-        var access = await Windows.Devices.Radios.Radio.RequestAccessAsync();
-        if (access != Windows.Devices.Radios.RadioAccessStatus.Allowed)
+        var radios = new List<IRadioInstance>();
+        try
         {
-            return;
-        }
-
-        var radios = await Windows.Devices.Radios.Radio.GetRadiosAsync();
-        var toggleable = radios.Where(radio => radio.Kind is Windows.Devices.Radios.RadioKind.WiFi or Windows.Devices.Radios.RadioKind.MobileBroadband or Windows.Devices.Radios.RadioKind.Bluetooth).ToList();
-        if (toggleable.Count == 0)
-        {
-            return;
-        }
-
-        var shouldDisable = toggleable.Any(radio => radio.State == Windows.Devices.Radios.RadioState.On);
-        foreach (var radio in toggleable)
-        {
-            try
+            foreach (var manager in RadioManagers)
             {
-                await radio.SetStateAsync(shouldDisable ? Windows.Devices.Radios.RadioState.Off : Windows.Devices.Radios.RadioState.On);
+                try
+                {
+                    CollectRadios(manager, radios);
+                }
+                catch (Exception ex) when (ex is COMException or InvalidCastException or UnauthorizedAccessException)
+                {
+                    // Some Windows editions do not install all three radio managers.
+                }
             }
-            catch
+
+            var states = radios.Select(radio => radio.GetRadioState(out var state) == 0 ? state : RadioState.Invalid).ToArray();
+            var target = states.Contains(RadioState.On) ? RadioState.SoftwareOff : RadioState.On;
+            for (var i = 0; i < radios.Count; i++)
             {
+                if (states[i] is RadioState.On or RadioState.SoftwareOff && states[i] != target)
+                {
+                    _ = radios[i].SetRadioState(target, timeoutSeconds: 5);
+                }
             }
         }
+        finally
+        {
+            foreach (var radio in radios)
+            {
+                Marshal.ReleaseComObject(radio);
+            }
+        }
+    });
+
+    internal static void CollectRadios(Guid classId, List<IRadioInstance> radios)
+    {
+        var manager = Activator.CreateInstance(Type.GetTypeFromCLSID(classId, true)!)!;
+        IRadioInstanceCollection? collection = null;
+        try
+        {
+            collection = ((IMediaRadioManager)manager).GetRadioInstances();
+            var count = collection.GetCount();
+            for (uint i = 0; i < count; i++)
+            {
+                radios.Add(collection.GetAt(i));
+            }
+        }
+        finally
+        {
+            if (collection is not null)
+            {
+                Marshal.ReleaseComObject(collection);
+            }
+
+            Marshal.ReleaseComObject(manager);
+        }
+    }
+
+    // RadioMgr.idl, DEVICE_RADIO_STATE. Other values are not software-toggleable.
+    internal enum RadioState
+    {
+        On = 0,
+        SoftwareOff = 1,
+        Invalid = 5
+    }
+
+    [ComImport, Guid("6CFDCAB5-FC47-42A5-9241-074B58830E73"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IMediaRadioManager
+    {
+        IRadioInstanceCollection GetRadioInstances();
+    }
+
+    [ComImport, Guid("E5791FAE-5665-4E0C-95BE-5FDE31644185"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IRadioInstanceCollection
+    {
+        uint GetCount();
+        IRadioInstance GetAt(uint index);
+    }
+
+    [ComImport, Guid("70AA1C9E-F2B4-4C61-86D3-6B9FB75FD1A2"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface IRadioInstance
+    {
+        void _VtblGap1_3(); // Manager signature, instance signature, friendly name.
+        [PreserveSig] int GetRadioState(out RadioState state);
+        [PreserveSig] int SetRadioState(RadioState state, uint timeoutSeconds);
     }
 
     public void LaunchConfiguredTarget(string target, string? arguments)

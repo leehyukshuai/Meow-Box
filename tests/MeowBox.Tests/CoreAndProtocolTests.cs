@@ -1,0 +1,104 @@
+using System.Text.Json;
+using MeowBox.Core.Contracts;
+using MeowBox.Core.Models;
+using MeowBox.Core.Services;
+using Xunit;
+
+namespace MeowBox.Tests;
+
+public sealed class CoreAndProtocolTests
+{
+    private static readonly JsonSerializerOptions ProtocolOptions = new(JsonSerializerDefaults.Web);
+
+    [Fact]
+    public void WorkerProtocol_RoundTripsPreviewAndQuickHubCommands()
+    {
+        var preview = new WorkerRequest
+        {
+            Command = WorkerCommandType.PreviewOsd,
+            OsdDisplayMode = OsdDisplayMode.IconAndText,
+            OsdDurationMs = 900,
+            OsdBackgroundOpacityPercent = 10,
+            OsdSizePercent = 120
+        };
+
+        var json = JsonSerializer.Serialize(preview, ProtocolOptions);
+        var parsed = JsonSerializer.Deserialize<WorkerRequest>(json, ProtocolOptions);
+
+        Assert.NotNull(parsed);
+        Assert.Equal(WorkerCommandType.PreviewOsd, parsed.Command);
+        Assert.Equal(OsdDisplayMode.IconAndText, parsed.OsdDisplayMode);
+        Assert.Equal(900, parsed.OsdDurationMs);
+        Assert.Equal(10, parsed.OsdBackgroundOpacityPercent);
+        Assert.Equal(120, parsed.OsdSizePercent);
+
+        var hubJson = JsonSerializer.Serialize(new WorkerRequest { Command = WorkerCommandType.ShowQuickHub }, ProtocolOptions);
+        var hubParsed = JsonSerializer.Deserialize<WorkerRequest>(hubJson, ProtocolOptions);
+        Assert.Equal(WorkerCommandType.ShowQuickHub, hubParsed?.Command);
+    }
+
+    [Fact]
+    public void StandardKeyCatalog_ReverseVirtualKeyLookup_CoversLettersFKeysAndOemKeys()
+    {
+        Assert.Equal("V", StandardKeyCatalog.GetOptionByVirtualKey(0x56)?.Key);
+        Assert.Equal("F1", StandardKeyCatalog.GetOptionByVirtualKey(0x70)?.Key);
+        Assert.Equal("OemPipe", StandardKeyCatalog.GetOptionByVirtualKey(0xDC)?.Key);
+        Assert.Null(StandardKeyCatalog.GetOptionByVirtualKey(0));
+
+        var chordText = StandardKeyCatalog.BuildKeyChordText("V", [KeyChordModifier.Control, KeyChordModifier.Shift]);
+        Assert.Equal("Ctrl + Shift + V", chordText);
+    }
+
+    [Fact]
+    public void InstalledAppService_FormatFallbackDisplayName_ProducesReadableNames()
+    {
+        Assert.Equal(
+            "steam",
+            InstalledAppService.FormatFallbackDisplayName(@"shell:AppsFolder\{7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E}\Steam\steam.exe"));
+        Assert.Equal(
+            "WindowsCalculator",
+            InstalledAppService.FormatFallbackDisplayName(@"shell:AppsFolder\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"));
+        Assert.Equal(
+            "notepad",
+            InstalledAppService.FormatFallbackDisplayName(@"C:\Windows\System32\notepad.exe"));
+    }
+
+    [Fact]
+    public void TouchpadHardwareSettings_NormalizesPressThresholdsAndFeedback()
+    {
+        var thresholds = TouchpadHardwareSettings.NormalizeAutomaticPressThresholds(125, 560);
+        Assert.Equal(125, thresholds.LightStart);
+        Assert.Equal(560, thresholds.DeepStart);
+        Assert.True(thresholds.LightRelease < thresholds.LightStart);
+        Assert.True(thresholds.DeepRelease < thresholds.DeepStart);
+
+        var strengths = TouchpadHardwareSettings.NormalizeFeedbackStrengths(40, 70);
+        Assert.Equal(40, strengths.Normal);
+        Assert.Equal(70, strengths.DeepPress);
+    }
+
+    [Fact]
+    public void OsdPreferences_ClampsBoundsCleanly()
+    {
+        Assert.Equal(200, OsdPreferences.NormalizeDuration(50));
+        Assert.Equal(2000, OsdPreferences.NormalizeDuration(5000));
+        Assert.Equal(0, OsdPreferences.NormalizeOpacity(-10));
+        Assert.Equal(100, OsdPreferences.NormalizeOpacity(150));
+        Assert.Equal(50, OsdPreferences.NormalizeSize(10));
+        Assert.Equal(200, OsdPreferences.NormalizeSize(400));
+    }
+
+    [Fact]
+    public void AppConfiguration_DefaultHasExpectedCoreSchema()
+    {
+        var config = AppConfiguration.CreateDefault();
+        var json = JsonSerializer.Serialize(config);
+        var roundTrip = JsonSerializer.Deserialize<AppConfiguration>(json);
+
+        Assert.NotNull(roundTrip);
+        Assert.NotEmpty(roundTrip.Keys);
+        Assert.NotEmpty(roundTrip.Mappings);
+        Assert.NotNull(roundTrip.Touchpad);
+        Assert.NotNull(roundTrip.Preferences.Osd);
+    }
+}

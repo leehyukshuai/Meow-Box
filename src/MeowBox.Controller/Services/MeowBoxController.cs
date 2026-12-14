@@ -584,8 +584,29 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
             return;
         }
 
+        CancelPendingDebouncedSave();
         SaveConfiguration();
         _ = ReloadWorkerAsync();
+    }
+
+    public void ScheduleSaveTouchpadConfiguration(int delayMs = 150)
+    {
+        if (IsReloadingConfiguration)
+        {
+            return;
+        }
+
+        CancellationToken token;
+        lock (_debouncedSaveSync)
+        {
+            _hasPendingDebouncedSave = true;
+            _debouncedSaveCts?.Cancel();
+            _debouncedSaveCts?.Dispose();
+            _debouncedSaveCts = new CancellationTokenSource();
+            token = _debouncedSaveCts.Token;
+        }
+
+        _ = RunDebouncedSaveAsync(delayMs, token);
     }
 
     public void ClearSelectedMappingAction()
@@ -619,6 +640,14 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
             foreach (var mapping in MappingItems)
             {
                 mapping.Action.NotifyTargetDisplayNameChanged();
+            }
+
+            if (_touchpad is not null)
+            {
+                foreach (var editor in _touchpad.AllActionEditors)
+                {
+                    editor.Action.NotifyTargetDisplayNameChanged();
+                }
             }
         }
 
@@ -1329,6 +1358,10 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
             ResetChargeLimitToFullOnStartup = _configuration.Preferences.ResetChargeLimitToFullOnStartup;
             ReloadPerformanceCycleModeItems();
             Touchpad = new TouchpadConfigurationViewModel(_configuration.Touchpad);
+            foreach (var editor in Touchpad.AllActionEditors)
+            {
+                editor.Action.SetAppDisplayNameResolver(_installedAppService.TryResolveDisplayName);
+            }
             TouchpadLightPressThreshold = Touchpad.LightPressThreshold;
             TouchpadLightPressReleaseThreshold = Touchpad.LightPressReleaseThreshold;
             TouchpadDeepPressThreshold = Touchpad.DeepPressThreshold;
