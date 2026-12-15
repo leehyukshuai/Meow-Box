@@ -37,9 +37,9 @@
             <Image
                 x:Name="AppIcon"
                 Grid.Column="1"
-                Width="28"
-                Height="28"
-                Margin="14,0,14,0"
+                Width="24"
+                Height="24"
+                Margin="14,0,10,0"
                 VerticalAlignment="Center"
                 IsHitTestVisible="False" />
 

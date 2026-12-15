@@ -174,7 +174,13 @@ public sealed partial class MainWindow : Window
         if (!string.IsNullOrWhiteSpace(applicationIconPath))
         {
             _appWindow.SetIcon(applicationIconPath);
-            AppIcon.Source = new BitmapImage { DecodePixelWidth = 64, UriSource = new Uri(applicationIconPath) };
+        }
+
+        var titleBarIconPath = BuiltInAssetResolver.GetAssetsPath(BuiltInAssetResolver.AppIconsDirectoryName, "app.png");
+        var iconImagePath = File.Exists(titleBarIconPath) ? titleBarIconPath : applicationIconPath;
+        if (!string.IsNullOrWhiteSpace(iconImagePath))
+        {
+            AppIcon.Source = new BitmapImage { DecodePixelWidth = 64, UriSource = new Uri(iconImagePath) };
         }
 
         ExtendsContentIntoTitleBar = true;
