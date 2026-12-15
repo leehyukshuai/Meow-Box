@@ -880,7 +880,7 @@
     <value>Title only</value>
   </data>
   <data name="Battery.ChargeLimit.Off" xml:space="preserve">
-    <value>100% (off)</value>
+    <value>100%</value>
   </data>
   <data name="Touchpad.Trigger.MainDeepPress.Title" xml:space="preserve">
     <value>Deep press · Main region</value>
@@ -1192,7 +1192,7 @@
     <value>Cycle order</value>
   </data>
   <data name="PerformanceCycleDescriptionTextBlock.Text" xml:space="preserve">
-    <value>Checked modes are included when cycling. Top to bottom is the switch order. The first mode becomes the default performance mode.</value>
+    <value>Click a mode to include or exclude it, and drag or use arrows to reorder. The first enabled mode is the default.</value>
   </data>
   <data name="PerformanceExtremeInfoBar.Title" xml:space="preserve">
     <value>Extreme mode</value>
@@ -1399,4 +1399,13 @@
   <!-- Lane A -->
   <data name="TrayQuickHubText.Text" xml:space="preserve"><value>Quick panel on tray click</value></data>
   <data name="TrayQuickHubDescription.Text" xml:space="preserve"><value>Click the tray icon to open quick controls. Turn this off to open the main window instead.</value></data>
+  <!-- Lane B -->
+  <data name="Battery.Performance.BatterySaverActiveBadge" xml:space="preserve"><value>Battery saver active</value></data>
+  <data name="Battery.Performance.BatterySaverActiveHint" xml:space="preserve"><value>Battery saver is currently active to extend battery life and lower background power use. Select any regular mode on the left to switch back.</value></data>
+  <data name="Battery.Cycle.DefaultBadge" xml:space="preserve"><value>Default</value></data>
+  <data name="Battery.Cycle.MoveLeftTooltip" xml:space="preserve"><value>Move earlier</value></data>
+  <data name="Battery.Cycle.MoveRightTooltip" xml:space="preserve"><value>Move later</value></data>
+  <data name="Battery.Cycle.ClickToDisableTooltip" xml:space="preserve"><value>Click to exclude from cycle, or drag to reorder</value></data>
+  <data name="Battery.Cycle.ClickToEnableTooltip" xml:space="preserve"><value>Click to include in cycle</value></data>
+  <data name="Battery.Cycle.KeepOneTooltip" xml:space="preserve"><value>At least one mode must remain enabled</value></data>
 </root>

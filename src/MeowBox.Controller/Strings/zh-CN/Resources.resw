@@ -880,7 +880,7 @@
     <value>仅标题</value>
   </data>
   <data name="Battery.ChargeLimit.Off" xml:space="preserve">
-    <value>100%（关闭）</value>
+    <value>100%</value>
   </data>
   <data name="Touchpad.Trigger.MainDeepPress.Title" xml:space="preserve">
     <value>重按 · 主区域</value>
@@ -1192,7 +1192,7 @@
     <value>循环顺序</value>
   </data>
   <data name="PerformanceCycleDescriptionTextBlock.Text" xml:space="preserve">
-    <value>切换性能模式时，会按从上到下的顺序切换被勾选的模式。首条模式会被设为默认的性能模式。</value>
+    <value>点击胶囊可启用或停用，拖拽或点击左右箭头可调整顺序；首个启用模式将作为默认性能模式。</value>
   </data>
   <data name="PerformanceExtremeInfoBar.Title" xml:space="preserve">
     <value>极限模式</value>
@@ -1399,4 +1399,13 @@
   <!-- Lane A -->
   <data name="TrayQuickHubText.Text" xml:space="preserve"><value>托盘单击快捷面板</value></data>
   <data name="TrayQuickHubDescription.Text" xml:space="preserve"><value>开启后单击托盘图标弹出快捷控制面板，关闭则直接打开主窗口。</value></data>
+  <!-- Lane B -->
+  <data name="Battery.Performance.BatterySaverActiveBadge" xml:space="preserve"><value>当前处于省电模式</value></data>
+  <data name="Battery.Performance.BatterySaverActiveHint" xml:space="preserve"><value>当前正处于省电模式，优先延长续航并降低后台耗电。点击左侧任意常规模式即可切回。</value></data>
+  <data name="Battery.Cycle.DefaultBadge" xml:space="preserve"><value>默认</value></data>
+  <data name="Battery.Cycle.MoveLeftTooltip" xml:space="preserve"><value>前移一位</value></data>
+  <data name="Battery.Cycle.MoveRightTooltip" xml:space="preserve"><value>后移一位</value></data>
+  <data name="Battery.Cycle.ClickToDisableTooltip" xml:space="preserve"><value>点击移出循环，或拖拽调整顺序</value></data>
+  <data name="Battery.Cycle.ClickToEnableTooltip" xml:space="preserve"><value>点击加入循环</value></data>
+  <data name="Battery.Cycle.KeepOneTooltip" xml:space="preserve"><value>至少保留一个参与循环的模式</value></data>
 </root>
