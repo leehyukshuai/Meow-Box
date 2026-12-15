@@ -5,88 +5,83 @@ namespace MeowBox.Core.Services;
 public static class IpcPipeFraming
 {
     public const int DefaultMaxFrameBytes = 256 * 1024;
-    private const int ReadChunkSize = 4096;
-    private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
+    private static readonly UTF8Encoding Utf8 = new(false, true);
 
-    public static async Task<string?> ReadLineBoundedAsync(
-        Stream stream,
-        int maxBytes = DefaultMaxFrameBytes,
-        CancellationToken cancellationToken = default)
+    public static Task<string?> ReadLineBoundedAsync(Stream stream, int maxBytes = DefaultMaxFrameBytes,
+        CancellationToken cancellationToken = default) =>
+        new Reader(stream, maxBytes).ReadAsync(cancellationToken);
+
+    // One reader per streaming connection. Only payload bytes count toward the limit.
+    public sealed class Reader(Stream stream, int maxBytes = DefaultMaxFrameBytes)
     {
-        if (maxBytes <= 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(maxBytes));
-        }
+        private readonly byte[] _chunk = new byte[4096];
+        private int _offset;
+        private int _count;
 
-        using var buffer = new MemoryStream(Math.Min(maxBytes, ReadChunkSize));
-        var chunk = new byte[Math.Min(ReadChunkSize, maxBytes + 1)];
-
-        while (true)
+        public async Task<string?> ReadAsync(CancellationToken cancellationToken = default)
         {
-            var remainingAllowed = maxBytes - (int)buffer.Length;
-            // Read up to remainingAllowed + 1 bytes so we can detect a newline right at maxBytes or overflow immediately.
-            var toRead = Math.Min(chunk.Length, remainingAllowed + 1);
-            var bytesRead = await stream.ReadAsync(chunk.AsMemory(0, toRead), cancellationToken).ConfigureAwait(false);
-            if (bytesRead == 0)
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxBytes);
+            using var frame = new MemoryStream();
+            while (true)
             {
-                if (buffer.Length == 0)
+                if (_offset == _count)
                 {
-                    return null;
+                    _count = await stream.ReadAsync(_chunk.AsMemory(), cancellationToken).ConfigureAwait(false);
+                    _offset = 0;
+                    if (_count == 0)
+                    {
+                        if (frame.Length == 0)
+                        {
+                            return null;
+                        }
+
+                        throw new InvalidDataException("Unterminated IPC frame.");
+                    }
                 }
 
-                break;
-            }
-
-            var newlineIndex = Array.IndexOf(chunk, (byte)'\n', 0, bytesRead);
-            if (newlineIndex >= 0)
-            {
-                if (buffer.Length + newlineIndex > maxBytes)
+                var lf = Array.IndexOf(_chunk, (byte)'\n', _offset, _count - _offset);
+                var end = lf < 0 ? _count : lf;
+                var length = frame.Length + end - _offset;
+                if (length > maxBytes + 1L ||
+                    (length > maxBytes && end > _offset && _chunk[end - 1] != '\r'))
                 {
-                    throw new InvalidDataException($"IPC frame exceeded maximum allowed size of {maxBytes} bytes.");
+                    throw new InvalidDataException("IPC frame exceeds the byte limit.");
                 }
 
-                if (newlineIndex > 0)
+                frame.Write(_chunk, _offset, end - _offset);
+                _offset = end;
+                if (lf < 0)
                 {
-                    buffer.Write(chunk, 0, newlineIndex);
+                    continue;
                 }
 
-                break;
+                _offset++;
+                var bytes = frame.GetBuffer();
+                var size = (int)frame.Length;
+                if (size > 0 && bytes[size - 1] == '\r')
+                {
+                    size--;
+                }
+
+                var start = size >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF ? 3 : 0;
+                return Utf8.GetString(bytes, start, size - start);
             }
-
-            if (buffer.Length + bytesRead > maxBytes)
-            {
-                throw new InvalidDataException($"IPC frame exceeded maximum allowed size of {maxBytes} bytes.");
-            }
-
-            buffer.Write(chunk, 0, bytesRead);
         }
-
-        var length = (int)buffer.Length;
-        var rawBytes = buffer.GetBuffer();
-        if (length > 0 && rawBytes[length - 1] == (byte)'\r')
-        {
-            length--;
-        }
-
-        if (length >= 3 && rawBytes[0] == 0xEF && rawBytes[1] == 0xBB && rawBytes[2] == 0xBF)
-        {
-            return Utf8NoBom.GetString(rawBytes, 3, length - 3);
-        }
-
-        return Utf8NoBom.GetString(rawBytes, 0, length);
     }
 
-    public static async Task WriteLineAsync(
-        Stream stream,
-        string line,
-        CancellationToken cancellationToken = default)
+    public static async Task WriteLineAsync(Stream stream, string line,
+        CancellationToken cancellationToken = default, int maxBytes = DefaultMaxFrameBytes)
     {
-        var byteCount = Utf8NoBom.GetByteCount(line);
-        var payload = new byte[byteCount + 1];
-        Utf8NoBom.GetBytes(line, 0, line.Length, payload, 0);
-        payload[byteCount] = (byte)'\n';
+        var byteCount = Utf8.GetByteCount(line);
+        if (byteCount > maxBytes || line.Contains('\n') || line.EndsWith('\r'))
+        {
+            throw new InvalidDataException("Invalid IPC frame.");
+        }
 
-        await stream.WriteAsync(payload.AsMemory(0, payload.Length), cancellationToken).ConfigureAwait(false);
+        var payload = new byte[byteCount + 1];
+        Utf8.GetBytes(line, 0, line.Length, payload, 0);
+        payload[byteCount] = (byte)'\n';
+        await stream.WriteAsync(payload.AsMemory(), cancellationToken).ConfigureAwait(false);
         await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
     }
 }

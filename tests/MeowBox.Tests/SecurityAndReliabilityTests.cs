@@ -4,6 +4,7 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
+using MeowBox.Controller.Services;
 using MeowBox.Core.Contracts;
 using MeowBox.Core.Models;
 using MeowBox.Core.Services;
@@ -53,7 +54,7 @@ public sealed class SecurityAndReliabilityTests
     }
 
     [Fact]
-    public void LaunchConfiguredTarget_RoutesAppsFolderThroughUnelevatedExplorer()
+    public void LaunchConfiguredTarget_UsesSingleAppsFolderTarget()
     {
         var captured = new List<UnelevatedLaunchRequest>();
         var service = new NativeActionService(request =>
@@ -63,11 +64,11 @@ public sealed class SecurityAndReliabilityTests
         });
 
         const string appTarget = @"shell:AppsFolder\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App";
-        service.LaunchConfiguredTarget(appTarget, "--ignored");
+        service.LaunchConfiguredTarget(appTarget, null);
 
         var launch = Assert.Single(captured);
-        Assert.Equal("explorer.exe", launch.Target);
-        Assert.Equal(appTarget, launch.Arguments);
+        Assert.Equal(appTarget, launch.Target);
+        Assert.Null(launch.Arguments);
         Assert.Null(launch.WorkingDirectory);
     }
 
@@ -114,133 +115,85 @@ public sealed class SecurityAndReliabilityTests
     }
 
     [Fact]
-    public void UnelevatedProcessLauncher_RejectsEmptyTarget_AndValidatesInteractiveShell()
+    public void UnelevatedProcessLauncher_RejectsEmptyTargetAndUnsupportedVerb()
     {
-        Assert.False(UnelevatedProcessLauncher.TryStart("   ", null, null, "open", 1, out var err));
-        Assert.False(string.IsNullOrWhiteSpace(err));
+        Assert.False(UnelevatedProcessLauncher.TryStart("   ", null, null, "open", 1, out var error));
+        Assert.False(string.IsNullOrWhiteSpace(error));
+        Assert.False(UnelevatedProcessLauncher.TryStart("test.exe", null, null, "runas", 1, out _));
+    }
 
-        // On an interactive Windows desktop session, explorer.exe runs in the same session unelevated.
-        if (Environment.UserInteractive)
+    [Fact]
+    public async Task DesktopChild_StandardTokenAndAllThreeProductionPipeRoles()
+    {
+        var directory = CreateTempDirectory();
+        try
         {
-            Assert.True(UnelevatedProcessLauncher.TryValidateSameSessionUnelevatedShell(out var shellErr), shellErr);
-
-            var marker = Path.Combine(Path.GetTempPath(), "meowbox-unelev-" + Guid.NewGuid().ToString("N") + ".txt");
-            var beforePids = Process.GetProcessesByName("PING").Select(p => p.Id).ToHashSet();
-            Process? spawned = null;
-            try
+            var nonce = Guid.NewGuid().ToString("N");
+            var name = "MeowBox.Test." + nonce;
+            var elevated = UnelevatedProcessLauncher.IsCurrentProcessElevated();
+            using var stream = new TouchpadStreamServer(name + ".stream",
+                () => new TouchpadLiveStateSnapshot { ContactCount = 2 }, maxClients: 1);
+            using var worker = new WorkerPipeServer(name, async (request, token) =>
             {
-                var ok = UnelevatedProcessLauncher.TryStart(
-                    target: Path.Combine(Environment.SystemDirectory, "PING.EXE"),
-                    arguments: "-n 5 127.0.0.1",
-                    workingDirectory: Path.GetTempPath(),
-                    verb: "open",
-                    showCommand: 0,
-                    out var launchErr);
-                Assert.True(ok, launchErr);
-
-                var sw = Stopwatch.StartNew();
-                while (sw.ElapsedMilliseconds < 2500 && spawned is null)
+                var reverse = new ControllerPipeClient(name + ".controller");
+                var ack = await reverse.SendAsync(new WorkerNotification { Type = WorkerNotificationType.Started }, 1500, token);
+                return new WorkerRequestResult(new WorkerResponse
                 {
-                    spawned = Process.GetProcessesByName("PING").FirstOrDefault(p => !beforePids.Contains(p.Id));
-                    if (spawned is null)
-                    {
-                        Thread.Sleep(50);
-                    }
-                }
+                    Success = request.Command == WorkerCommandType.GetStatus && ack == elevated
+                });
+            }, maxConcurrentConnections: 1);
 
-                Assert.NotNull(spawned);
-                Assert.True(UnelevatedProcessLauncher.TryIsProcessElevated(unchecked((uint)spawned!.Id), out var isChildElevated));
-                Assert.False(isChildElevated);
-            }
-            finally
+            var runtime = System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory();
+            var dotnet = Path.GetFullPath(Path.Combine(runtime, @"..\..\..\dotnet.exe"));
+            var arguments = $"\"{typeof(DesktopPipeProbe).Assembly.Location}\" {nonce} {elevated}";
+            Assert.True(UnelevatedProcessLauncher.TryStart(dotnet, arguments, directory, "open", 0, out var error), error);
+            var marker = Path.Combine(directory, "result.txt");
+            using var timeout = new CancellationTokenSource(10000);
+            while (!File.Exists(marker))
             {
-                try
-                {
-                    if (spawned is { HasExited: false })
-                    {
-                        spawned.Kill();
-                    }
-                }
-                catch
-                {
-                }
-
-                spawned?.Dispose();
-                if (File.Exists(marker))
-                {
-                    File.Delete(marker);
-                }
+                await Task.Delay(30, timeout.Token);
             }
+
+            Assert.Equal("ok", File.ReadAllText(marker));
         }
+        finally
+        {
+            TryDeleteDirectory(directory);
+        }
+    }
+
+    [Theory]
+    [InlineData(@"shell:AppsFolder\")]
+    [InlineData(@"shell:AppsFolder\Example!App /extra")]
+    [InlineData("shell:AppsFolder\\App\" /extra")]
+    [InlineData(@"shell:AppsFolder\..\App")]
+    [InlineData(@"shell:AppsFolder\App!Other!Third")]
+    [InlineData(@"shell:AppsFolder\Example!App", "--extra")]
+    public void AppsFolder_RejectsMalformedIdentifiersAndArguments(string target, string? arguments = null)
+    {
+        var service = new NativeActionService(_ => throw new InvalidOperationException("Unexpected launch."));
+        Assert.Throws<ArgumentException>(() => service.LaunchConfiguredTarget(target, arguments));
     }
 
     #endregion
 
     #region P0 #2: Hardened IPC Pipe ACLs (All 3 Pipes)
 
-    [Fact]
-    public void WorkerAndTouchpadPipeSecurity_HasNoBroadPrincipal_AndClientHasNoCreateNewInstance()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PipeAcl_OnlyCurrentUserHasReadWrite(bool controller)
     {
-        var userSid = IpcPipeSecurity.ResolveInteractiveUserSid();
-        var security = PipeSecurityFactory.Create(userSid);
-        var rules = security.GetAccessRules(includeExplicit: true, includeInherited: false, typeof(SecurityIdentifier))
-            .Cast<PipeAccessRule>()
-            .ToList();
-
-        AssertNoBroadPrincipals(rules);
-
-        var clientRules = rules.Where(rule => rule.IdentityReference.Equals(userSid)).ToList();
-        Assert.NotEmpty(clientRules);
-        foreach (var clientRule in clientRules)
-        {
-            Assert.Equal(AccessControlType.Allow, clientRule.AccessControlType);
-            Assert.Equal(PipeAccessRights.ReadWrite | PipeAccessRights.Synchronize, clientRule.PipeAccessRights);
-            Assert.False(clientRule.PipeAccessRights.HasFlag(PipeAccessRights.CreateNewInstance));
-            Assert.False(clientRule.PipeAccessRights.HasFlag(PipeAccessRights.FullControl));
-        }
-
-        var adminSid = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
-        Assert.Contains(rules, r => r.IdentityReference.Equals(adminSid) && r.PipeAccessRights.HasFlag(PipeAccessRights.CreateNewInstance));
-    }
-
-    [Fact]
-    public void ControllerPipeSecurity_HasNoBroadPrincipal_AndClientAdminsHaveNoCreateNewInstance()
-    {
-        var userSid = IpcPipeSecurity.ResolveInteractiveUserSid();
-        var security = IpcPipeSecurity.CreateControllerPipeSecurity(userSid);
-        var rules = security.GetAccessRules(includeExplicit: true, includeInherited: false, typeof(SecurityIdentifier))
-            .Cast<PipeAccessRule>()
-            .ToList();
-
-        AssertNoBroadPrincipals(rules);
-
-        var serverRules = rules.Where(rule => rule.IdentityReference.Equals(userSid)).ToList();
-        Assert.NotEmpty(serverRules);
-        Assert.All(serverRules, r => Assert.True(r.PipeAccessRights.HasFlag(PipeAccessRights.CreateNewInstance)));
-
-        var adminSid = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
-        var systemSid = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
-        foreach (var clientSid in new[] { adminSid, systemSid })
-        {
-            var clientRule = Assert.Single(rules, r => r.IdentityReference.Equals(clientSid));
-            Assert.Equal(PipeAccessRights.ReadWrite | PipeAccessRights.Synchronize, clientRule.PipeAccessRights);
-            Assert.False(clientRule.PipeAccessRights.HasFlag(PipeAccessRights.CreateNewInstance));
-            Assert.False(clientRule.PipeAccessRights.HasFlag(PipeAccessRights.FullControl));
-        }
-    }
-
-    private static void AssertNoBroadPrincipals(IEnumerable<PipeAccessRule> rules)
-    {
-        var authUsers = new SecurityIdentifier(WellKnownSidType.AuthenticatedUserSid, null);
-        var everyone = new SecurityIdentifier(WellKnownSidType.WorldSid, null);
-        var anonymous = new SecurityIdentifier(WellKnownSidType.AnonymousSid, null);
-
-        foreach (var rule in rules)
-        {
-            Assert.NotEqual(authUsers, rule.IdentityReference);
-            Assert.NotEqual(everyone, rule.IdentityReference);
-            Assert.NotEqual(anonymous, rule.IdentityReference);
-        }
+        var user = IpcPipeSecurity.ResolveInteractiveUserSid();
+        var security = controller ? ControllerPipeSecurityFactory.Create() : PipeSecurityFactory.Create();
+        var name = "MeowBox.Test.Acl." + Guid.NewGuid().ToString("N");
+        using var server = NamedPipeServerStreamAcl.Create(name, PipeDirection.InOut, 1,
+            PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.FirstPipeInstance, 0, 0, security);
+        var actual = server.GetAccessControl();
+        var rule = Assert.Single(actual.GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<PipeAccessRule>());
+        Assert.Equal(user, rule.IdentityReference);
+        Assert.Equal(AccessControlType.Allow, rule.AccessControlType);
+        Assert.Equal(PipeAccessRights.ReadWrite | PipeAccessRights.Synchronize, rule.PipeAccessRights);
     }
 
     #endregion
@@ -418,7 +371,7 @@ public sealed class SecurityAndReliabilityTests
 
         using var server = new WorkerPipeServer(
             pipeName,
-            request =>
+            (request, _) =>
             {
                 if (request.Command == WorkerCommandType.StopWorker)
                 {
@@ -428,8 +381,7 @@ public sealed class SecurityAndReliabilityTests
                 }
 
                 return Task.FromResult(new WorkerRequestResult(new WorkerResponse { Success = true }));
-            },
-            pipeSecurityFactory: () => IpcPipeSecurity.CreateControllerPipeSecurity());
+            });
 
         var response = await SendRawWorkerRequestAsync(pipeName, new WorkerRequest { Command = WorkerCommandType.StopWorker }, timeoutMs: 2000);
         Assert.NotNull(response);
@@ -461,12 +413,11 @@ public sealed class SecurityAndReliabilityTests
 
         using var server = new WorkerPipeServer(
             pipeName,
-            _ =>
+            (_, _) =>
             {
                 Interlocked.Increment(ref handledCount);
                 return Task.FromResult(new WorkerRequestResult(new WorkerResponse { Success = true }));
             },
-            pipeSecurityFactory: () => IpcPipeSecurity.CreateControllerPipeSecurity(),
             maxConcurrentConnections: 8,
             readTimeoutMs: 250,
             writeTimeoutMs: 500);
@@ -477,8 +428,8 @@ public sealed class SecurityAndReliabilityTests
         {
             for (var i = 0; i < 2; i++)
             {
-                var silent = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Identification);
-                await silent.ConnectAsync(1500);
+                using var timeout = new CancellationTokenSource(1500);
+                var silent = await IpcPipeListener.ConnectAsync(pipeName, 8, false, timeout.Token);
                 silentClients.Add(silent);
             }
 
@@ -508,12 +459,11 @@ public sealed class SecurityAndReliabilityTests
 
         var server = new WorkerPipeServer(
             pipeName,
-            _ =>
+            (_, _) =>
             {
                 Interlocked.Increment(ref handlerInvoked);
                 return Task.FromResult(new WorkerRequestResult(new WorkerResponse { Success = true }));
             },
-            pipeSecurityFactory: () => IpcPipeSecurity.CreateControllerPipeSecurity(),
             maxFrameBytes: 512,
             readTimeoutMs: 3000,
             writeTimeoutMs: 1000);
@@ -568,13 +518,12 @@ public sealed class SecurityAndReliabilityTests
 
         using var server = new TouchpadStreamServer(
             pipeName,
-            () => initialSnapshot,
-            pipeSecurityFactory: () => IpcPipeSecurity.CreateControllerPipeSecurity());
+            () => initialSnapshot);
 
         await using var client = new NamedPipeClientStream(
             ".",
             pipeName,
-            PipeDirection.In,
+            PipeDirection.InOut,
             PipeOptions.Asynchronous,
             TokenImpersonationLevel.Identification);
 
@@ -597,10 +546,9 @@ public sealed class SecurityAndReliabilityTests
 
     private static async Task<WorkerResponse?> SendRawWorkerRequestAsync(string pipeName, WorkerRequest request, int timeoutMs)
     {
-        await using var client = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Identification);
         using var cts = new CancellationTokenSource(timeoutMs);
+        await using var client = await IpcPipeListener.ConnectAsync(pipeName, IpcPipeListener.RequestSlots, false, cts.Token);
         using var abort = cts.Token.Register(() => { try { client.Dispose(); } catch { } });
-        await client.ConnectAsync(cts.Token);
         await IpcPipeFraming.WriteLineAsync(client, JsonSerializer.Serialize(request, PipeJsonOptions), cts.Token);
         var line = await IpcPipeFraming.ReadLineBoundedAsync(client, IpcPipeFraming.DefaultMaxFrameBytes, cts.Token);
         return string.IsNullOrWhiteSpace(line)
@@ -622,7 +570,8 @@ public sealed class SecurityAndReliabilityTests
             var hardwareLimit = 80;
             var writes = new List<int>();
 
-            // First Worker startup on cold boot "boot:100:1".
+            // A distinct previous boot proves this is a cold start, not a missing record.
+            Assert.Null(store.ObserveBoot("boot:99:0"));
             var firstBoot = new BatteryStartupResumeCoordinator(
                 queryHardwareChargeLimit: () => hardwareLimit,
                 applyHardwareChargeLimit: p => { hardwareLimit = p; writes.Add(p); },
@@ -733,8 +682,8 @@ public sealed class SecurityAndReliabilityTests
             coordinator.SyncConfiguredChargeLimit(80);
 
             // User switches charge limit to 60% from tray right before sleeping.
-            coordinator.RecordManualChargeLimitChange(60);
-            hardwareLimit = 60;
+            coordinator.ApplyManualChargeLimit(60);
+            Assert.Equal(60, hardwareLimit);
 
             // EC resets to 100% during sleep; resume must restore the tray-selected 60%, never stale 80% or 100%.
             hardwareLimit = 100;
@@ -779,14 +728,14 @@ public sealed class SecurityAndReliabilityTests
             await delayStarted.Task;
 
             // During the 2-second resume delay, user manually selects 90%.
-            coordinator.RecordManualChargeLimitChange(90);
-            hardwareLimit = 90;
+            coordinator.ApplyManualChargeLimit(90);
+            Assert.Equal(90, hardwareLimit);
 
             releaseDelay.TrySetResult(true);
             var outcome = await resumeTask;
 
             Assert.False(outcome.HardwareWritten);
-            Assert.Empty(writes);
+            Assert.Equal(90, Assert.Single(writes));
             Assert.Equal(90, hardwareLimit);
         }
         finally
@@ -796,6 +745,390 @@ public sealed class SecurityAndReliabilityTests
     }
 
     #endregion
+
+    [Fact]
+    public void ControllerInitialIoFailure_DoesNotSaveFallbackOverConfirmedDiskFields()
+    {
+        var directory = CreateTempDirectory();
+        try
+        {
+            var service = new AppConfigService(directory);
+            service.Update(config => config.Theme = ThemePreference.Dark);
+            var writer = new ControllerConfigWriter(service);
+            AppConfiguration ui;
+            using (var held = File.Open(service.ConfigPath, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                ui = writer.Load();
+                writer.SetBaseline(ui);
+                Assert.True(writer.IsDegraded);
+                Assert.Equal(ThemePreference.System, ui.Theme);
+                Assert.False(writer.Capture(ui)());
+            }
+
+            ui.Preferences.ShowTrayIcon = false;
+            Assert.True(writer.Capture(ui)());
+            Assert.False(writer.IsDegraded);
+            var latest = service.Load();
+            Assert.Equal(ThemePreference.Dark, latest.Theme);
+            Assert.False(latest.Preferences.ShowTrayIcon);
+        }
+        finally
+        {
+            TryDeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
+    public void ControllerCapture_FreezesNestedStateAndRejectsLateWrites()
+    {
+        var directory = CreateTempDirectory();
+        try
+        {
+            var service = new AppConfigService(directory);
+            var writer = new ControllerConfigWriter(service);
+            var ui = writer.Load();
+            writer.SetBaseline(ui);
+            ui.Theme = ThemePreference.Light;
+            var old = writer.Capture(ui);
+            ui.Theme = ThemePreference.Dark;
+            ui.Preferences.Osd.DurationMs = 1800;
+            var current = writer.Capture(ui);
+            ui.Preferences.Osd.DurationMs = 200;
+            service.Update(latest =>
+            {
+                latest.Preferences.Osd.BackgroundOpacityPercent = 40;
+                latest.Preferences.PreferredChargeLimitPercent = 70;
+                latest.Mappings[0].Action.Type = HotkeyActionType.OpenCalculator;
+            });
+            Assert.True(current());
+            Assert.False(old());
+            var disk = service.Load();
+            Assert.Equal(ThemePreference.Dark, disk.Theme);
+            Assert.Equal(1800, disk.Preferences.Osd.DurationMs);
+            Assert.Equal(40, disk.Preferences.Osd.BackgroundOpacityPercent);
+            Assert.Equal(70, disk.Preferences.PreferredChargeLimitPercent);
+            Assert.Equal(HotkeyActionType.OpenCalculator, disk.Mappings[0].Action.Type);
+        }
+        finally
+        {
+            TryDeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
+    public void CorruptBackup_SameLengthWrongBytesDoesNotReset()
+    {
+        var directory = CreateTempDirectory();
+        try
+        {
+            var service = new AppConfigService(directory, backupCorruptFileAction: (file, copy) =>
+                File.WriteAllBytes(copy, new byte[new FileInfo(file).Length]));
+            File.WriteAllText(service.ConfigPath, "{invalid");
+            Assert.Throws<IOException>(() => service.Update(config => config.Theme = ThemePreference.Dark));
+            Assert.Throws<IOException>(() => service.RestoreDefaultFile());
+            Assert.Equal("{invalid", File.ReadAllText(service.ConfigPath));
+        }
+        finally
+        {
+            TryDeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
+    public async Task PeerCheck_RequiresExactUserAndRoleInBothDirections()
+    {
+        var name = "MeowBox.Test.Peer." + Guid.NewGuid().ToString("N");
+        var user = IpcPipeSecurity.ResolveInteractiveUserSid();
+        var other = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
+        using var timeout = new CancellationTokenSource(2500);
+        using var server = NamedPipeServerStreamAcl.Create(name, PipeDirection.InOut, 1,
+            PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.FirstPipeInstance,
+            0, 0, ControllerPipeSecurityFactory.Create());
+        using var client = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
+        var accept = server.WaitForConnectionAsync(timeout.Token);
+        await client.ConnectAsync(timeout.Token);
+        await accept;
+        var elevated = UnelevatedProcessLauncher.IsCurrentProcessElevated();
+        foreach (var stream in new PipeStream[] { server, client })
+        {
+            using var peer = IpcPipeSecurity.VerifyPeer(stream, user, elevated);
+            Assert.NotNull(peer);
+            Assert.True(peer.IsAlive);
+            Assert.Null(IpcPipeSecurity.VerifyPeer(stream, other, elevated));
+            Assert.Null(IpcPipeSecurity.VerifyPeer(stream, user, !elevated));
+        }
+    }
+
+    [Fact]
+    public async Task ControllerNotifications_RejectStandardUserAsWorker()
+    {
+        var name = "MeowBox.Test.Controller." + Guid.NewGuid().ToString("N");
+        var calls = 0;
+        using var server = new ControllerPipeServer(name, (_, _) =>
+        {
+            Interlocked.Increment(ref calls);
+            return Task.CompletedTask;
+        });
+        var ok = await new ControllerPipeClient(name).SendAsync(new WorkerNotification { Type = WorkerNotificationType.Started });
+        Assert.Equal(UnelevatedProcessLauncher.IsCurrentProcessElevated(), ok);
+        Assert.Equal(ok ? 1 : 0, calls);
+    }
+
+    [Fact]
+    public void StopGate_RejectsSecondStopAndNewMutationsAndCancelsStarted()
+    {
+        var shutdown = new WorkerShutdown();
+        Assert.True(shutdown.TryAccept(WorkerCommandType.SetChargeLimit));
+        var startedToken = shutdown.Running;
+        Assert.True(shutdown.TryAccept(WorkerCommandType.StopWorker));
+        Assert.True(startedToken.IsCancellationRequested);
+        Assert.False(shutdown.TryAccept(WorkerCommandType.StopWorker));
+        Assert.False(shutdown.TryAccept(WorkerCommandType.AnnounceState));
+        Assert.False(shutdown.TryAccept(WorkerCommandType.SetChargeLimit));
+    }
+
+    [Fact]
+    public async Task Stop_DisconnectedCallerTriggersOnlyDeliveryFailure()
+    {
+        var name = "MeowBox.Test.Abort." + Guid.NewGuid().ToString("N");
+        using var timeout = new CancellationTokenSource(3000);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var delivered = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var server = new WorkerPipeServer(name, async (_, token) =>
+        {
+            entered.TrySetResult();
+            await release.Task.WaitAsync(token);
+            return new WorkerRequestResult(new WorkerResponse { Success = true },
+                () => delivered.TrySetResult(true), () => delivered.TrySetResult(false));
+        }, maxConcurrentConnections: 1);
+        using (var client = await IpcPipeListener.ConnectAsync(name, 1, false, timeout.Token))
+        {
+            await IpcPipeFraming.WriteLineAsync(client, "{\"command\":\"StopWorker\"}", timeout.Token);
+            await entered.Task.WaitAsync(timeout.Token);
+        }
+
+        release.SetResult();
+        Assert.False(await delivered.Task.WaitAsync(timeout.Token));
+    }
+
+    [Fact]
+    public async Task HandlerTimeout_ReleasesOnlySlotEvenIfHandlerIgnoresCancellation()
+    {
+        var name = "MeowBox.Test.Handler." + Guid.NewGuid().ToString("N");
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationToken handlerToken = default;
+        using var server = new WorkerPipeServer(name, async (request, token) =>
+        {
+            if (request.Command == WorkerCommandType.ReloadConfig)
+            {
+                handlerToken = token;
+                await release.Task;
+            }
+
+            return new WorkerRequestResult(new WorkerResponse { Success = true });
+        }, maxConcurrentConnections: 1, handlerTimeoutMs: 150);
+        try
+        {
+            var failed = await SendRawWorkerRequestAsync(name, new WorkerRequest { Command = WorkerCommandType.ReloadConfig }, 2000);
+            Assert.False(failed?.Success);
+            Assert.True(handlerToken.IsCancellationRequested);
+            var next = await SendRawWorkerRequestAsync(name, new WorkerRequest { Command = WorkerCommandType.GetStatus }, 2000);
+            Assert.True(next?.Success);
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+    }
+
+    [Fact]
+    public async Task Touchpad_InitialFailureAndIdleDisconnectReleaseSingleSlot()
+    {
+        var name = "MeowBox.Test.TouchpadSlots." + Guid.NewGuid().ToString("N");
+        var calls = 0;
+        using var server = new TouchpadStreamServer(name, () =>
+            Interlocked.Increment(ref calls) == 1 ? throw new IOException("Initial snapshot failed") :
+                new TouchpadLiveStateSnapshot { ContactCount = (byte)calls }, maxClients: 1);
+        using var deadline = new CancellationTokenSource(4000);
+        for (var i = 1; i <= 3; i++)
+        {
+            using var client = await IpcPipeListener.ConnectAsync(name, 1, false, deadline.Token);
+            var line = await IpcPipeFraming.ReadLineBoundedAsync(client, cancellationToken: deadline.Token);
+            if (i == 1)
+            {
+                Assert.Null(line);
+            }
+            else
+            {
+                Assert.Equal(i, JsonSerializer.Deserialize<TouchpadLiveStateSnapshot>(line!, PipeJsonOptions)!.ContactCount);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    public async Task Framing_ByteLimitExcludesDelimiterAndPreservesNextFrame(string delimiter)
+    {
+        var text = new string('x', IpcPipeFraming.DefaultMaxFrameBytes - 3) + "\u4e2d";
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(text + delimiter + "next\n"));
+        var reader = new IpcPipeFraming.Reader(stream);
+        Assert.Equal(text, await reader.ReadAsync());
+        Assert.Equal("next", await reader.ReadAsync());
+        Assert.Null(await reader.ReadAsync());
+        await Assert.ThrowsAsync<InvalidDataException>(() => IpcPipeFraming.WriteLineAsync(Stream.Null, text + "x"));
+        using var invalid = new MemoryStream([0xc0, 0xaf, 0x0a]);
+        await Assert.ThrowsAsync<DecoderFallbackException>(() => IpcPipeFraming.ReadLineBoundedAsync(invalid));
+    }
+
+    [Fact]
+    public async Task TouchpadClient_ConsumesCoalescedFramesAndRejectsOversize()
+    {
+        using var client = new TouchpadStreamClient();
+        var seen = new List<int>();
+        client.SnapshotReceived += (_, snapshot) => seen.Add(snapshot.ContactCount);
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(
+            "{\"contactCount\":1}\r\n{\"contactCount\":2}\n" + new string('x', 262145) + "\n"));
+        await Assert.ThrowsAsync<InvalidDataException>(() => client.ReadSnapshotsAsync(stream, CancellationToken.None));
+        Assert.Equal([1, 2], seen);
+    }
+
+    [Fact]
+    public void NativeResume_OneCallbackPerSuspendEvenAfterDelayedUserActivity()
+    {
+        var count = 0;
+        var suspended = 0;
+        using var listener = new PowerBroadcastListener(() => count++, () => { }, () => suspended++);
+        void Send(int code) => SendMessageW(listener.Handle, 0x0218, code, 0);
+        Send(0x04);
+        Send(0x12);
+        Assert.Equal(1, count);
+        Thread.Sleep(3100);
+        Send(0x07);
+        Assert.Equal(1, count);
+        Send(0x04);
+        Send(0x07);
+        Assert.Equal(2, suspended);
+        Assert.Equal(2, count);
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern nint SendMessageW(nint window, int message, nint wParam, nint lParam);
+
+    [Fact]
+    public async Task Startup_OffThenOnInSameBootOrUnreadableRecordDoesNotReset()
+    {
+        var directory = CreateTempDirectory();
+        try
+        {
+            var store = new WorkerRuntimeStateStore(directory);
+            var writes = new List<int>();
+            BatteryStartupResumeCoordinator Create()
+            {
+                var instance = new BatteryStartupResumeCoordinator(() => 70, writes.Add, () => "boot:1", store, settleDelayMs: 0);
+                instance.SyncConfiguredChargeLimit(70);
+                return instance;
+            }
+
+            Assert.Null(store.ObserveBoot("boot:0"));
+            await Create().HandleColdBootStartupAsync(false);
+            Assert.True(File.Exists(store.StatePath));
+            await Create().HandleColdBootStartupAsync(true);
+            using (var held = File.Open(store.StatePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                await Create().HandleColdBootStartupAsync(true);
+            }
+
+            File.WriteAllText(store.StatePath, "{wrong");
+            await Create().HandleColdBootStartupAsync(true);
+            Assert.Empty(writes);
+        }
+        finally
+        {
+            TryDeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
+    public async Task Startup_NoPriorBootRecordOnlyEstablishesBaseline()
+    {
+        var directory = CreateTempDirectory();
+        try
+        {
+            var store = new WorkerRuntimeStateStore(directory);
+            var writes = new List<int>();
+            var coordinator = new BatteryStartupResumeCoordinator(() => 70, writes.Add,
+                () => "boot:1", store, settleDelayMs: 0);
+            var outcome = await coordinator.HandleColdBootStartupAsync(true);
+            Assert.False(outcome.HardwareWritten);
+            Assert.Empty(writes);
+            Assert.False(store.ObserveBoot("boot:1"));
+            coordinator.SyncConfiguredChargeLimit(100);
+            await coordinator.HandleColdBootStartupAsync(true);
+            Assert.Empty(writes);
+        }
+        finally
+        {
+            TryDeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
+    public async Task Startup_ClaimsBootBeforeHardwareEvenIfWriteFails()
+    {
+        var directory = CreateTempDirectory();
+        try
+        {
+            var store = new WorkerRuntimeStateStore(directory);
+            Assert.Null(store.ObserveBoot("boot:0"));
+            var coordinator = new BatteryStartupResumeCoordinator(() => 70, _ =>
+            {
+                Assert.Contains("boot:1", File.ReadAllText(store.StatePath));
+                throw new IOException("Hardware unavailable");
+            }, () => "boot:1", store, settleDelayMs: 0);
+            coordinator.SyncConfiguredChargeLimit(70);
+            await Assert.ThrowsAsync<IOException>(() => coordinator.HandleColdBootStartupAsync(true));
+            Assert.False((await coordinator.HandleColdBootStartupAsync(true)).HardwareWritten);
+        }
+        finally
+        {
+            TryDeleteDirectory(directory);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Resume_ConfigDuringDelayOrManualDuringQueryWins(bool duringDelay)
+    {
+        var hardware = 100;
+        var writes = new List<int>();
+        BatteryStartupResumeCoordinator? coordinator = null;
+        coordinator = new BatteryStartupResumeCoordinator(() =>
+        {
+            coordinator!.ApplyManualChargeLimit(70);
+            return hardware;
+        }, limit =>
+        {
+            hardware = limit;
+            writes.Add(limit);
+        }, delayAsync: (_, _) =>
+        {
+            if (duringDelay)
+            {
+                hardware = 70;
+                coordinator!.SyncConfiguredChargeLimit(70);
+            }
+            return Task.CompletedTask;
+        });
+        coordinator.SyncConfiguredChargeLimit(100);
+        var outcome = await coordinator.HandleSystemResumeAsync();
+        Assert.False(outcome.HardwareWritten);
+        Assert.Equal(70, hardware);
+        Assert.Equal(70, coordinator.LatestDesiredChargeLimitPercent);
+        Assert.DoesNotContain(100, writes);
+    }
 
     private static string CreateTempDirectory()
     {

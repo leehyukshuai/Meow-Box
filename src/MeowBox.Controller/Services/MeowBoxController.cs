@@ -21,7 +21,8 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
     private readonly TouchpadStreamClient _touchpadStreamClient = new();
     private readonly WindowsPowerModeService _windowsPowerModeService = new();
     private readonly SemaphoreSlim _serviceOperationGate = new(1, 1);
-    private readonly object _configWriteSync = new();
+    private readonly ControllerConfigWriter _configWriter;
+    private Task? _pendingConfigWrite;
     private readonly object _debouncedSaveSync = new();
     private CancellationTokenSource? _debouncedSaveCts;
     private bool _hasPendingDebouncedSave;
@@ -72,6 +73,7 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
 
     public MeowBoxController()
     {
+        _configWriter = new ControllerConfigWriter(_configService);
         _controllerPipeServer = new ControllerPipeServer(OnWorkerNotificationAsync);
     }
 
@@ -432,12 +434,13 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
     public void Initialize(Window window)
     {
         _dispatcherQueue ??= DispatcherQueue.GetForCurrentThread();
-        _configuration = _configService.Load();
+        _configuration = _configWriter.Load();
         ReloadCollectionsFromConfiguration();
         _touchpadStreamClient.SnapshotReceived += OnTouchpadSnapshotReceived;
         _touchpadStreamClient.ConnectionChanged += OnTouchpadStreamConnectionChanged;
 
         App.ThemeService.Initialize(window, _configuration.Theme);
+        _configWriter.SetBaseline(CaptureConfigurationSnapshot());
         _ = RequestWorkerAnnouncementAsync();
     }
 
@@ -521,7 +524,7 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
             _debouncedSaveCts = null;
         }
 
-        if (!shouldFlush || IsReloadingConfiguration)
+        if ((!shouldFlush && _pendingConfigWrite is not { IsCompleted: false }) || IsReloadingConfiguration)
         {
             return;
         }
@@ -568,22 +571,13 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
             _hasPendingDebouncedSave = false;
         }
 
-        var snapshot = CaptureConfigurationSnapshot();
-        var merged = await Task.Run(() =>
+        var save = _configWriter.Capture(CaptureConfigurationSnapshot());
+        var pending = Task.Run(save);
+        _pendingConfigWrite = pending;
+        if (await pending)
         {
-            lock (_configWriteSync)
-            {
-                return _configService.Update(disk => ApplyControllerSnapshotToDisk(
-                    disk,
-                    snapshot,
-                    includePerformanceModePreference: false,
-                    includeChargeLimitPreference: false));
-            }
-        });
-        _configuration.Preferences.PreferredPerformanceModeKey = merged.Preferences.PreferredPerformanceModeKey;
-        _configuration.Preferences.PreferredChargeLimitPercent = merged.Preferences.PreferredChargeLimitPercent;
-
-        await ReloadWorkerAsync();
+            await ReloadWorkerAsync();
+        }
     }
 
     public void SaveTouchpadConfiguration()
@@ -817,7 +811,6 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
             }
 
             _configuration.Preferences.PreferredPerformanceModeKey = normalizedModeKey;
-            SaveConfiguration(includePerformanceModePreference: true);
             ApplyWorkerSnapshot(response.Status);
             BatteryControlStatusMessage = ResourceStringService.GetString("Battery.Status.PerformanceUpdated", "Performance mode updated.");
         }
@@ -872,7 +865,6 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         BatteryStateKnown = true;
         BatteryControlSupported = true;
         _configuration.Preferences.PreferredChargeLimitPercent = normalizedPercent;
-        SaveConfiguration(includeChargeLimitPreference: true);
 
         try
         {
@@ -893,7 +885,6 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         {
             CurrentChargeLimitPercent = previousPercent;
             _configuration.Preferences.PreferredChargeLimitPercent = previousPercent;
-            SaveConfiguration(includeChargeLimitPreference: true);
             return false;
         }
     }
@@ -1393,9 +1384,11 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
 
     public void RestoreDefaults()
     {
-        _configuration = _configService.RestoreDefaultFile();
+        CancelPendingDebouncedSave();
+        _configuration = _configWriter.RestoreDefaults();
         App.ThemeService.ApplyPreference(_configuration.Theme);
         ReloadCollectionsFromConfiguration();
+        _configWriter.SetBaseline(CaptureConfigurationSnapshot());
         OnPropertyChanged(nameof(ThemePreference));
         _ = ReloadWorkerAsync();
     }
@@ -1456,19 +1449,10 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         _configuration.Keys = KeyItems.Select(item => item.ToConfiguration()).ToList();
         _configuration.Mappings = MappingItems.Select(item => item.ToConfiguration()).ToList();
         _configuration.Touchpad = Touchpad.ToConfiguration();
-        return new AppConfiguration
-        {
-            Theme = _configuration.Theme,
-            Preferences = _configuration.Preferences,
-            Touchpad = _configuration.Touchpad,
-            Keys = [.. _configuration.Keys],
-            Mappings = [.. _configuration.Mappings]
-        };
+        return _configuration;
     }
 
-    private void SaveConfiguration(
-        bool includePerformanceModePreference = false,
-        bool includeChargeLimitPreference = false)
+    private void SaveConfiguration()
     {
         if (IsReloadingConfiguration)
         {
@@ -1476,51 +1460,8 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         }
 
         CancelPendingDebouncedSave();
-        var snapshot = CaptureConfigurationSnapshot();
-        AppConfiguration merged;
-        lock (_configWriteSync)
-        {
-            merged = _configService.Update(disk => ApplyControllerSnapshotToDisk(
-                disk,
-                snapshot,
-                includePerformanceModePreference,
-                includeChargeLimitPreference));
-        }
-
-        _configuration.Preferences.PreferredPerformanceModeKey = merged.Preferences.PreferredPerformanceModeKey;
-        _configuration.Preferences.PreferredChargeLimitPercent = merged.Preferences.PreferredChargeLimitPercent;
-    }
-
-    private static void ApplyControllerSnapshotToDisk(
-        AppConfiguration disk,
-        AppConfiguration snapshot,
-        bool includePerformanceModePreference,
-        bool includeChargeLimitPreference)
-    {
-        disk.Theme = snapshot.Theme;
-        disk.Keys = [.. snapshot.Keys];
-        disk.Mappings = [.. snapshot.Mappings];
-        disk.Touchpad = snapshot.Touchpad;
-
-        var preservedPerformanceMode = disk.Preferences.PreferredPerformanceModeKey;
-        var preservedChargeLimit = disk.Preferences.PreferredChargeLimitPercent;
-
-        disk.Preferences.Language = snapshot.Preferences.Language;
-        disk.Preferences.IsListening = snapshot.Preferences.IsListening;
-        disk.Preferences.ShowTrayIcon = snapshot.Preferences.ShowTrayIcon;
-        disk.Preferences.EnableTrayQuickHub = snapshot.Preferences.EnableTrayQuickHub;
-        disk.Preferences.ShowEasterEggs = snapshot.Preferences.ShowEasterEggs;
-        disk.Preferences.PerformanceModeCycleKeys = [.. snapshot.Preferences.PerformanceModeCycleKeys];
-        disk.Preferences.SwitchToBatteryModeOnDcThresholdPercent = snapshot.Preferences.SwitchToBatteryModeOnDcThresholdPercent;
-        disk.Preferences.ResetChargeLimitToFullOnStartup = snapshot.Preferences.ResetChargeLimitToFullOnStartup;
-        disk.Preferences.Osd = snapshot.Preferences.Osd;
-
-        disk.Preferences.PreferredPerformanceModeKey = includePerformanceModePreference
-            ? snapshot.Preferences.PreferredPerformanceModeKey
-            : preservedPerformanceMode;
-        disk.Preferences.PreferredChargeLimitPercent = includeChargeLimitPreference
-            ? snapshot.Preferences.PreferredChargeLimitPercent
-            : preservedChargeLimit;
+        var save = _configWriter.Capture(CaptureConfigurationSnapshot());
+        save();
     }
 
     private async Task ReloadWorkerAsync()
@@ -1802,7 +1743,7 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         }
     }
 
-    private Task OnWorkerNotificationAsync(WorkerNotification notification)
+    private Task OnWorkerNotificationAsync(WorkerNotification notification, CancellationToken cancellationToken)
     {
         if (_dispatcherQueue is null)
         {
@@ -1811,10 +1752,11 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         }
 
         var completionSource = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _dispatcherQueue.TryEnqueue(() =>
+        if (!_dispatcherQueue.TryEnqueue(() =>
         {
             try
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 ApplyWorkerNotification(notification);
                 completionSource.SetResult();
             }
@@ -1822,9 +1764,12 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
             {
                 completionSource.SetException(exception);
             }
-        });
+        }))
+        {
+            return Task.FromException(new InvalidOperationException("The dispatcher is shutting down."));
+        }
 
-        return completionSource.Task;
+        return completionSource.Task.WaitAsync(cancellationToken);
     }
 
     private void ApplyWorkerNotification(WorkerNotification notification)
@@ -1832,6 +1777,11 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         switch (notification.Type)
         {
             case WorkerNotificationType.Started:
+                if (ServiceState == WorkerServiceState.Stopping)
+                {
+                    break;
+                }
+
                 if (notification.Status is not null)
                 {
                     SetServiceState(WorkerServiceState.Running, notification.Status.IsElevated);

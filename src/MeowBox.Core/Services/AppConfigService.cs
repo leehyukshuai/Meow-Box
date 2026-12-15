@@ -91,7 +91,7 @@ public sealed class AppConfigService
 
     public AppConfiguration Load()
     {
-        return ExecuteWithMutex(() => LoadUnlocked(throwOnTransientIoError: false));
+        return ExecuteWithMutex(LoadUnlocked);
     }
 
     /// <summary>
@@ -102,7 +102,7 @@ public sealed class AppConfigService
     {
         try
         {
-            configuration = ExecuteWithMutex(() => LoadUnlocked(throwOnTransientIoError: true));
+            configuration = ExecuteWithMutex(LoadUnlocked);
             error = null;
             return true;
         }
@@ -133,7 +133,7 @@ public sealed class AppConfigService
 
         return ExecuteWithMutex(() =>
         {
-            var latest = LoadUnlocked(throwOnTransientIoError: true);
+            var latest = LoadUnlocked();
             mutate(latest);
             return SaveUnlocked(latest);
         });
@@ -143,41 +143,29 @@ public sealed class AppConfigService
     {
         return ExecuteWithMutex(() =>
         {
-            Directory.CreateDirectory(ConfigDirectory);
-            var created = CreateDefaultConfiguration();
-            return SaveUnlocked(created);
+            // Explicit reset must also respect the corrupt-file backup gate.
+            _ = LoadUnlocked();
+            return SaveUnlocked(CreateDefaultConfiguration());
         });
     }
 
-    private AppConfiguration LoadUnlocked(bool throwOnTransientIoError)
+    private AppConfiguration LoadUnlocked()
     {
         Directory.CreateDirectory(ConfigDirectory);
-
-        if (!File.Exists(ConfigPath))
-        {
-            var created = CreateDefaultConfiguration();
-            return SaveUnlocked(created);
-        }
 
         try
         {
             return NormalizeConfiguration(ReadConfiguration(ConfigPath), ConfigDirectory);
+        }
+        catch (FileNotFoundException)
+        {
+            return SaveUnlocked(CreateDefaultConfiguration());
         }
         catch (Exception exception) when (exception is JsonException or InvalidOperationException)
         {
             BackupCorruptFileBeforeReset(ConfigPath);
             var fallback = CreateDefaultConfiguration();
             return SaveUnlocked(fallback);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            if (throwOnTransientIoError)
-            {
-                throw;
-            }
-
-            // Never overwrite disk file on transient read I/O failure.
-            return CreateDefaultConfiguration();
         }
     }
 
@@ -192,26 +180,13 @@ public sealed class AppConfigService
 
     private void BackupCorruptFileBeforeReset(string path)
     {
-        if (!File.Exists(path))
-        {
-            return;
-        }
-
-        var originalInfo = new FileInfo(path);
-        var originalLength = originalInfo.Length;
         var backupPath = BuildUniqueCorruptBackupPath(ConfigDirectory, DateTime.Now);
-
-        // If backup fails for any reason, let the exception propagate so the corrupt original is NEVER overwritten.
+        using var original = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         _backupCorruptFileAction(path, backupPath);
-
-        if (!File.Exists(backupPath))
+        using var backup = new FileStream(backupPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (original.Length != backup.Length || !SHA256.HashData(original).AsSpan().SequenceEqual(SHA256.HashData(backup)))
         {
-            throw new IOException($"Failed to verify corrupt configuration backup at '{backupPath}'.");
-        }
-
-        if (originalLength > 0 && new FileInfo(backupPath).Length != originalLength)
-        {
-            throw new IOException($"Corrupt configuration backup at '{backupPath}' did not match original file length.");
+            throw new IOException($"Corrupt configuration backup at '{backupPath}' did not match the original.");
         }
     }
 
@@ -293,36 +268,25 @@ public sealed class AppConfigService
         // Protected DACL granting SYNCHRONIZE | MUTEX_MODIFY_STATE (0x00100001) only to interactive user, Administrators, and SYSTEM.
         var sddl = $"D:P(A;;0x00100001;;;{interactiveUserSid.Value})(A;;0x00100001;;;BA)(A;;0x00100001;;;SY)";
 
-        if (ConvertStringSecurityDescriptorToSecurityDescriptor(sddl, SddlRevision1, out var securityDescriptor, IntPtr.Zero))
+        if (!ConvertStringSecurityDescriptorToSecurityDescriptor(sddl, SddlRevision1, out var securityDescriptor, IntPtr.Zero))
         {
-            try
-            {
-                var attributes = new SecurityAttributes
-                {
-                    Length = Marshal.SizeOf<SecurityAttributes>(),
-                    SecurityDescriptor = securityDescriptor,
-                    InheritHandle = false
-                };
-
-                var handle = CreateMutex(ref attributes, initialOwner: false, mutexName);
-                if (handle != IntPtr.Zero)
-                {
-                    return handle;
-                }
-            }
-            finally
-            {
-                _ = LocalFree(securityDescriptor);
-            }
+            return IntPtr.Zero;
         }
 
-        var existing = OpenMutex(MutexSyncModifyAccess, inheritHandle: false, mutexName);
-        if (existing != IntPtr.Zero)
+        try
         {
-            return existing;
+            var attributes = new SecurityAttributes
+            {
+                Length = Marshal.SizeOf<SecurityAttributes>(),
+                SecurityDescriptor = securityDescriptor,
+                InheritHandle = false
+            };
+            return CreateMutexEx(ref attributes, mutexName, 0, MutexSyncModifyAccess);
         }
-
-        return CreateMutexDefaultSecurity(IntPtr.Zero, initialOwner: false, mutexName);
+        finally
+        {
+            _ = LocalFree(securityDescriptor);
+        }
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -344,14 +308,8 @@ public sealed class AppConfigService
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern IntPtr LocalFree(IntPtr hMem);
 
-    [DllImport("kernel32.dll", EntryPoint = "CreateMutexW", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern IntPtr CreateMutex(ref SecurityAttributes mutexAttributes, bool initialOwner, string name);
-
-    [DllImport("kernel32.dll", EntryPoint = "CreateMutexW", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern IntPtr CreateMutexDefaultSecurity(IntPtr mutexAttributes, bool initialOwner, string name);
-
-    [DllImport("kernel32.dll", EntryPoint = "OpenMutexW", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern IntPtr OpenMutex(uint desiredAccess, bool inheritHandle, string name);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr CreateMutexEx(ref SecurityAttributes attributes, string name, uint flags, uint access);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);
@@ -437,7 +395,7 @@ public sealed class AppConfigService
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                if (attempt >= IoRetryCount - 1)
+                if (exception is FileNotFoundException || attempt >= IoRetryCount - 1)
                 {
                     throw;
                 }
