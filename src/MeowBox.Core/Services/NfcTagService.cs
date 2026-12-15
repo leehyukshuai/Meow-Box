@@ -62,21 +62,6 @@ public sealed class NfcTagService
             {
                 device.Connect();
                 snapshot.DeviceAccessible = true;
-
-                try
-                {
-                    var runtime = device.ReadRuntimeStatus();
-                    snapshot.HasRuntimeStatus = true;
-                    snapshot.Config1Register = runtime.Config1Register;
-                    snapshot.SramEnabled = runtime.SramEnabled;
-                    snapshot.IsSramMirrorActive = runtime.IsSramMirrorActive;
-                    snapshot.ArbiterMode = (int)runtime.ArbiterMode;
-                    snapshot.UseCase = (int)runtime.UseCase;
-                }
-                catch
-                {
-                    // Runtime register read is best-effort diagnostics; do not mask connectivity.
-                }
             }
             catch (Exception ex)
             {
@@ -104,16 +89,7 @@ public sealed class NfcTagService
                 EnsureFactoryBackupOnce(image);
             }
 
-            Ntag5RuntimeStatus? runtime = null;
-            try
-            {
-                runtime = device.ReadRuntimeStatus();
-            }
-            catch
-            {
-            }
-
-            return BuildReadResult(image, runtime);
+            return BuildReadResult(image);
         }
     }
 
@@ -201,22 +177,13 @@ public sealed class NfcTagService
                 $"NFC read-back verification failed: {mismatchBlocks.Count} block(s) did not match expected data (first mismatch: 0x{mismatchBlocks[0]:X3}).");
         }
 
-        Ntag5RuntimeStatus? runtime = null;
-        try
-        {
-            runtime = device.ReadRuntimeStatus();
-        }
-        catch
-        {
-        }
-
         return new NfcWriteResult
         {
             BlocksWritten = changedBlocks.Count,
             Verified = true,
             BackupFilePath = backupPath,
             FactoryBackupCreated = factoryCreated,
-            ReadBack = BuildReadResult(readBackImage, runtime)
+            ReadBack = BuildReadResult(readBackImage)
         };
     }
 
@@ -253,11 +220,18 @@ public sealed class NfcTagService
     {
         if (File.Exists(FactoryBackupPath))
         {
+            if (new FileInfo(FactoryBackupPath).Length != Ntag5Memory.UserByteCount)
+            {
+                throw new IOException("The original NFC backup is incomplete.");
+            }
+
             return (FactoryBackupPath, false);
         }
 
         Directory.CreateDirectory(_backupDirectory);
-        File.WriteAllBytes(FactoryBackupPath, currentImage);
+        using var backup = new FileStream(FactoryBackupPath, FileMode.CreateNew, FileAccess.Write);
+        backup.Write(currentImage);
+        backup.Flush(flushToDisk: true);
         return (FactoryBackupPath, true);
     }
 
@@ -275,7 +249,7 @@ public sealed class NfcTagService
         }
     }
 
-    private NfcReadResult BuildReadResult(byte[] image, Ntag5RuntimeStatus? runtime)
+    private NfcReadResult BuildReadResult(byte[] image)
     {
         var parsed = NdefCodec.ParseType5Image(image);
         var (hasFactory, backupCount) = InspectBackups();
@@ -289,9 +263,7 @@ public sealed class NfcTagService
             NdefByteLength = parsed.NdefByteLength,
             Records = parsed.Records,
             SummaryText = parsed.SummaryText,
-            HasRuntimeStatus = runtime is not null,
-            Config1Register = runtime?.Config1Register ?? 0,
-            IsSramMirrorActive = runtime?.IsSramMirrorActive ?? false,
+            MatchesFactoryBackup = hasFactory && image.AsSpan().SequenceEqual(File.ReadAllBytes(FactoryBackupPath)),
             HasFactoryBackup = hasFactory,
             BackupCount = backupCount
         };
