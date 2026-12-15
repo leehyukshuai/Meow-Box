@@ -12,11 +12,17 @@
 
 ### 🐾 项目介绍
 
-Meow Box 是一个适用于 **Xiaomi Book Pro 14 2026** 的厂商按键和触控板动作以及电源模式自定义工具。它可以把原本由厂商预设的硬件行为，变成更容易调整的自定义动作，还增加了触控板的角区控制、重按/长按、五指动作支持。
+Meow Box 适用于 **Xiaomi Book Pro 14 2026**，可自定义厂商按键、触控板手势和 NFC 轻碰动作，管理性能模式与充电上限。触控板支持角区操作、重按、长按和五指手势。
 
 > 当前的代码是基于作者之前的项目 [`Fn Mapping Tool`](https://github.com/leehyukshuai/Fn-Mapping-Tool) 针对 `Xiaomi Book Pro 14 2026` 进行单独适配得到的，如果你的机型不符合，可以前往 [`Fn Mapping Tool`](https://github.com/leehyukshuai/Fn-Mapping-Tool) 来获取支持的版本。
 
 ### ✨ 更新状况
+
+#### **v4.0.0**
+
+- 插电和离电可分别设置性能模式的循环顺序。切换供电方式时，首个勾选项为默认档。拔电时若满足自动省电条件，则优先进入省电模式。
+- 插电时也能使用省电模式，可选同步 Windows 节能模式。右键单击托盘图标即可切换四档性能模式、调整自动省电阈值和充电上限。
+- 新增触控板 NFC 页面，可写入网址、联系人等内容，也可恢复首次修改前保存的标签内容。
 
 #### **v3.3.0**
 
@@ -117,7 +123,7 @@ dotnet build .\src\MeowBox.Controller\MeowBox.Controller.csproj -c Debug
 
 可选参数：
 
-- `-Version 3.3.0` — 覆盖版本号；默认读取 `Directory.Build.props`，同步用于程序、压缩包和安装包
+- `-Version 4.0.0` — 覆盖版本号，默认读取 `Directory.Build.props`，同步用于程序、压缩包和安装包
 - `-Zip` — 额外生成 Portable zip 包
 - `-Msi` — 额外生成 MSI 安装包
 - `-SelfContained` — 生成自包含包，内置 .NET 和 Windows App SDK 运行时
@@ -161,11 +167,17 @@ dotnet build .\src\MeowBox.Controller\MeowBox.Controller.csproj -c Debug
 
 ### 🐾 Project introduction
 
-Meow Box is a customization tool for **Xiaomi Book Pro 14 2026**, focused on OEM keys, touchpad actions and power mode. It turns vendor-defined hardware behavior into something easier to customize, and adds support for touchpad corner-region controls, deep press / long press, and five-finger gestures.
+Meow Box lets you customize OEM keys, touchpad gestures and NFC tap actions on the **Xiaomi Book Pro 14 2026**. You can also manage performance modes and charging limits. Touchpad controls include corner actions, deep presses, long presses and five-finger gestures.
 
 > The current codebase is a standalone adaptation of the author's previous project, [`Fn Mapping Tool`](https://github.com/leehyukshuai/Fn-Mapping-Tool), specifically tailored for `Xiaomi Book Pro 14 2026`. If your device does not match, you can use [`Fn Mapping Tool`](https://github.com/leehyukshuai/Fn-Mapping-Tool) for the supported version instead.
 
 ### ✨ Release status
+
+#### **v4.0.0**
+
+- Set separate performance mode cycles for AC and battery power. When the power source changes, the first checked mode becomes the default. Auto Power Saver takes priority when you unplug and its conditions are met.
+- Use Power Saver while plugged in and optionally sync it with Windows Energy Saver. Right-click the tray icon to switch between all four modes, adjust the Auto Power Saver threshold or set a charge limit.
+- Use the new NFC page to write a URL, contact card or other content to the touchpad tag, or restore the content saved before the first change.
 
 #### **v3.3.0**
 
@@ -266,7 +278,7 @@ For release packaging, use:
 
 Optional arguments:
 
-- `-Version 3.3.0` — overrides the version; defaults to `Directory.Build.props` and applies to the application, archive, and installer
+- `-Version 4.0.0` — overrides the version in `Directory.Build.props` for the application, archive and installer
 - `-Zip` — also builds a Portable zip
 - `-Msi` — also builds an MSI installer
 - `-SelfContained` — builds a self-contained package with bundled .NET and Windows App SDK runtimes
