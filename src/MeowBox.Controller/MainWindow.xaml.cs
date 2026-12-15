@@ -115,6 +115,12 @@ public sealed partial class MainWindow : Window
         SetNavItemLabel("battery", ResourceStringService.GetString("BatteryItem.Content", "Power"));
         SetNavItemLabel("nfc", ResourceStringService.GetString("NfcItem.Content", "NFC"));
         SetNavItemLabel("settings", ResourceStringService.GetString("SettingsItem.Content", "Settings"));
+
+        var bannerText = ResourceStringService.GetString(
+            "Shell.ServiceStoppedBanner",
+            "Background service is not running. Click \"Start service\" at the top right.");
+        ServiceStoppedBannerTextBlock.Text = bannerText;
+        AutomationProperties.SetName(ServiceStoppedBanner, bannerText);
     }
 
     private void SetNavItemLabel(string key, string label)
@@ -209,6 +215,7 @@ public sealed partial class MainWindow : Window
         ApplyTitleBarTheme(RootGrid.ActualTheme);
         UpdateServiceIndicator();
         UpdateQuickServiceButton();
+        UpdateServiceStoppedBannerVisibility();
         UpdateTitleBarMetricsAndPassthrough();
     }
 
@@ -251,6 +258,7 @@ public sealed partial class MainWindow : Window
         ContentFrame.Navigate(pageType, null, transition);
         _currentNavKey = key;
         UpdateNavSelectionVisuals(key);
+        UpdateServiceStoppedBannerVisibility();
     }
 
     private void UpdateNavSelectionVisuals(string activeKey)
@@ -468,6 +476,7 @@ public sealed partial class MainWindow : Window
             {
                 UpdateServiceIndicator();
                 UpdateQuickServiceButton();
+                UpdateServiceStoppedBannerVisibility();
                 UpdateTitleBarMetricsAndPassthrough();
             });
         }
@@ -514,6 +523,13 @@ public sealed partial class MainWindow : Window
         ServiceStatusCore.Fill = new SolidColorBrush(coreColor);
     }
 
+    private void UpdateServiceStoppedBannerVisibility()
+    {
+        var pageDependsOnService = _currentNavKey is "keyboard" or "touchpad" or "battery" or "nfc";
+        var showBanner = pageDependsOnService && !Controller.ServiceRunning;
+        ServiceStoppedBanner.Visibility = showBanner ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private void UpdateQuickServiceButton()
     {
         QuickServiceButtonTextBlock.Text = Controller.ServiceState switch
@@ -556,6 +572,7 @@ public sealed partial class MainWindow : Window
         {
             UpdateServiceIndicator();
             UpdateQuickServiceButton();
+            UpdateServiceStoppedBannerVisibility();
             UpdateTitleBarMetricsAndPassthrough();
         }
     }

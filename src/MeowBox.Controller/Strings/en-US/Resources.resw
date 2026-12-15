@@ -1356,7 +1356,7 @@
   <data name="Nfc.Status.ErrorTitle" xml:space="preserve"><value>NFC status check failed</value></data>
   <data name="Nfc.Mapping.SramMirror" xml:space="preserve"><value>SRAM mirror + EEPROM</value></data>
   <data name="Nfc.Mapping.EepromOnly" xml:space="preserve"><value>EEPROM (0x0000-0x01FE)</value></data>
-  <data name="Nfc.Notice.StartService" xml:space="preserve"><value>Start the elevated background service to read or update the built-in NFC tag.</value></data>
+  <data name="Shell.ServiceStoppedBanner" xml:space="preserve"><value>Background service is not running. Click "Start service" in the top right to enable live controls.</value></data>
   <data name="Nfc.Notice.UnavailableTitle" xml:space="preserve"><value>Built-in NFC hardware or driver unavailable</value></data>
   <data name="Nfc.Notice.UnavailableBody" xml:space="preserve"><value>ACPI\NTAG5332 or the OEM NTAG5Driver service was not found. Meow Box does not bundle or replace OEM NFC drivers.</value></data>
   <data name="Nfc.Read.Prompt" xml:space="preserve"><value>Click "Read tag" to inspect the current 2044-byte NTAG5 user EEPROM.</value></data>

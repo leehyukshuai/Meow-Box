@@ -301,7 +301,6 @@ public sealed partial class BatteryPage : Page
         OverviewBatteryLevelLabel.Text = ResourceStringService.GetString("Battery.Overview.Level", "Battery level");
         OverviewBatteryHealthLabel.Text = ResourceStringService.GetString("Battery.Overview.Health", "Battery health");
         OverviewChargeLimitLabel.Text = ResourceStringService.GetString("Battery.Overview.ChargeLimit", "Charge limit");
-        StartServiceFromBatteryButton.Content = ResourceStringService.GetString("QuickService.Start", "Start service");
         var batterySaverBadgeLabel = ResourceStringService.GetString("Battery.Performance.BatterySaverActiveBadge", "Battery saver active");
         BatterySaverActiveBadgeTextBlock.Text = batterySaverBadgeLabel;
         BatterySaverCardActiveBadgeTextBlock.Text = batterySaverBadgeLabel;
@@ -326,18 +325,14 @@ public sealed partial class BatteryPage : Page
 
         var canShowRuntimeState = Controller.ServiceRunning && Controller.WorkerElevated && Controller.BatteryStateKnown;
         var canShowBatteryControls = canShowRuntimeState && Controller.BatteryControlSupported;
-        var showNotice = !canShowBatteryControls;
+        // Service-stopped notice is handled uniformly by MainWindow.ServiceStoppedBanner.
+        var showNotice = Controller.ServiceRunning && !canShowBatteryControls;
 
         RuntimeNoticeInfoBar.Title = BuildRuntimeStateText();
         RuntimeNoticeInfoBar.Message = Controller.BatteryControlStatusMessage;
         RuntimeNoticeInfoBar.Severity = ResolveRuntimeNoticeSeverity();
         RuntimeNoticeInfoBar.Visibility = showNotice ? Visibility.Visible : Visibility.Collapsed;
         RuntimeNoticeInfoBar.IsOpen = showNotice;
-
-        var showStartAction = !Controller.ServiceRunning &&
-            Controller.ServiceState is not WorkerServiceState.Starting and not WorkerServiceState.Stopping;
-        StartServiceFromBatteryButton.Visibility = showStartAction ? Visibility.Visible : Visibility.Collapsed;
-        StartServiceFromBatteryButton.IsEnabled = showStartAction;
 
         PowerOverviewCard.Visibility = canShowBatteryControls ? Visibility.Visible : Visibility.Collapsed;
         if (canShowBatteryControls)
@@ -421,32 +416,6 @@ public sealed partial class BatteryPage : Page
                 ? ColorHelper.FromArgb(255, 255, 125, 125)
                 : ColorHelper.FromArgb(255, 180, 52, 52)
         };
-    }
-
-    private async void OnStartServiceClick(object sender, RoutedEventArgs e)
-    {
-        StartServiceFromBatteryButton.IsEnabled = false;
-        try
-        {
-            await Controller.StartWorkerServiceAsync();
-            if (_isActive && Controller.ServiceRunning && Controller.WorkerElevated && !Controller.BatteryStateKnown)
-            {
-                await Controller.RefreshBatteryControlStateAsync();
-            }
-        }
-        catch (Exception exception)
-        {
-            await ShowMessageAsync(
-                ResourceStringService.GetString("Battery.Error.Failed", "Battery controls failed"),
-                exception.Message);
-        }
-        finally
-        {
-            if (_isActive)
-            {
-                SyncState();
-            }
-        }
     }
 
     private async Task InitializeBatteryControlsAsync(CancellationToken cancellationToken)

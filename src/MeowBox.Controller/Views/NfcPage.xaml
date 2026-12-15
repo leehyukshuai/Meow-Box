@@ -13,15 +13,7 @@
                 IsClosable="False"
                 IsOpen="False"
                 Severity="Informational"
-                Visibility="Collapsed">
-                <InfoBar.ActionButton>
-                    <Button
-                        x:Name="StartServiceFromNfcButton"
-                        Click="OnStartServiceClick"
-                        Style="{StaticResource AccentButtonStyle}"
-                        Visibility="Collapsed" />
-                </InfoBar.ActionButton>
-            </InfoBar>
+                Visibility="Collapsed" />
 
             <!-- Card 1: Current Tag Content (Plain-Language Status) -->
             <Border x:Name="NfcCurrentCard" Padding="16,14" Style="{StaticResource PanelCardStyle}">

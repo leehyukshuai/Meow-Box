@@ -53,7 +53,6 @@ public sealed partial class NfcPage : Page
         Controller.PropertyChanged += OnControllerPropertyChanged;
         ActualThemeChanged += OnActualThemeChanged;
 
-        StartServiceFromNfcButton.Content = ResourceStringService.GetString("QuickService.Start", "Start service");
         UpdateResponsiveLayout(ActualWidth);
         SyncScenarioSelectionUi();
         SyncContactModeUi();
@@ -256,23 +255,6 @@ public sealed partial class NfcPage : Page
             if (_isActive)
             {
                 SyncUiState();
-            }
-        }
-    }
-
-    private async void OnStartServiceClick(object sender, RoutedEventArgs e)
-    {
-        ClearTransientNotice();
-        StartServiceFromNfcButton.IsEnabled = false;
-        try
-        {
-            await Controller.StartWorkerServiceAsync();
-        }
-        finally
-        {
-            if (_isActive && _pageLifetimeCts is not null)
-            {
-                await RefreshStatusAsync(_pageLifetimeCts.Token, autoReadTagIfReady: true);
             }
         }
     }
@@ -753,16 +735,11 @@ public sealed partial class NfcPage : Page
             NfcMappingValueText.Text = unknown;
         }
 
-        // Top InfoBar priority: service stopped -> hardware/driver missing -> transient notice
-        var showStartAction = false;
+        // Service-stopped warning is handled uniformly by MainWindow.ServiceStoppedBanner.
         if (!Controller.ServiceRunning)
         {
-            NfcNoticeInfoBar.Title = ResourceStringService.GetString("Battery.Runtime.NotRunning", "Background service is not running.");
-            NfcNoticeInfoBar.Message = ResourceStringService.GetString("Nfc.Notice.StartService", "Start the elevated background service to read or update the built-in NFC tag.");
-            NfcNoticeInfoBar.Severity = InfoBarSeverity.Informational;
-            NfcNoticeInfoBar.Visibility = Visibility.Visible;
-            NfcNoticeInfoBar.IsOpen = true;
-            showStartAction = Controller.ServiceState is not WorkerServiceState.Starting and not WorkerServiceState.Stopping;
+            NfcNoticeInfoBar.IsOpen = false;
+            NfcNoticeInfoBar.Visibility = Visibility.Collapsed;
         }
         else if (status is { HardwarePresent: false } or { DriverRunning: false })
         {
@@ -785,9 +762,6 @@ public sealed partial class NfcPage : Page
             NfcNoticeInfoBar.IsOpen = false;
             NfcNoticeInfoBar.Visibility = Visibility.Collapsed;
         }
-
-        StartServiceFromNfcButton.Visibility = showStartAction ? Visibility.Visible : Visibility.Collapsed;
-        StartServiceFromNfcButton.IsEnabled = showStartAction;
 
         // Hero plain-language status card
         SyncHeroCard();

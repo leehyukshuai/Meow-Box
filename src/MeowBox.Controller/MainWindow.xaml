@@ -10,6 +10,7 @@
     <Grid x:Name="RootGrid" Background="Transparent">
         <Grid.RowDefinitions>
             <RowDefinition Height="48" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -356,9 +357,46 @@
                 IsHitTestVisible="False" />
         </Grid>
 
+        <!-- Unified buttonless service-stopped banner aligned pixel-for-pixel with page cards -->
+        <Border
+            x:Name="ServiceStoppedBanner"
+            Grid.Row="1"
+            Margin="20,12,20,0"
+            MinHeight="40"
+            Padding="14,9"
+            AutomationProperties.AutomationId="ServiceStoppedBanner"
+            Background="{ThemeResource WarningBannerBackgroundBrush}"
+            BorderBrush="{ThemeResource WarningBannerBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="10"
+            Visibility="Collapsed">
+            <Grid ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <FontIcon
+                    Grid.Column="0"
+                    VerticalAlignment="Center"
+                    FontFamily="Segoe Fluent Icons"
+                    FontSize="15"
+                    Foreground="{ThemeResource WarningBannerIconBrush}"
+                    Glyph="&#xE7BA;" />
+                <TextBlock
+                    x:Name="ServiceStoppedBannerTextBlock"
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    AutomationProperties.AutomationId="ServiceStoppedBannerText"
+                    FontSize="13"
+                    Foreground="{ThemeResource WarningBannerForegroundBrush}"
+                    Text="Background service is not running. Click Start service in the top right."
+                    TextWrapping="WrapWholeWords" />
+            </Grid>
+        </Border>
+
         <!-- Main Page Content Frame -->
         <Frame
             x:Name="ContentFrame"
-            Grid.Row="1" />
+            Grid.Row="2" />
     </Grid>
 </Window>
