@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Microsoft.Win32;
@@ -16,7 +15,6 @@ internal sealed class WorkerHost : IDisposable
     private const int StartupShellReadyPollMs = 250;
     private const int StartupShellReadySettleMs = 1200;
     private const int ConfigReloadDebounceMs = 150;
-    private const int WatcherReloadSuppressMs = 500;
     private readonly Action _exitCallback;
     private readonly SynchronizationContext _syncContext;
     private readonly int _uiThreadId;
@@ -37,9 +35,9 @@ internal sealed class WorkerHost : IDisposable
     private readonly object _performanceModeSync = new();
     private readonly object _runtimeMappingSync = new();
     private readonly object _reloadDebounceSync = new();
+    private readonly SemaphoreSlim _reloadGate = new(1, 1);
 
     private CancellationTokenSource? _reloadDebounceCts;
-    private long _suppressWatcherReloadUntilTicks;
     private FileSystemWatcher? _configWatcher;
     private WmiEventMonitor? _wmiMonitor;
     private TrayIconService? _trayIconService;
@@ -95,6 +93,7 @@ internal sealed class WorkerHost : IDisposable
         _touchpadInputService.EdgeSlideTriggered += OnTouchpadEdgeSlideTriggered;
         _touchpadInputService.StateChanged += OnTouchpadStateChanged;
         _touchpadStreamServer = new TouchpadStreamServer(_touchpadInputService.GetLatestState);
+        _nativeActionService.ReleaseBrightnessAdjustment();
         LoadConfiguration();
         // Observe this boot and capture the initial preference before accepting user commands.
         _batteryRestore = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Running);
@@ -337,15 +336,9 @@ internal sealed class WorkerHost : IDisposable
 
     private WorkerResponse ReloadConfig()
     {
-        Interlocked.Exchange(ref _suppressWatcherReloadUntilTicks, DateTime.UtcNow.AddMilliseconds(WatcherReloadSuppressMs).Ticks);
-        CancelPendingWatcherReload();
-        LoadConfiguration();
-        RunBatteryAutomationEvaluation(null);
-        return new WorkerResponse
-        {
-            Success = true,
-            Status = BuildStatus()
-        };
+        // Acknowledge admission. The applied snapshot follows via the controller notification pipe.
+        ReloadFromDiskDebounced(delayMs: 0);
+        return new WorkerResponse { Success = true };
     }
 
     public void OnApplicationExit()
@@ -584,31 +577,8 @@ internal sealed class WorkerHost : IDisposable
         }
     }
 
-    private void LoadConfiguration()
+    private void LoadConfiguration(CancellationToken token = default)
     {
-        if (Environment.CurrentManagedThreadId != _uiThreadId)
-        {
-            Exception? capturedException = null;
-            _syncContext.Send(_ =>
-            {
-                try
-                {
-                    LoadConfiguration();
-                }
-                catch (Exception exception)
-                {
-                    capturedException = exception;
-                }
-            }, null);
-
-            if (capturedException is not null)
-            {
-                ExceptionDispatchInfo.Capture(capturedException).Throw();
-            }
-
-            return;
-        }
-
         var version = _batteryResumeCoordinator.ChargeLimitMutationVersion;
         if (!_configService.TryLoad(out var reloaded, out var loadError) || reloaded is null)
         {
@@ -616,11 +586,33 @@ internal sealed class WorkerHost : IDisposable
             return;
         }
 
+        token.ThrowIfCancellationRequested();
+        var chargeLimit = reloaded.Preferences.PreferredChargeLimitPercent;
+        if (chargeLimit != _batteryResumeCoordinator.LatestDesiredChargeLimitPercent)
+        {
+            _batteryResumeCoordinator.SyncConfiguredChargeLimit(chargeLimit, version);
+        }
+
+        if (Environment.CurrentManagedThreadId == _uiThreadId)
+        {
+            ApplyConfiguration(reloaded);
+            return;
+        }
+
+        _syncContext.Send(_ =>
+        {
+            if (!token.IsCancellationRequested && Volatile.Read(ref _disposed) == 0)
+            {
+                ApplyConfiguration(reloaded);
+            }
+        }, null);
+    }
+
+    private void ApplyConfiguration(AppConfiguration reloaded)
+    {
         _configuration = reloaded;
-        _batteryResumeCoordinator.SyncConfiguredChargeLimit(_configuration.Preferences.PreferredChargeLimitPercent, version);
         AppLanguageService.Apply(_configuration.Preferences.Language);
         RebuildRuntimeMappings();
-        _nativeActionService.ReleaseBrightnessAdjustment();
         _touchpadInputService.UpdateConfiguration(_configuration.Touchpad);
         _touchpadStreamServer.Broadcast(_touchpadInputService.GetLatestState());
         ApplyTrayIconVisibility();
@@ -770,7 +762,7 @@ internal sealed class WorkerHost : IDisposable
         }
     }
 
-    private void ReloadFromDiskDebounced()
+    private void ReloadFromDiskDebounced(int delayMs = ConfigReloadDebounceMs)
     {
         if (Volatile.Read(ref _disposed) != 0)
         {
@@ -803,26 +795,33 @@ internal sealed class WorkerHost : IDisposable
             }
         }
 
-        _ = ReloadFromDiskAfterDelayAsync(cts, token);
+        _ = Task.Run(() => ReloadFromDiskAfterDelayAsync(cts, token, delayMs));
     }
 
-    private async Task ReloadFromDiskAfterDelayAsync(CancellationTokenSource cts, CancellationToken token)
+    private async Task ReloadFromDiskAfterDelayAsync(CancellationTokenSource cts, CancellationToken token, int delayMs)
     {
         try
         {
-            await Task.Delay(ConfigReloadDebounceMs, token);
+            await Task.Delay(delayMs, token);
             if (Volatile.Read(ref _disposed) != 0)
             {
                 return;
             }
 
-            if (DateTime.UtcNow.Ticks < Interlocked.Read(ref _suppressWatcherReloadUntilTicks))
+            // Only one reader may block on the cross-process config mutex. Superseded readers cancel here.
+            await _reloadGate.WaitAsync(token);
+            try
             {
-                return;
+                LoadConfiguration(token);
+            }
+            finally
+            {
+                _reloadGate.Release();
             }
 
-            LoadConfiguration();
+            token.ThrowIfCancellationRequested();
             ScheduleBatteryAutomationEvaluation();
+            _ = NotifyControllerAsync(WorkerNotificationType.Started);
         }
         catch (OperationCanceledException)
         {
@@ -1384,7 +1383,6 @@ internal sealed class WorkerHost : IDisposable
     private void PersistPreferredChargeLimit(int percent)
     {
         var normalized = BatteryControlCatalog.NormalizeChargeLimitPercent(percent);
-        Interlocked.Exchange(ref _suppressWatcherReloadUntilTicks, DateTime.UtcNow.AddMilliseconds(WatcherReloadSuppressMs).Ticks);
         try
         {
             var merged = _configService.Update(config =>

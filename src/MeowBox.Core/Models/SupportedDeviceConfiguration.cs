@@ -155,10 +155,4 @@ public static class SupportedDeviceConfiguration
             }
         };
     }
-
-    public static bool ShouldRemainEnabledWithoutAssignedAction(string keyId)
-    {
-        return string.Equals(keyId, DefaultKeyIds.XiaoAiPress, StringComparison.OrdinalIgnoreCase);
-    }
-
 }

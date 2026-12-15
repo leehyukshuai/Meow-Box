@@ -25,6 +25,7 @@ internal sealed class BatterySaverCoordinator(
     private bool? _manualSaverOnDc;
     private bool _acConnected;
     private volatile bool _windowsOwned;
+    private bool _windowsConfirmed;
     private bool _windowsAc;
 
     internal Task Synchronization { get; private set; } = Task.CompletedTask;
@@ -83,8 +84,9 @@ internal sealed class BatterySaverCoordinator(
                 HotkeyActionType.CyclePerformanceMode => GetNextCyclePerformanceModeKey(current, preferences, ac),
                 null when !ac && (_manualSaverOnDc ?? automatic) => Battery,
                 null when ac && !changedSource => current,
-                null or WorkerCommandType.ExitBatterySaver when changedSource || saving
-                    => preferences.GetPerformanceCycle(ac).First(item => item.Enabled).Key,
+                WorkerCommandType.ExitBatterySaver => preferences.GetPerformanceCycle(ac)
+                    .FirstOrDefault(item => item.Enabled && item.Key != Battery)?.Key ?? Smart,
+                null when changedSource || saving => preferences.GetPerformanceCycle(ac).First(item => item.Enabled).Key,
                 _ => request ?? current
             };
 
@@ -114,6 +116,13 @@ internal sealed class BatterySaverCoordinator(
             _pending = CancellationTokenSource.CreateLinkedTokenSource(shutdown);
             var token = _pending.Token;
             var observed = state.PerformanceModeKey;
+            // A power notification may carry a snapshot from before saver entry. Confirm drift
+            // with a fresh hardware read before repeating a previously accepted saver write.
+            if (request is null && previous?.Raw == Battery && raw == Battery)
+            {
+                write = false;
+            }
+
             Synchronization = Task.Run(() => SynchronizeAsync(desired, observed, write, token));
             return DescribeSnapshot(state, preferences);
         }
@@ -256,12 +265,13 @@ internal sealed class BatterySaverCoordinator(
             try
             {
                 // Windows may decline ON on AC but accept it when unplugged without a hardware change.
-                if (enabled && (!_windowsOwned || _windowsAc != desired.Ac))
+                if (enabled && (!_windowsOwned || (!_windowsConfirmed && _windowsAc != desired.Ac)))
                 {
                     // An unconfirmed ON can still take effect, so a later OFF must be sent.
                     _windowsOwned = true;
                     _windowsAc = desired.Ac;
-                    setWindowsSaver(true);
+                    _windowsConfirmed = false;
+                    _windowsConfirmed = setWindowsSaver(true);
                 }
                 else if (!enabled && _windowsOwned && setWindowsSaver(false))
                 {

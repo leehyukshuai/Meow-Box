@@ -542,15 +542,13 @@ public sealed class AppConfigService
     {
         var source = mapping ?? template;
         var normalizedAction = NormalizeAction(source.Action ?? template.Action ?? new ActionDefinitionConfiguration());
-        var hasAssignedAction = !string.IsNullOrWhiteSpace(normalizedAction.Type);
-        var allowEnabledWithoutAssignedAction = SupportedDeviceConfiguration.ShouldRemainEnabledWithoutAssignedAction(template.KeyId);
-        var shouldEnable = mapping?.Enabled ?? template.Enabled;
 
         return new KeyActionMappingConfiguration
         {
             Id = template.Id,
             Name = template.Name,
-            Enabled = shouldEnable && (hasAssignedAction || allowEnabledWithoutAssignedAction),
+            // Keep the toggle independent of the action. A later action-only edit merges into this value.
+            Enabled = source.Enabled,
             KeyId = template.KeyId,
             Action = normalizedAction
         };

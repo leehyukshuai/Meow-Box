@@ -109,9 +109,33 @@ public static class BatteryControlCatalog
 
     internal static List<PerformanceCycleEntry> NormalizeCycle(List<PerformanceCycleEntry>? cycle, bool isAcPowered)
     {
-        var saver = cycle?.FirstOrDefault(item => string.Equals(item.Key, Battery, StringComparison.OrdinalIgnoreCase));
-        return CreateCycle(saver?.Enabled ?? !isAcPowered, cycle?.Select(item => item.Key),
-            cycle?.Where(item => item.Enabled).Select(item => item.Key));
+        // The old schema stored saver separately. Current lists carry all four positions and flags.
+        var defaults = CreateCycle(!isAcPowered);
+        var result = new List<PerformanceCycleEntry>();
+        foreach (var item in cycle ?? [])
+        {
+            var key = defaults.FirstOrDefault(entry =>
+                string.Equals(entry.Key, item?.Key, StringComparison.OrdinalIgnoreCase))?.Key;
+            if (key is not null && result.All(entry => entry.Key != key))
+            {
+                result.Add(new(key, item.Enabled));
+            }
+        }
+
+        if (result.Count == 0)
+        {
+            return defaults;
+        }
+
+        result.AddRange(defaults.Where(entry => result.All(item => item.Key != entry.Key))
+            .Select(entry => new PerformanceCycleEntry(entry.Key, entry.Key == Battery && !isAcPowered)));
+
+        if (!result.Any(item => item.Enabled))
+        {
+            result[0] = result[0] with { Enabled = true };
+        }
+
+        return result;
     }
 
     public static string GetNextCyclePerformanceModeKey(string currentMode, AppPreferences preferences, bool isAcPowered)

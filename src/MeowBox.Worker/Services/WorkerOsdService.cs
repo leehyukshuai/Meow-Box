@@ -212,7 +212,7 @@ internal sealed class OsdForm : Form
 
     private bool _darkTheme = true;
     private bool? _appliedMaterialDark;
-    private bool _systemBackdrop;
+    private bool _acrylicEnabled;
     private AnimationPhase _animationPhase = AnimationPhase.Hidden;
     private int _animationDurationMs;
     private int _animationStartTop;
@@ -345,7 +345,7 @@ internal sealed class OsdForm : Form
             e.Graphics.ReleaseHdc(dc);
         }
 
-        e.Graphics.Clear(_darkTheme ? Color.FromArgb(16, 23, 34) : Color.FromArgb(249, 246, 238));
+        e.Graphics.Clear(Color.FromArgb(0, 0, 0, 0));
         DrawContent(e.Graphics);
     }
 
@@ -452,7 +452,7 @@ internal sealed class OsdForm : Form
 
         var clampedOpacity = Math.Clamp(opacity, 0d, 1d);
         // Changing Form.Opacity toggles WS_EX_LAYERED and interrupts the system backdrop.
-        if (!_systemBackdrop && Math.Abs(Opacity - clampedOpacity) > 0.002d)
+        if (!_acrylicEnabled && Math.Abs(Opacity - clampedOpacity) > 0.002d)
         {
             Opacity = clampedOpacity;
         }
@@ -587,7 +587,7 @@ internal sealed class OsdForm : Form
         }
 
         _appliedMaterialDark = _darkTheme;
-        _systemBackdrop = false;
+        _acrylicEnabled = false;
 
         if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
         {
@@ -599,28 +599,27 @@ internal sealed class OsdForm : Form
                 var corner = DwmwcpRound;
                 _ = DwmSetWindowAttribute(Handle, DwmwaWindowCornerPreference, ref corner, sizeof(int));
 
-                var borderColor = ToColorRef(ResolveBorderColor(_darkTheme));
+                var borderColor = -2; // DWMWA_COLOR_NONE
                 _ = DwmSetWindowAttribute(Handle, DwmwaBorderColor, ref borderColor, sizeof(int));
 
                 var margins = new Margins(-1, -1, -1, -1);
-                var backdrop = DwmsbtTransientWindow;
-                if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22621) &&
-                    DwmExtendFrameIntoClientArea(Handle, ref margins) == 0 &&
-                    DwmSetWindowAttribute(Handle, DwmwaSystemBackdropType, ref backdrop, sizeof(int)) == 0)
-                {
-                    _systemBackdrop = true;
-                    return;
-                }
+                _ = DwmExtendFrameIntoClientArea(Handle, ref margins);
             }
             catch
             {
             }
         }
 
-        TryEnableAcrylicBlurBehind();
+        // A no-activate popup can get a solid inactive material even when DWM accepts TransientWindow.
+        _acrylicEnabled = TryEnableAcrylicBlurBehind();
+        if (!_acrylicEnabled && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22621))
+        {
+            var backdrop = DwmsbtTransientWindow;
+            _acrylicEnabled = DwmSetWindowAttribute(Handle, DwmwaSystemBackdropType, ref backdrop, sizeof(int)) == 0;
+        }
     }
 
-    private void TryEnableAcrylicBlurBehind()
+    private bool TryEnableAcrylicBlurBehind()
     {
         try
         {
@@ -644,7 +643,7 @@ internal sealed class OsdForm : Form
                     Data = accentPtr,
                     SizeOfData = size
                 };
-                _ = SetWindowCompositionAttribute(Handle, ref data);
+                return SetWindowCompositionAttribute(Handle, ref data) != 0;
             }
             finally
             {
@@ -653,6 +652,7 @@ internal sealed class OsdForm : Form
         }
         catch
         {
+            return false;
         }
     }
 
@@ -710,7 +710,7 @@ internal sealed class OsdForm : Form
         var nextOpacity = _animationStartOpacity + ((_animationTargetOpacity - _animationStartOpacity) * eased);
 
         Top = nextTop;
-        if (!_systemBackdrop)
+        if (!_acrylicEnabled)
         {
             Opacity = Math.Clamp(nextOpacity, 0d, 1d);
         }
@@ -863,14 +863,7 @@ internal sealed class OsdForm : Form
 
     internal static Color ResolveAcrylicTint(bool darkTheme)
     {
-        return darkTheme ? Color.FromArgb(1, 16, 23, 34) : Color.FromArgb(0x80, 249, 246, 238);
-    }
-
-    internal static Color ResolveBorderColor(bool darkTheme)
-    {
-        return darkTheme
-            ? Color.FromArgb(50, 65, 86)
-            : Color.FromArgb(216, 208, 190);
+        return darkTheme ? Color.FromArgb(135, 16, 23, 34) : Color.FromArgb(155, 249, 246, 238);
     }
 
     internal static Color GetContentColor(bool darkTheme)
@@ -968,9 +961,6 @@ internal sealed class OsdForm : Form
 
     private static int ToAbgr(Color color) =>
         (color.A << 24) | (color.B << 16) | (color.G << 8) | color.R;
-
-    private static int ToColorRef(Color color) =>
-        color.R | (color.G << 8) | (color.B << 16);
 
     private static double EaseOutCubic(double value)
     {

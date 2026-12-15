@@ -495,7 +495,11 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         }
 
         RefreshMappingReferences();
+        ScheduleConfigurationSave(delayMs);
+    }
 
+    private void ScheduleConfigurationSave(int delayMs)
+    {
         CancellationToken token;
         lock (_debouncedSaveSync)
         {
@@ -1417,6 +1421,12 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
 
     public void SetSelectedActionType(string type)
     {
+        // Explicitly picking the existing action also reactivates a disabled mapping.
+        if (SelectedMapping is not null && !string.IsNullOrWhiteSpace(type))
+        {
+            SelectedMapping.Enabled = true;
+        }
+
         ApplyActionType(type);
     }
 
@@ -1468,12 +1478,15 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
             return;
         }
 
-        await _workerPipeClient.SendAsync(new WorkerRequest
+        var response = await _workerPipeClient.SendAsync(new WorkerRequest
         {
             Command = WorkerCommandType.ReloadConfig
         }, 1500);
 
-        await RefreshWorkerStatusAsync();
+        if (response?.Success != true)
+        {
+            await RefreshWorkerStatusAsync();
+        }
     }
 
     private void ReloadCollectionsFromConfiguration()
@@ -1917,8 +1930,7 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         cycle.Clear();
         cycle.AddRange(PerformanceCycleModeItems.Select(item => new PerformanceCycleEntry(item.Key, item.IsIncluded)));
         SyncPerformanceCycleModeItemState();
-        SaveConfiguration();
-        _ = ReloadWorkerAsync();
+        ScheduleConfigurationSave(150);
     }
 
     public void MovePerformanceCycleModeUp(string modeKey)
@@ -1949,14 +1961,13 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
 
     private void SyncPerformanceCycleModeItemState()
     {
-        var includedCount = PerformanceCycleModeItems.Count(item => item.IsIncluded && item.Key != BatteryControlCatalog.Battery);
+        var includedCount = PerformanceCycleModeItems.Count(item => item.IsIncluded);
         for (var index = 0; index < PerformanceCycleModeItems.Count; index++)
         {
             var item = PerformanceCycleModeItems[index];
-            var regular = item.Key != BatteryControlCatalog.Battery;
-            item.CanChangeInclusion = !regular || !item.IsIncluded || includedCount > 1;
-            item.CanMoveUp = regular && index > 0;
-            item.CanMoveDown = regular && index < PerformanceCycleModeItems.Count - 2;
+            item.CanChangeInclusion = !item.IsIncluded || includedCount > 1;
+            item.CanMoveUp = index > 0;
+            item.CanMoveDown = index < PerformanceCycleModeItems.Count - 1;
         }
     }
 
