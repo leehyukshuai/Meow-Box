@@ -45,6 +45,7 @@ public sealed partial class BatteryPage : Page
     private bool _cycleSourceSelected;
     private bool _isMutatingCycleItems;
     private bool _isSyncingCycleCards;
+    private bool _isTwoRowCycleLayout;
     private bool _syncStatePending;
     private readonly Dictionary<string, CycleModeCardSlot> _cycleCardSlots = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<FontIcon> _cycleConnectorIcons = new();
@@ -91,6 +92,7 @@ public sealed partial class BatteryPage : Page
 
         ApplyStaticLabels();
         UpdateOverviewLayout(ActualWidth);
+        UpdateCycleStripLayout(ActualWidth);
         UpdatePerformanceCatArtSources();
         Controller.RefreshLocalPowerStatus();
         StartPowerStatusMonitoring();
@@ -206,6 +208,167 @@ public sealed partial class BatteryPage : Page
     private void OnPageSizeChanged(object sender, SizeChangedEventArgs e)
     {
         UpdateOverviewLayout(e.NewSize.Width);
+        UpdateCycleStripLayout(e.NewSize.Width);
+    }
+
+    private void UpdateCycleStripLayout(double width)
+    {
+        if (width <= 0)
+        {
+            return;
+        }
+
+        var twoRow = ShouldUseTwoRowCycleLayout(width);
+        var changed = twoRow != _isTwoRowCycleLayout;
+        _isTwoRowCycleLayout = twoRow;
+        ApplyCycleStripGridLayout(resetTransforms: changed);
+    }
+
+    private bool ShouldUseTwoRowCycleLayout(double pageWidth)
+    {
+        // Page horizontal padding (40) + PerformanceCard padding and border (38).
+        var availableStripWidth = pageWidth - 78d;
+        var items = Controller.PerformanceCycleModeItems;
+        var maxLabelWidth = 0d;
+        for (var i = 0; i < items.Count; i++)
+        {
+            maxLabelWidth = Math.Max(maxLabelWidth, EstimateSemiBoldTextWidth(items[i].Label, 13d));
+        }
+
+        if (maxLabelWidth <= 0)
+        {
+            maxLabelWidth = EstimateSemiBoldTextWidth(
+                BatteryControlCatalog.GetPerformanceModeLabel(BatteryControlCatalog.Battery),
+                13d);
+        }
+
+        var badgeText = ResourceStringService.GetString("Battery.Cycle.DefaultBadge", "Default");
+        var badgeWidth = EstimateSemiBoldTextWidth(badgeText, 10d) + 17d;
+        // Card border (2) + toggle padding (12) + check circle (16) + spacing (7) + move buttons (44) + safety slack (4).
+        var minCardWidth = 85d + maxLabelWidth + badgeWidth;
+        var requiredStripWidth = (minCardWidth * 4d) + 48d;
+        return availableStripWidth < requiredStripWidth;
+    }
+
+    private static double EstimateSemiBoldTextWidth(string? text, double fontSize)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return 0d;
+        }
+
+        var units = 0d;
+        foreach (var ch in text)
+        {
+            if (ch >= 0x2E80)
+            {
+                units += 1.02d;
+            }
+            else if (ch is 'i' or 'l' or 'I' or 't' or 'f' or 'j' or 'r' or ' ')
+            {
+                units += 0.34d;
+            }
+            else if (ch is 'W' or 'M' or 'm' or 'w')
+            {
+                units += 0.80d;
+            }
+            else
+            {
+                units += 0.56d;
+            }
+        }
+
+        return units * fontSize * 1.06d;
+    }
+
+    private static (int Row, int Column) GetCycleCardGridPosition(int index, bool twoRow)
+    {
+        return twoRow
+            ? (index / 2, (index % 2) * 2)
+            : (0, index * 2);
+    }
+
+    private void ApplyCycleStripGridLayout(bool resetTransforms)
+    {
+        var columns = PerformanceCycleStripGrid.ColumnDefinitions;
+        if (columns.Count < 7)
+        {
+            return;
+        }
+
+        if (_isTwoRowCycleLayout)
+        {
+            PerformanceCycleStripGrid.RowSpacing = 8;
+            columns[0].Width = new GridLength(1, GridUnitType.Star);
+            columns[1].Width = GridLength.Auto;
+            columns[2].Width = new GridLength(1, GridUnitType.Star);
+            columns[3].Width = new GridLength(0);
+            columns[4].Width = new GridLength(0);
+            columns[5].Width = new GridLength(0);
+            columns[6].Width = new GridLength(0);
+        }
+        else
+        {
+            PerformanceCycleStripGrid.RowSpacing = 0;
+            columns[0].Width = new GridLength(1, GridUnitType.Star);
+            columns[1].Width = GridLength.Auto;
+            columns[2].Width = new GridLength(1, GridUnitType.Star);
+            columns[3].Width = GridLength.Auto;
+            columns[4].Width = new GridLength(1, GridUnitType.Star);
+            columns[5].Width = GridLength.Auto;
+            columns[6].Width = new GridLength(1, GridUnitType.Star);
+        }
+
+        for (var i = 0; i < _cycleConnectorIcons.Count; i++)
+        {
+            var connector = _cycleConnectorIcons[i];
+            if (_isTwoRowCycleLayout)
+            {
+                if (i == 1)
+                {
+                    connector.Visibility = Visibility.Collapsed;
+                }
+                else
+                {
+                    connector.Visibility = Visibility.Visible;
+                    Grid.SetRow(connector, i == 0 ? 0 : 1);
+                    Grid.SetColumn(connector, 1);
+                }
+            }
+            else
+            {
+                connector.Visibility = Visibility.Visible;
+                Grid.SetRow(connector, 0);
+                Grid.SetColumn(connector, (i * 2) + 1);
+            }
+        }
+
+        var items = Controller.PerformanceCycleModeItems;
+        for (var i = 0; i < items.Count; i++)
+        {
+            if (!_cycleCardSlots.TryGetValue(items[i].Key, out var slot))
+            {
+                continue;
+            }
+
+            var (row, col) = GetCycleCardGridPosition(i, _isTwoRowCycleLayout);
+            if (Grid.GetRow(slot.Card) != row)
+            {
+                Grid.SetRow(slot.Card, row);
+            }
+
+            if (Grid.GetColumn(slot.Card) != col)
+            {
+                Grid.SetColumn(slot.Card, col);
+            }
+
+            if (resetTransforms)
+            {
+                var visual = ElementCompositionPreview.GetElementVisual(slot.Card);
+                visual.StopAnimation("Translation");
+                visual.Properties.InsertVector3("Translation", Vector3.Zero);
+            }
+        }
     }
 
     private void UpdateOverviewLayout(double width)
@@ -576,7 +739,9 @@ public sealed partial class BatteryPage : Page
             var item = items[i];
             var slot = CreateCycleModeCardSlot(item);
             _cycleCardSlots[item.Key] = slot;
-            Grid.SetColumn(slot.Card, i * 2);
+            var (row, col) = GetCycleCardGridPosition(i, _isTwoRowCycleLayout);
+            Grid.SetRow(slot.Card, row);
+            Grid.SetColumn(slot.Card, col);
             PerformanceCycleStripGrid.Children.Add(slot.Card);
 
             if (i < count - 1)
@@ -585,17 +750,20 @@ public sealed partial class BatteryPage : Page
                 {
                     FontFamily = new FontFamily("Segoe Fluent Icons"),
                     Glyph = "\uE76C",
-                    FontSize = 10.5,
+                    FontSize = 10,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(6, 0, 6, 0),
+                    Margin = new Thickness(3, 0, 3, 0),
                     IsHitTestVisible = false
                 };
+                Grid.SetRow(connector, 0);
                 Grid.SetColumn(connector, (i * 2) + 1);
                 PerformanceCycleStripGrid.Children.Add(connector);
                 _cycleConnectorIcons.Add(connector);
             }
         }
+
+        ApplyCycleStripGridLayout(resetTransforms: false);
     }
 
     private void OnCycleSourceClick(object sender, RoutedEventArgs e)
@@ -620,6 +788,10 @@ public sealed partial class BatteryPage : Page
         var theme = ThemeResourceHelper.ResolveTheme(this);
         var dark = theme == ElementTheme.Dark;
         EnsureCycleCardsCreated(items);
+        if (ActualWidth > 0)
+        {
+            UpdateCycleStripLayout(ActualWidth);
+        }
 
         var firstIncludedIndex = -1;
         for (var i = 0; i < count; i++)
@@ -651,7 +823,12 @@ public sealed partial class BatteryPage : Page
                 }
 
                 var isDefault = i == firstIncludedIndex;
-                var targetColumn = i * 2;
+                var (targetRow, targetColumn) = GetCycleCardGridPosition(i, _isTwoRowCycleLayout);
+                if (Grid.GetRow(slot.Card) != targetRow)
+                {
+                    Grid.SetRow(slot.Card, targetRow);
+                }
+
                 if (Grid.GetColumn(slot.Card) != targetColumn)
                 {
                     Grid.SetColumn(slot.Card, targetColumn);
@@ -736,7 +913,7 @@ public sealed partial class BatteryPage : Page
         var modeLabel = new TextBlock
         {
             Text = item.Label,
-            FontSize = 13.5,
+            FontSize = 13,
             FontWeight = item.IsIncluded ? FontWeights.SemiBold : FontWeights.Normal,
             Foreground = labelBrush,
             MaxLines = 1,
@@ -747,7 +924,7 @@ public sealed partial class BatteryPage : Page
         var defaultBadgeText = new TextBlock
         {
             Text = ResourceStringService.GetString("Battery.Cycle.DefaultBadge", "Default"),
-            FontSize = 10.5,
+            FontSize = 10,
             FontWeight = FontWeights.SemiBold,
             Foreground = badgeFgBrush,
             VerticalAlignment = VerticalAlignment.Center
@@ -755,8 +932,8 @@ public sealed partial class BatteryPage : Page
 
         var defaultBadge = new Border
         {
-            Margin = new Thickness(7, 0, 0, 0),
-            Padding = new Thickness(6, 1, 6, 2),
+            Margin = new Thickness(5, 0, 0, 0),
+            Padding = new Thickness(5, 1, 5, 1.5),
             CornerRadius = new CornerRadius(5),
             BorderThickness = new Thickness(1),
             Background = badgeBgBrush,
@@ -781,7 +958,7 @@ public sealed partial class BatteryPage : Page
 
         var toggleContent = new Grid
         {
-            ColumnSpacing = 10,
+            ColumnSpacing = 7,
             VerticalAlignment = VerticalAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
@@ -796,7 +973,7 @@ public sealed partial class BatteryPage : Page
         {
             Tag = item.Key,
             Style = (Style)Resources["CycleToggleAreaButtonStyle"],
-            Padding = new Thickness(13, 0, 6, 0),
+            Padding = new Thickness(10, 0, 2, 0),
             CornerRadius = new CornerRadius(7, 0, 0, 7),
             IsChecked = item.IsIncluded,
             IsEnabled = item.CanChangeInclusion,
@@ -812,8 +989,8 @@ public sealed partial class BatteryPage : Page
         var moveButtonsPanel = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 1,
-            Margin = new Thickness(0, 0, 6, 0),
+            Spacing = 0,
+            Margin = new Thickness(0, 0, 4, 0),
             VerticalAlignment = VerticalAlignment.Center,
             Visibility = Visibility.Visible
         };
@@ -1124,11 +1301,11 @@ public sealed partial class BatteryPage : Page
             return;
         }
 
-        // FLIP Step 1 (First): capture pure layout column X offsets via ActualOffset.X (never polluted by transforms)
-        // plus any in-flight Composition Translation.X so rapid consecutive clicks glide smoothly from current visual X.
+        // FLIP Step 1 (First): capture pure layout slot positions via ActualOffset (never polluted by transforms)
+        // plus any in-flight Composition Translation so rapid consecutive clicks glide smoothly from current visual position.
         var oldIndexByKey = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        var oldVisualXByKey = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
-        var columnXByIndex = new float[count];
+        var oldVisualPosByKey = new Dictionary<string, Vector2>(StringComparer.OrdinalIgnoreCase);
+        var slotPosByIndex = new Vector2[count];
 
         for (var i = 0; i < count; i++)
         {
@@ -1137,21 +1314,23 @@ public sealed partial class BatteryPage : Page
 
             if (_cycleCardSlots.TryGetValue(key, out var slot))
             {
-                var layoutX = slot.Card.ActualOffset.X;
-                columnXByIndex[i] = layoutX;
+                var layoutPos = new Vector2(slot.Card.ActualOffset.X, slot.Card.ActualOffset.Y);
+                slotPosByIndex[i] = layoutPos;
 
                 var visual = ElementCompositionPreview.GetElementVisual(slot.Card);
                 var currentTx = 0f;
+                var currentTy = 0f;
                 if (visual.Properties.TryGetVector3("Translation", out var currentTranslation) == Microsoft.UI.Composition.CompositionGetValueStatus.Succeeded)
                 {
                     currentTx = currentTranslation.X;
+                    currentTy = currentTranslation.Y;
                 }
 
-                oldVisualXByKey[key] = layoutX + currentTx;
+                oldVisualPosByKey[key] = new Vector2(layoutPos.X + currentTx, layoutPos.Y + currentTy);
             }
         }
 
-        // FLIP Step 2 (Last): mutate order and update Grid.Column & slot visuals in place without racing UpdateLayout().
+        // FLIP Step 2 (Last): mutate order and update Grid.Row/Grid.Column & slot visuals in place without racing UpdateLayout().
         _isMutatingCycleItems = true;
         try
         {
@@ -1164,12 +1343,13 @@ public sealed partial class BatteryPage : Page
 
         SyncPerformanceCycleStripUi();
 
-        // FLIP Step 3 & 4 (Invert & Play): animate GPU Composition "Translation.X" deterministically for every moved card.
+        // FLIP Step 3 & 4 (Invert & Play): animate GPU Composition "Translation" deterministically for every moved card (1x4 or 2x2).
         var updatedItems = Controller.PerformanceCycleModeItems;
         var updatedCount = updatedItems.Count;
-        var fallbackStep = PerformanceCycleStripGrid.ActualWidth > 0
-            ? (float)(PerformanceCycleStripGrid.ActualWidth / Math.Max(1, updatedCount))
+        var fallbackStepX = PerformanceCycleStripGrid.ActualWidth > 0
+            ? (float)(PerformanceCycleStripGrid.ActualWidth / (_isTwoRowCycleLayout ? 2d : Math.Max(1, updatedCount)))
             : 220f;
+        var fallbackStepY = 52f;
 
         for (var newIndex = 0; newIndex < updatedCount; newIndex++)
         {
@@ -1186,30 +1366,34 @@ public sealed partial class BatteryPage : Page
                 continue;
             }
 
-            // All four equal '*' columns share deterministic slot X positions; compute exact delta without TransformToVisual drift.
-            var targetX = columnXByIndex[newIndex];
-            var startX = oldVisualXByKey.TryGetValue(key, out var capturedVisualX)
-                ? capturedVisualX
-                : columnXByIndex[oldIndex];
-            var deltaX = startX - targetX;
-            if (Math.Abs(deltaX) < 1f)
+            var targetPos = slotPosByIndex[newIndex];
+            var startPos = oldVisualPosByKey.TryGetValue(key, out var capturedVisualPos)
+                ? capturedVisualPos
+                : slotPosByIndex[oldIndex];
+            var deltaX = startPos.X - targetPos.X;
+            var deltaY = startPos.Y - targetPos.Y;
+            if (Math.Abs(deltaX) < 1f && Math.Abs(deltaY) < 1f)
             {
-                deltaX = (oldIndex - newIndex) * fallbackStep;
+                var (oldRow, oldCol) = GetCycleCardGridPosition(oldIndex, _isTwoRowCycleLayout);
+                var (newRow, newCol) = GetCycleCardGridPosition(newIndex, _isTwoRowCycleLayout);
+                deltaX = ((oldCol - newCol) / 2f) * fallbackStepX;
+                deltaY = (oldRow - newRow) * fallbackStepY;
             }
 
             Canvas.SetZIndex(slot.Card, string.Equals(key, movedKey, StringComparison.OrdinalIgnoreCase) ? 2 : 1);
 
             var visual = ElementCompositionPreview.GetElementVisual(slot.Card);
             var compositor = visual.Compositor;
-            visual.StopAnimation("Translation.X");
-            visual.Properties.InsertVector3("Translation", new Vector3(deltaX, 0f, 0f));
+            var startDelta = new Vector3(deltaX, deltaY, 0f);
+            visual.StopAnimation("Translation");
+            visual.Properties.InsertVector3("Translation", startDelta);
 
             var ease = compositor.CreateCubicBezierEasingFunction(new Vector2(0.16f, 1.0f), new Vector2(0.30f, 1.0f));
-            var slideAnimation = compositor.CreateScalarKeyFrameAnimation();
+            var slideAnimation = compositor.CreateVector3KeyFrameAnimation();
             slideAnimation.Duration = TimeSpan.FromMilliseconds(240);
-            slideAnimation.InsertKeyFrame(0f, deltaX);
-            slideAnimation.InsertKeyFrame(1f, 0f, ease);
-            visual.StartAnimation("Translation.X", slideAnimation);
+            slideAnimation.InsertKeyFrame(0f, startDelta);
+            slideAnimation.InsertKeyFrame(1f, Vector3.Zero, ease);
+            visual.StartAnimation("Translation", slideAnimation);
         }
     }
 

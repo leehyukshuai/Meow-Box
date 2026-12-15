@@ -39,23 +39,31 @@
                         SelectionMode="Single">
                         <ListView.ItemTemplate>
                             <DataTemplate>
-                                <Grid Height="56" Opacity="{Binding ListItemOpacity}">
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="*" />
-                                        <RowDefinition Height="*" />
-                                    </Grid.RowDefinitions>
+                                <Grid MinHeight="56" Padding="0,7" Opacity="{Binding ListItemOpacity}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
 
-                                    <Grid Grid.RowSpan="2" Width="32" Height="32" Margin="2,6,4,6" VerticalAlignment="Center">
+                                    <Grid Width="32" Height="32" Margin="2,0,4,0" VerticalAlignment="Center">
                                         <Ellipse Fill="{ThemeResource ListIconBackgroundBrush}" />
                                         <FontIcon HorizontalAlignment="Center" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons" FontSize="13" Foreground="{ThemeResource ListIconForegroundBrush}" Glyph="{Binding ActionIconGlyph}" />
                                     </Grid>
 
-                                    <TextBlock Grid.Column="1" Margin="12,6,0,0" Style="{ThemeResource BaseTextBlockStyle}" Text="{Binding ListTitle}" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Grid.Row="1" Grid.Column="1" Margin="12,0,0,6" Style="{ThemeResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" />
+                                    <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" Spacing="2">
+                                        <TextBlock
+                                            Style="{ThemeResource BaseTextBlockStyle}"
+                                            Text="{Binding ListTitle}"
+                                            TextWrapping="WrapWholeWords"
+                                            MaxLines="2"
+                                            TextTrimming="CharacterEllipsis" />
+                                        <TextBlock
+                                            Style="{ThemeResource BodyTextBlockStyle}"
+                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                            Text="{Binding Summary}"
+                                            MaxLines="1"
+                                            TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
                                 </Grid>
                             </DataTemplate>
                         </ListView.ItemTemplate>
@@ -102,7 +110,7 @@
                                     </Grid.ColumnDefinitions>
 
                                     <StackPanel Spacing="3" VerticalAlignment="Center">
-                                        <TextBlock Style="{StaticResource CardTitleTextBlockStyle}" Text="{Binding SelectedMapping.KeyDisplayName, Mode=OneWay}" />
+                                        <TextBlock Style="{StaticResource CardTitleTextBlockStyle}" Text="{Binding SelectedMapping.KeyDisplayName, Mode=OneWay}" TextWrapping="WrapWholeWords" />
                                         <TextBlock Style="{StaticResource CardBodyTextBlockStyle}" Text="{Binding SelectedMapping.KeyDescription, Mode=OneWay}" TextWrapping="WrapWholeWords" />
                                         <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{Binding SelectedMapping.EnabledHintText, Mode=OneWay}" TextWrapping="WrapWholeWords" />
                                     </StackPanel>

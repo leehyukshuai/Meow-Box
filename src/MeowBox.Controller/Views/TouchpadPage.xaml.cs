@@ -31,10 +31,16 @@ public sealed partial class TouchpadPage : Page
     private bool _renderPending;
     private bool _touchpadStateRefreshPending;
     private bool _touchpadPreferencesLoading;
+    private bool _isPageLoaded;
     private CancellationTokenSource? _pressSensitivityApplyCts;
     private CancellationTokenSource? _feedbackApplyCts;
     private CancellationTokenSource? _longPressApplyCts;
-    private readonly SemaphoreSlim _touchpadHardwareGate = new(1, 1);
+    private int? _pendingLongPressDurationMs;
+    private TouchpadPressThresholds? _pendingPressThresholds;
+    private TouchpadPressThresholds? _inFlightPressThresholds;
+    private TouchpadFeedbackStrengths? _pendingFeedbackStrengths;
+    private TouchpadFeedbackStrengths? _inFlightFeedbackStrengths;
+    private static readonly SemaphoreSlim TouchpadHardwareGate = new(1, 1);
     private readonly Dictionary<int, SmoothedContactState> _smoothedContacts = new();
     private readonly List<ContactVisualSlot> _contactPool = new();
     private StaticLayerSignature? _renderedStaticLayer;
@@ -55,6 +61,10 @@ public sealed partial class TouchpadPage : Page
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
+        _isPageLoaded = true;
+        _pendingLongPressDurationMs = null;
+        _pendingPressThresholds = null;
+        _pendingFeedbackStrengths = null;
         Controller.PropertyChanged += OnControllerPropertyChanged;
         App.ThemeService.ResolvedThemeChanged += OnResolvedThemeChanged;
         SubscribeTouchpadState();
@@ -67,14 +77,13 @@ public sealed partial class TouchpadPage : Page
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        _isPageLoaded = false;
+        FlushPendingTouchpadChanges();
         Controller.FlushPendingSaves();
         Controller.PropertyChanged -= OnControllerPropertyChanged;
         App.ThemeService.ResolvedThemeChanged -= OnResolvedThemeChanged;
         UnsubscribeTouchpadState();
         UnsubscribeTouchpadActionEditors();
-        _pressSensitivityApplyCts?.Cancel();
-        _feedbackApplyCts?.Cancel();
-        _longPressApplyCts?.Cancel();
     }
 
     private void OnPageSizeChanged(object sender, SizeChangedEventArgs e)
@@ -250,14 +259,23 @@ public sealed partial class TouchpadPage : Page
         }
 
         var longPressDurationMs = GetSelectedIntValue(TouchpadLongPressComboBox, Controller.TouchpadLongPressDurationMs);
-        DebounceTouchpadHardwareAction(ref _longPressApplyCts, () =>
+        CancelPendingDebounce(ref _longPressApplyCts);
+        if (longPressDurationMs == Controller.TouchpadLongPressDurationMs)
         {
-            Controller.ApplyTouchpadPreferences(
-                Controller.TouchpadLightPressThreshold,
-                Controller.TouchpadLightPressReleaseThreshold,
-                Controller.TouchpadDeepPressThreshold,
-                Controller.TouchpadDeepPressReleaseThreshold,
-                longPressDurationMs);
+            _pendingLongPressDurationMs = null;
+            return;
+        }
+
+        _pendingLongPressDurationMs = longPressDurationMs;
+        ScheduleDebouncedTouchpadAction(ref _longPressApplyCts, () =>
+        {
+            if (_pendingLongPressDurationMs is not int pendingDurationMs)
+            {
+                return Task.CompletedTask;
+            }
+
+            _pendingLongPressDurationMs = null;
+            CommitLongPressDuration(pendingDurationMs);
             return Task.CompletedTask;
         });
     }
@@ -275,25 +293,29 @@ public sealed partial class TouchpadPage : Page
         var thresholds = TouchpadHardwareSettings.NormalizeAutomaticPressThresholds(
             GetSelectedIntValue(TouchpadLightPressThresholdComboBox, Controller.TouchpadLightPressThreshold),
             deepPressThreshold);
-        var thresholdsChanged = thresholds.LightStart != Controller.TouchpadLightPressThreshold ||
-            thresholds.LightRelease != Controller.TouchpadLightPressReleaseThreshold ||
-            thresholds.DeepStart != Controller.TouchpadDeepPressThreshold ||
-            thresholds.DeepRelease != Controller.TouchpadDeepPressReleaseThreshold;
+        CancelPendingDebounce(ref _pressSensitivityApplyCts);
+        var baseline = _inFlightPressThresholds ?? new TouchpadPressThresholds(
+            Controller.TouchpadLightPressThreshold,
+            Controller.TouchpadLightPressReleaseThreshold,
+            Controller.TouchpadDeepPressThreshold,
+            Controller.TouchpadDeepPressReleaseThreshold);
+        var thresholdsChanged = thresholds != baseline;
         if (!thresholdsChanged)
         {
+            _pendingPressThresholds = null;
             return;
         }
 
-        DebounceTouchpadHardwareAction(ref _pressSensitivityApplyCts, async () =>
+        _pendingPressThresholds = thresholds;
+        ScheduleDebouncedTouchpadAction(ref _pressSensitivityApplyCts, async () =>
         {
-            await RunTouchpadHardwareActionAsync(async () =>
+            if (_pendingPressThresholds is not { } pendingThresholds)
             {
-                await Controller.SetTouchpadHardwarePressAsync(
-                    thresholds.LightStart,
-                    thresholds.LightRelease,
-                    thresholds.DeepStart,
-                    thresholds.DeepRelease);
-            });
+                return;
+            }
+
+            _pendingPressThresholds = null;
+            await CommitPressThresholdsAsync(pendingThresholds);
         });
     }
 
@@ -307,17 +329,124 @@ public sealed partial class TouchpadPage : Page
         var strengths = TouchpadHardwareSettings.NormalizeFeedbackStrengths(
             GetSelectedIntValue(TouchpadFeedbackStrengthComboBox, Controller.TouchpadFeedbackStrength),
             GetSelectedIntValue(TouchpadDeepPressFeedbackStrengthComboBox, Controller.TouchpadDeepPressFeedbackStrength));
-        if (strengths.Normal == Controller.TouchpadFeedbackStrength &&
-            strengths.DeepPress == Controller.TouchpadDeepPressFeedbackStrength)
+        CancelPendingDebounce(ref _feedbackApplyCts);
+        var baseline = _inFlightFeedbackStrengths ?? new TouchpadFeedbackStrengths(
+            Controller.TouchpadFeedbackStrength,
+            Controller.TouchpadDeepPressFeedbackStrength);
+        if (strengths == baseline)
+        {
+            _pendingFeedbackStrengths = null;
+            return;
+        }
+
+        _pendingFeedbackStrengths = strengths;
+        ScheduleDebouncedTouchpadAction(ref _feedbackApplyCts, async () =>
+        {
+            if (_pendingFeedbackStrengths is not { } pendingStrengths)
+            {
+                return;
+            }
+
+            _pendingFeedbackStrengths = null;
+            await CommitFeedbackStrengthsAsync(pendingStrengths);
+        });
+    }
+
+    private void FlushPendingTouchpadChanges()
+    {
+        CancelPendingDebounce(ref _longPressApplyCts);
+        CancelPendingDebounce(ref _pressSensitivityApplyCts);
+        CancelPendingDebounce(ref _feedbackApplyCts);
+
+        if (_pendingLongPressDurationMs is int pendingLongPress)
+        {
+            _pendingLongPressDurationMs = null;
+            CommitLongPressDuration(pendingLongPress);
+        }
+
+        if (_pendingPressThresholds is { } pendingPress)
+        {
+            _pendingPressThresholds = null;
+            _ = CommitPressThresholdsAsync(pendingPress);
+        }
+
+        if (_pendingFeedbackStrengths is { } pendingFeedback)
+        {
+            _pendingFeedbackStrengths = null;
+            _ = CommitFeedbackStrengthsAsync(pendingFeedback);
+        }
+    }
+
+    private void CommitLongPressDuration(int longPressDurationMs)
+    {
+        if (longPressDurationMs == Controller.TouchpadLongPressDurationMs)
         {
             return;
         }
 
-        DebounceTouchpadHardwareAction(ref _feedbackApplyCts, async () =>
+        Controller.ApplyTouchpadPreferences(
+            Controller.TouchpadLightPressThreshold,
+            Controller.TouchpadLightPressReleaseThreshold,
+            Controller.TouchpadDeepPressThreshold,
+            Controller.TouchpadDeepPressReleaseThreshold,
+            longPressDurationMs);
+    }
+
+    private async Task CommitPressThresholdsAsync(TouchpadPressThresholds thresholds)
+    {
+        _inFlightPressThresholds = thresholds;
+        await RunTouchpadHardwareActionAsync(async () =>
         {
-            await RunTouchpadHardwareActionAsync(() => Controller.SetTouchpadHardwareVibrationAsync(
-                strengths.Normal,
-                strengths.DeepPress));
+            try
+            {
+                if (thresholds.LightStart == Controller.TouchpadLightPressThreshold &&
+                    thresholds.LightRelease == Controller.TouchpadLightPressReleaseThreshold &&
+                    thresholds.DeepStart == Controller.TouchpadDeepPressThreshold &&
+                    thresholds.DeepRelease == Controller.TouchpadDeepPressReleaseThreshold)
+                {
+                    return;
+                }
+
+                await Controller.SetTouchpadHardwarePressAsync(
+                    thresholds.LightStart,
+                    thresholds.LightRelease,
+                    thresholds.DeepStart,
+                    thresholds.DeepRelease);
+            }
+            finally
+            {
+                if (_inFlightPressThresholds == thresholds)
+                {
+                    _inFlightPressThresholds = null;
+                }
+            }
+        });
+    }
+
+    private async Task CommitFeedbackStrengthsAsync(TouchpadFeedbackStrengths strengths)
+    {
+        _inFlightFeedbackStrengths = strengths;
+        await RunTouchpadHardwareActionAsync(async () =>
+        {
+            try
+            {
+                if (strengths.Normal == Controller.TouchpadFeedbackStrength &&
+                    strengths.DeepPress == Controller.TouchpadDeepPressFeedbackStrength)
+                {
+                    return;
+                }
+
+                await Controller.SetTouchpadHardwareVibrationAsync(
+                    strengths.Normal,
+                    strengths.DeepPress);
+            }
+            finally
+            {
+                if (_inFlightFeedbackStrengths == strengths)
+                {
+                    _inFlightFeedbackStrengths = null;
+                }
+            }
         });
     }
 
@@ -339,6 +468,11 @@ public sealed partial class TouchpadPage : Page
 
         DispatcherQueue.TryEnqueue(() =>
         {
+            if (!_isPageLoaded)
+            {
+                return;
+            }
+
             if (e.PropertyName == nameof(MeowBoxController.Touchpad))
             {
                 UnsubscribeTouchpadActionEditors();
@@ -357,20 +491,26 @@ public sealed partial class TouchpadPage : Page
 
     private void SyncTouchpadPreferenceControls()
     {
+        var lightPressThreshold = _pendingPressThresholds?.LightStart ?? Controller.TouchpadLightPressThreshold;
+        var deepPressThreshold = _pendingPressThresholds?.DeepStart ?? Controller.TouchpadDeepPressThreshold;
+        var feedbackStrength = _pendingFeedbackStrengths?.Normal ?? Controller.TouchpadFeedbackStrength;
+        var deepFeedbackStrength = _pendingFeedbackStrengths?.DeepPress ?? Controller.TouchpadDeepPressFeedbackStrength;
+        var longPressDurationMs = _pendingLongPressDurationMs ?? Controller.TouchpadLongPressDurationMs;
+
         _touchpadPreferencesLoading = true;
-        SetSelectedIntValue(TouchpadLightPressThresholdComboBox, Controller.TouchpadLightPressThreshold);
-        if (Controller.TouchpadDeepPressThreshold >= TouchpadHardwareSettings.DeepPressNeverThreshold)
+        SetSelectedIntValue(TouchpadLightPressThresholdComboBox, lightPressThreshold);
+        if (deepPressThreshold >= TouchpadHardwareSettings.DeepPressNeverThreshold)
         {
             SetSelectedNever(TouchpadDeepPressThresholdComboBox);
         }
         else
         {
-            SetSelectedIntValue(TouchpadDeepPressThresholdComboBox, Controller.TouchpadDeepPressThreshold);
+            SetSelectedIntValue(TouchpadDeepPressThresholdComboBox, deepPressThreshold);
         }
 
-        SetSelectedIntValue(TouchpadFeedbackStrengthComboBox, Controller.TouchpadFeedbackStrength);
-        SetSelectedIntValue(TouchpadDeepPressFeedbackStrengthComboBox, Controller.TouchpadDeepPressFeedbackStrength);
-        SetSelectedIntValue(TouchpadLongPressComboBox, Controller.TouchpadLongPressDurationMs);
+        SetSelectedIntValue(TouchpadFeedbackStrengthComboBox, feedbackStrength);
+        SetSelectedIntValue(TouchpadDeepPressFeedbackStrengthComboBox, deepFeedbackStrength);
+        SetSelectedIntValue(TouchpadLongPressComboBox, longPressDurationMs);
         _touchpadPreferencesLoading = false;
     }
 
@@ -429,71 +569,89 @@ public sealed partial class TouchpadPage : Page
         }
     }
 
-    private void DebounceTouchpadHardwareAction(ref CancellationTokenSource? cts, Func<Task> action)
+    private static void CancelPendingDebounce(ref CancellationTokenSource? cts)
     {
-        cts?.Cancel();
-        cts = new CancellationTokenSource();
-        var token = cts.Token;
-        _ = Task.Run(async () =>
+        if (cts is null)
         {
-            try
-            {
-                await Task.Delay(180, token);
-                if (token.IsCancellationRequested)
-                {
-                    return;
-                }
+            return;
+        }
 
-                await InvokeOnUiThreadAsync(action);
-            }
-            catch (OperationCanceledException)
+        var previous = cts;
+        cts = null;
+        previous.Cancel();
+    }
+
+    private void ScheduleDebouncedTouchpadAction(ref CancellationTokenSource? cts, Func<Task> action)
+    {
+        CancelPendingDebounce(ref cts);
+        var nextCts = new CancellationTokenSource();
+        cts = nextCts;
+        _ = RunDebouncedTouchpadActionAsync(nextCts, action);
+    }
+
+    private async Task RunDebouncedTouchpadActionAsync(CancellationTokenSource cts, Func<Task> action)
+    {
+        var token = cts.Token;
+        try
+        {
+            await Task.Delay(180, token);
+            if (token.IsCancellationRequested || !_isPageLoaded)
             {
+                return;
             }
-        });
+
+            await action();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            if (ReferenceEquals(_longPressApplyCts, cts))
+            {
+                _longPressApplyCts = null;
+            }
+            else if (ReferenceEquals(_pressSensitivityApplyCts, cts))
+            {
+                _pressSensitivityApplyCts = null;
+            }
+            else if (ReferenceEquals(_feedbackApplyCts, cts))
+            {
+                _feedbackApplyCts = null;
+            }
+
+            cts.Dispose();
+        }
     }
 
     private async Task RunTouchpadHardwareActionAsync(Func<Task> action)
     {
-        await _touchpadHardwareGate.WaitAsync();
+        await TouchpadHardwareGate.WaitAsync();
         try
         {
             await action();
         }
         catch (Exception exception)
         {
-            SyncTouchpadPreferenceControls();
-            await ShowTouchpadErrorAsync(exception.Message);
+            if (_isPageLoaded)
+            {
+                SyncTouchpadPreferenceControls();
+                await ShowTouchpadErrorAsync(exception.Message);
+            }
         }
         finally
         {
-            _touchpadHardwareGate.Release();
+            TouchpadHardwareGate.Release();
         }
-    }
-
-    private Task InvokeOnUiThreadAsync(Func<Task> action)
-    {
-        var completionSource = new TaskCompletionSource<object?>();
-        if (!DispatcherQueue.TryEnqueue(async () =>
-            {
-                try
-                {
-                    await action();
-                    completionSource.TrySetResult(null);
-                }
-                catch (Exception exception)
-                {
-                    completionSource.TrySetException(exception);
-                }
-            }))
-        {
-            completionSource.TrySetException(new InvalidOperationException(ResourceStringService.GetString("Error.UIThread", "Could not switch to the UI thread.")));
-        }
-
-        return completionSource.Task;
     }
 
     private async Task ShowTouchpadErrorAsync(string message)
     {
+        if (!_isPageLoaded || Content?.XamlRoot is null)
+        {
+            return;
+        }
+
         await ActionEditorDialogService.ShowMessageAsync(
             Content.XamlRoot,
             ResourceStringService.GetString("Touchpad.SettingsFailed.Title", "Touchpad settings failed"),

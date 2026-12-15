@@ -45,8 +45,8 @@
         </Style>
 
         <Style x:Key="CycleMoveIconButtonStyle" TargetType="Button">
-            <Setter Property="Width" Value="24" />
-            <Setter Property="Height" Value="26" />
+            <Setter Property="Width" Value="20" />
+            <Setter Property="Height" Value="24" />
             <Setter Property="MinWidth" Value="0" />
             <Setter Property="MinHeight" Value="0" />
             <Setter Property="Padding" Value="0" />
@@ -411,6 +411,10 @@
                                 Margin="0,4,0,0"
                                 HorizontalAlignment="Stretch"
                                 ColumnSpacing="0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
