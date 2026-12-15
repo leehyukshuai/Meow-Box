@@ -1152,8 +1152,11 @@
   <data name="SettingsItem.Content" xml:space="preserve">
     <value>Settings</value>
   </data>
-  <data name="ChargeStartupResetLabelTextBlock.Text" xml:space="preserve">
-    <value>Restore charge limit to 100% on next startup</value>
+  <data name="PersistChargeLimitLabel.Text" xml:space="preserve">
+    <value>Persist charge limit</value>
+  </data>
+  <data name="PersistChargeLimitDescription.Text" xml:space="preserve">
+    <value>Keep the current charge limit after restart instead of resetting to 100%.</value>
   </data>
   <data name="MappingEnabledToggleSwitch.Header" xml:space="preserve">
     <value>Enabled</value>
@@ -1409,7 +1412,7 @@
   <data name="PerformanceBatteryInfoBar.Message" xml:space="preserve"><value>Other performance modes are unavailable while Power Saver is on. Exit Power Saver to change modes.</value></data>
   <data name="Battery.Performance.Battery" xml:space="preserve"><value>Power Saver</value></data>
   <data name="SyncWindowsEnergySaverLabel.Text" xml:space="preserve"><value>Sync Windows Energy Saver</value></data>
-  <data name="SyncWindowsEnergySaverDescription.Text" xml:space="preserve"><value>Turn Windows Energy Saver on and off with this mode.</value></data>
+  <data name="SyncWindowsEnergySaverDescription.Text" xml:space="preserve"><value>Turn Windows Energy Saver on or off together with Power Saver.</value></data>
   <data name="Battery.Error.EnergySaver" xml:space="preserve"><value>Windows could not switch Energy Saver.</value></data>
   <!-- Lane D -->
   <data name="ShortcutRecorder.Placeholder" xml:space="preserve"><value>Click to record shortcut</value></data>
@@ -1425,6 +1428,5 @@
   <data name="ActionPicker.CountFormat" xml:space="preserve"><value>{0} actions</value></data>
   <data name="AppPicker.TotalCountFormat" xml:space="preserve"><value>{0} apps</value></data>
   <data name="ActionPicker.FilteredCountFormat" xml:space="preserve"><value>{0} / {1}</value></data>
-  <data name="Battery.EnergySaver.Active" xml:space="preserve"><value>Power Saver on</value></data>
   <data name="Battery.EnergySaver.Exit" xml:space="preserve"><value>Exit Power Saver</value></data>
 </root>

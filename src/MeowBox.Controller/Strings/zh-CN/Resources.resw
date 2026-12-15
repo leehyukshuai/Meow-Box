@@ -1152,8 +1152,11 @@
   <data name="SettingsItem.Content" xml:space="preserve">
     <value>设置</value>
   </data>
-  <data name="ChargeStartupResetLabelTextBlock.Text" xml:space="preserve">
-    <value>下次开机时自动恢复充电上限为 100%</value>
+  <data name="PersistChargeLimitLabel.Text" xml:space="preserve">
+    <value>持久设置充电上限</value>
+  </data>
+  <data name="PersistChargeLimitDescription.Text" xml:space="preserve">
+    <value>下次开机时保持当前充电上限，不自动恢复为 100%。</value>
   </data>
   <data name="MappingEnabledToggleSwitch.Header" xml:space="preserve">
     <value>启用</value>
@@ -1408,8 +1411,8 @@
   <!-- Lane B -->
   <data name="PerformanceBatteryInfoBar.Message" xml:space="preserve"><value>在使用省电模式时，无法调整其他性能模式，退出省电模式后才可以进行调节。</value></data>
   <data name="Battery.Performance.Battery" xml:space="preserve"><value>省电</value></data>
-  <data name="SyncWindowsEnergySaverLabel.Text" xml:space="preserve"><value>进入省电模式时同步开启 Windows 节能</value></data>
-  <data name="SyncWindowsEnergySaverDescription.Text" xml:space="preserve"><value>退出省电模式时，也会同步关闭 Windows 节能。</value></data>
+  <data name="SyncWindowsEnergySaverLabel.Text" xml:space="preserve"><value>同步 Windows 节能模式</value></data>
+  <data name="SyncWindowsEnergySaverDescription.Text" xml:space="preserve"><value>进入或退出省电模式时，同步开启或关闭 Windows 节能模式。</value></data>
   <data name="Battery.Error.EnergySaver" xml:space="preserve"><value>无法切换 Windows 节能模式。</value></data>
   <!-- Lane D -->
   <data name="ShortcutRecorder.Placeholder" xml:space="preserve"><value>点击录制快捷键</value></data>
@@ -1425,6 +1428,5 @@
   <data name="ActionPicker.CountFormat" xml:space="preserve"><value>共 {0} 项</value></data>
   <data name="AppPicker.TotalCountFormat" xml:space="preserve"><value>共 {0} 项</value></data>
   <data name="ActionPicker.FilteredCountFormat" xml:space="preserve"><value>{0} / {1}</value></data>
-  <data name="Battery.EnergySaver.Active" xml:space="preserve"><value>省电模式已开启</value></data>
   <data name="Battery.EnergySaver.Exit" xml:space="preserve"><value>退出省电模式</value></data>
 </root>

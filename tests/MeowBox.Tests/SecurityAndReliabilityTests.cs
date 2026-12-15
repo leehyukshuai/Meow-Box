@@ -560,6 +560,46 @@ public sealed class SecurityAndReliabilityTests
 
     #region P2 #6: Cold Boot vs Sleep/Hibernate Resume Charge Limit Policy
 
+    [Theory]
+    [InlineData(true, false, 80)]
+    [InlineData(false, true, 100)]
+    public async Task PersistChargeLimitOnlyControlsColdBoot(bool isOn, bool reset, int expectedLimit)
+    {
+        var tempDir = CreateTempDirectory();
+        try
+        {
+            var config = new AppConfigService(tempDir);
+            Assert.False(config.Load().Preferences.ResetChargeLimitToFullOnStartup);
+            config.Update(c =>
+            {
+                c.Preferences.PreferredChargeLimitPercent = 80;
+                c.Preferences.ResetChargeLimitToFullOnStartup = !isOn;
+            });
+            var preferences = config.Load().Preferences;
+            Assert.Equal(reset, preferences.ResetChargeLimitToFullOnStartup);
+            Assert.Equal(isOn, !preferences.ResetChargeLimitToFullOnStartup);
+
+            var store = new WorkerRuntimeStateStore(tempDir);
+            store.ObserveBoot("boot:1");
+            var hardware = 60;
+            var coordinator = new BatteryStartupResumeCoordinator(
+                () => hardware, limit => hardware = limit, () => "boot:2", store, settleDelayMs: 0);
+            coordinator.SyncConfiguredChargeLimit(preferences.PreferredChargeLimitPercent);
+            var result = await coordinator.HandleColdBootStartupAsync(preferences.ResetChargeLimitToFullOnStartup);
+            Assert.Equal(reset, result.ColdBootResetExecuted);
+            Assert.Equal(expectedLimit, hardware);
+
+            coordinator.ApplyManualChargeLimit(90);
+            hardware = 100;
+            await coordinator.HandleSystemResumeAsync();
+            Assert.Equal(90, hardware);
+        }
+        finally
+        {
+            TryDeleteDirectory(tempDir);
+        }
+    }
+
     [Fact]
     public async Task ColdBootStartup_WithResetEnabled_ResetsTo100Once_AndDoesNotRepeatOnSameBootRestart()
     {

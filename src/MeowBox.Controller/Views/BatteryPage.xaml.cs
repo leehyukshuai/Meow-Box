@@ -22,7 +22,7 @@ public sealed partial class BatteryPage : Page
 {
     private static readonly Windows.UI.Color EnergySaverAccent = ColorHelper.FromArgb(255, 68, 178, 134);
     private const double CompactOverviewThresholdDip = 600d;
-    private const string PerformanceCatLightFill = "#465972";
+    private const string PerformanceCatLightFill = "#665B4D";
     private const string PerformanceCatDarkFill = "#D8E0EA";
     private const double PerformanceCatLightOpacity = 0.24;
     private const double PerformanceCatDarkOpacity = 0.42;
@@ -307,7 +307,6 @@ public sealed partial class BatteryPage : Page
         BatterySaverPillNever.Content = BatteryControlCatalog.GetEnergySaverThresholdLabel(BatteryControlCatalog.AutoSwitchNeverThreshold);
         BatterySaverPillAlways.Content = BatteryControlCatalog.GetEnergySaverThresholdLabel(BatteryControlCatalog.AutoSwitchAlwaysThreshold);
 
-        SaverActiveLabel.Text = ResourceStringService.GetString("Battery.EnergySaver.Active", "Power Saver on");
         PerformanceSilentButton.Content = CreatePerformanceModeButtonContent(
             ResourceStringService.GetString("PerformanceSilentInfoBar.Title", "Silent mode"),
             "\uE708");
@@ -348,7 +347,6 @@ public sealed partial class BatteryPage : Page
             button.IsEnabled = controlsEnabled && !saving;
         }
 
-        SaverActiveBadge.Visibility = saving ? Visibility.Visible : Visibility.Collapsed;
         BatterySaverButton.Content = saving
             ? ResourceStringService.GetString("Battery.EnergySaver.Exit", "Exit Power Saver")
             : ResourceStringService.GetString("Battery.EnergySaver.Enter", "Enter Power Saver");
@@ -361,12 +359,12 @@ public sealed partial class BatteryPage : Page
             : BatteryControlCatalog.Smart);
         SyncBatterySaverThresholdPillsUi(Controller.SwitchToBatteryModeOnDcThresholdPercent, !Controller.BatteryControlBusy);
         SyncChargeLimitPillsUi(_requestedChargeLimitPercent ?? Controller.CurrentChargeLimitPercent, controlsEnabled);
-        ChargeStartupApplyToggleSwitch.IsOn = Controller.ResetChargeLimitToFullOnStartup;
+        PersistChargeLimitToggle.IsOn = !Controller.ResetChargeLimitToFullOnStartup;
+        PersistChargeLimitToggle.IsEnabled = !Controller.BatteryControlBusy;
 
         SyncPerformanceCycleStripUi(animateChanges: false);
         PerformanceCycleSettingsPanel.IsHitTestVisible = !Controller.BatteryControlBusy;
         PerformanceCycleSettingsPanel.Opacity = Controller.BatteryControlBusy ? 0.6 : 1;
-        ChargeStartupApplyToggleSwitch.IsEnabled = !Controller.BatteryControlBusy;
 
         _isLoading = false;
     }
@@ -539,14 +537,14 @@ public sealed partial class BatteryPage : Page
         _ = ApplyPendingChargeLimitAsync();
     }
 
-    private void OnChargeStartupApplyToggled(object sender, RoutedEventArgs e)
+    private void OnPersistChargeLimitToggled(object sender, RoutedEventArgs e)
     {
         if (_isLoading)
         {
             return;
         }
 
-        Controller.SetResetChargeLimitToFullOnStartup(ChargeStartupApplyToggleSwitch.IsOn);
+        Controller.SetResetChargeLimitToFullOnStartup(!PersistChargeLimitToggle.IsOn);
     }
 
     private void OnBatterySaverThresholdPillClick(object sender, RoutedEventArgs e)
@@ -642,7 +640,7 @@ public sealed partial class BatteryPage : Page
 
         var arrowBrush = new SolidColorBrush(dark
             ? ColorHelper.FromArgb(165, 195, 202, 213)
-            : ColorHelper.FromArgb(165, 70, 89, 114));
+            : ColorHelper.FromArgb(165, 102, 91, 77));
         for (var i = 0; i < _cycleConnectorIcons.Count; i++)
         {
             _cycleConnectorIcons[i].Foreground = arrowBrush;
@@ -683,14 +681,14 @@ public sealed partial class BatteryPage : Page
         var iconBrush = new SolidColorBrush(accentColor);
         var labelBrush = new SolidColorBrush(dark
             ? ColorHelper.FromArgb(255, 243, 246, 250)
-            : ColorHelper.FromArgb(255, 22, 35, 55));
+            : ColorHelper.FromArgb(255, 38, 32, 25));
         var badgeBgBrush = new SolidColorBrush(ColorHelper.FromArgb(dark ? (byte)48 : (byte)32, accentColor.R, accentColor.G, accentColor.B));
         var badgeFgBrush = new SolidColorBrush(dark
-            ? BlendColor(accentColor, Colors.White, 0.35)
+            ? BlendColor(accentColor, Colors.White, 0.44)
             : BlendColor(accentColor, Colors.Black, 0.28));
         var moveButtonFgBrush = new SolidColorBrush(dark
             ? ColorHelper.FromArgb(210, 195, 202, 213)
-            : ColorHelper.FromArgb(210, 70, 89, 114));
+            : ColorHelper.FromArgb(210, 102, 91, 77));
 
         var card = new Border
         {
@@ -701,7 +699,7 @@ public sealed partial class BatteryPage : Page
             BorderThickness = new Thickness(1),
             Background = cardBgBrush,
             BorderBrush = cardBorderBrush,
-            Opacity = item.IsIncluded ? 1.0 : 0.58,
+            Opacity = item.IsIncluded ? 1.0 : 0.88,
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
         ElementCompositionPreview.SetIsTranslationEnabled(card, true);
@@ -846,35 +844,30 @@ public sealed partial class BatteryPage : Page
         bool animate)
     {
         var accentColor = GetPerformanceModeAccentColor(item.Key);
-        var primaryTextColor = dark
-            ? ColorHelper.FromArgb(255, 243, 246, 250)
-            : ColorHelper.FromArgb(255, 22, 35, 55);
         var mutedTextColor = dark
-            ? ColorHelper.FromArgb(185, 195, 202, 213)
-            : ColorHelper.FromArgb(185, 70, 89, 114);
+            ? ColorHelper.FromArgb(255, 195, 202, 213)
+            : ColorHelper.FromArgb(255, 102, 91, 77);
 
         Windows.UI.Color targetBg;
         Windows.UI.Color targetBorder;
         if (item.IsIncluded)
         {
-            var bgAlpha = isDefault ? (dark ? (byte)38 : (byte)26) : (dark ? (byte)22 : (byte)16);
-            var borderAlpha = isDefault ? (dark ? (byte)165 : (byte)145) : (dark ? (byte)105 : (byte)95);
-            targetBg = ColorHelper.FromArgb(bgAlpha, accentColor.R, accentColor.G, accentColor.B);
-            targetBorder = ColorHelper.FromArgb(borderAlpha, accentColor.R, accentColor.G, accentColor.B);
+            targetBg = ModeBackground(accentColor, dark, isDefault);
+            targetBorder = isDefault ? accentColor : ColorHelper.FromArgb(195, accentColor.R, accentColor.G, accentColor.B);
         }
         else
         {
             targetBg = dark
                 ? ColorHelper.FromArgb(78, 32, 37, 45)
-                : ColorHelper.FromArgb(115, 229, 238, 249);
+                : ColorHelper.FromArgb(160, 241, 233, 216);
             targetBorder = dark
                 ? ColorHelper.FromArgb(85, 92, 102, 118)
-                : ColorHelper.FromArgb(120, 160, 181, 207);
+                : ColorHelper.FromArgb(200, 207, 192, 166);
         }
 
-        var targetOpacity = item.IsIncluded ? 1.0 : 0.58;
-        var targetIconColor = item.IsIncluded ? accentColor : mutedTextColor;
-        var targetLabelColor = item.IsIncluded ? primaryTextColor : mutedTextColor;
+        var targetOpacity = item.IsIncluded ? 1.0 : 0.88;
+        var targetIconColor = accentColor;
+        var targetLabelColor = item.IsIncluded ? ModeText(accentColor, dark) : mutedTextColor;
 
         // Only mutate properties that actually changed so untouched cards never flicker!
         if (slot.IncludeCheckBox.IsChecked != item.IsIncluded)
@@ -897,11 +890,11 @@ public sealed partial class BatteryPage : Page
         slot.DefaultBadgeText.Text = ResourceStringService.GetString("Battery.Cycle.DefaultBadge", "Default");
         slot.BadgeBgBrush.Color = ColorHelper.FromArgb(dark ? (byte)48 : (byte)32, accentColor.R, accentColor.G, accentColor.B);
         slot.BadgeFgBrush.Color = dark
-            ? BlendColor(accentColor, Colors.White, 0.35)
+            ? BlendColor(accentColor, Colors.White, 0.44)
             : BlendColor(accentColor, Colors.Black, 0.28);
         slot.MoveButtonFgBrush.Color = dark
             ? ColorHelper.FromArgb(210, 195, 202, 213)
-            : ColorHelper.FromArgb(210, 70, 89, 114);
+            : ColorHelper.FromArgb(210, 102, 91, 77);
 
         slot.MoveLeftButton.IsEnabled = item.CanMoveUp;
         slot.MoveLeftButton.Opacity = item.CanMoveUp ? 1.0 : 0.28;
@@ -1301,15 +1294,17 @@ public sealed partial class BatteryPage : Page
 
     private void SyncBatterySaverThresholdPillsUi(int thresholdPercent, bool enabled)
     {
-        var accent = EnergySaverAccent;
+        var neverAccent = ActualTheme == ElementTheme.Dark
+            ? ColorHelper.FromArgb(255, 92, 146, 220)
+            : ColorHelper.FromArgb(255, 147, 91, 50);
         foreach (var button in _batterySaverPillButtons)
         {
             var value = ParseIntTag(button.Tag, BatteryControlCatalog.AutoSwitchNeverThreshold);
             var selected = value == thresholdPercent;
             button.IsEnabled = enabled;
             var pillAccent = value == BatteryControlCatalog.AutoSwitchNeverThreshold
-                ? ColorHelper.FromArgb(255, 92, 146, 220)
-                : accent;
+                ? neverAccent
+                : EnergySaverAccent;
             ApplySegmentedPillVisualState(button, selected, enabled, pillAccent);
         }
 
@@ -1319,7 +1314,9 @@ public sealed partial class BatteryPage : Page
     private void SyncChargeLimitPillsUi(int chargeLimitPercent, bool enabled)
     {
         var normalized = BatteryControlCatalog.NormalizeChargeLimitPercent(chargeLimitPercent);
-        var accent = ColorHelper.FromArgb(255, 72, 148, 232);
+        var accent = ActualTheme == ElementTheme.Dark
+            ? ColorHelper.FromArgb(255, 72, 148, 232)
+            : ColorHelper.FromArgb(255, 147, 91, 50);
         var matchedPreset = false;
 
         foreach (var button in _chargeLimitPillButtons)
@@ -1367,7 +1364,7 @@ public sealed partial class BatteryPage : Page
             button.BorderBrush = new SolidColorBrush(Colors.Transparent);
             button.Foreground = new SolidColorBrush(dark
                 ? ColorHelper.FromArgb(215, 204, 212, 224)
-                : ColorHelper.FromArgb(220, 70, 89, 114));
+                : ColorHelper.FromArgb(220, 102, 91, 77));
             button.FontWeight = FontWeights.Normal;
         }
 
@@ -1461,8 +1458,8 @@ public sealed partial class BatteryPage : Page
         button.BorderThickness = new Thickness(1);
         if (selected && enabled)
         {
-            button.BorderBrush = new SolidColorBrush(ColorHelper.FromArgb(dark ? (byte)165 : (byte)145, accentColor.R, accentColor.G, accentColor.B));
-            button.Background = new SolidColorBrush(ColorHelper.FromArgb(dark ? (byte)30 : (byte)24, accentColor.R, accentColor.G, accentColor.B));
+            button.BorderBrush = new SolidColorBrush(accentColor);
+            button.Background = new SolidColorBrush(ModeBackground(accentColor, dark, true));
         }
         else
         {
@@ -1488,10 +1485,10 @@ public sealed partial class BatteryPage : Page
         {
             var normalBrush = new SolidColorBrush(dark
                 ? ColorHelper.FromArgb(255, 243, 246, 250)
-                : ColorHelper.FromArgb(255, 22, 35, 55));
+                : ColorHelper.FromArgb(255, 38, 32, 25));
             var disabledBrush = new SolidColorBrush(dark
                 ? ColorHelper.FromArgb(140, 195, 202, 213)
-                : ColorHelper.FromArgb(140, 70, 89, 114));
+                : ColorHelper.FromArgb(140, 102, 91, 77));
 
             foreach (var child in body.Children)
             {
@@ -1499,38 +1496,39 @@ public sealed partial class BatteryPage : Page
                 {
                     case TextBlock textBlock:
                         textBlock.FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal;
-                        textBlock.Foreground = enabled ? normalBrush : disabledBrush;
+                        textBlock.Foreground = !enabled ? disabledBrush
+                            : selected ? new SolidColorBrush(ModeText(accentColor, dark)) : normalBrush;
                         break;
                     case FontIcon icon:
-                        icon.Foreground = !enabled
-                            ? disabledBrush
-                            : selected
-                            ? new SolidColorBrush(accentColor)
-                            : normalBrush;
+                        icon.Foreground = enabled ? new SolidColorBrush(accentColor) : disabledBrush;
                         break;
                 }
             }
         }
     }
 
+    private static Windows.UI.Color ModeBackground(Windows.UI.Color accent, bool dark, bool emphasized) =>
+        dark
+            ? BlendColor(ColorHelper.FromArgb(255, 26, 35, 49), accent, emphasized ? 0.23 : 0.16)
+            : BlendColor(Colors.White, accent, emphasized ? 0.19 : 0.13);
+
+    private static Windows.UI.Color ModeText(Windows.UI.Color accent, bool dark) =>
+        dark ? BlendColor(accent, Colors.White, 0.28) : BlendColor(accent, Colors.Black, 0.26);
+
     private Windows.UI.Color GetPerformanceModeAccentColor(string? modeKey)
     {
-        var normalized = BatteryControlCatalog.NormalizeSelectedPerformanceModeKey(modeKey);
-        if (ActualTheme == ElementTheme.Light)
+        var dark = ActualTheme == ElementTheme.Dark;
+        return BatteryControlCatalog.NormalizeSelectedPerformanceModeKey(modeKey) switch
         {
-            return normalized switch
-            {
-                BatteryControlCatalog.Silent => ColorHelper.FromArgb(255, 21, 110, 183),
-                BatteryControlCatalog.Extreme => ColorHelper.FromArgb(255, 77, 89, 178),
-                _ => ColorHelper.FromArgb(255, 10, 120, 149)
-            };
-        }
-
-        return normalized switch
-        {
-            var key when string.Equals(key, BatteryControlCatalog.Silent, StringComparison.OrdinalIgnoreCase) => ColorHelper.FromArgb(255, 92, 146, 220),
-            var key when string.Equals(key, BatteryControlCatalog.Extreme, StringComparison.OrdinalIgnoreCase) => ColorHelper.FromArgb(255, 217, 146, 78),
-            _ => ColorHelper.FromArgb(255, 88, 166, 103)
+            BatteryControlCatalog.Silent => dark
+                ? ColorHelper.FromArgb(255, 110, 179, 255)
+                : ColorHelper.FromArgb(255, 37, 99, 235),
+            BatteryControlCatalog.Extreme => dark
+                ? ColorHelper.FromArgb(255, 255, 157, 91)
+                : ColorHelper.FromArgb(255, 220, 76, 24),
+            _ => dark
+                ? ColorHelper.FromArgb(255, 81, 218, 143)
+                : ColorHelper.FromArgb(255, 21, 128, 61)
         };
     }
 

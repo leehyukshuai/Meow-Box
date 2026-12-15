@@ -73,7 +73,7 @@ public sealed class LocalizationParityTests
             Assert.Equal(chinese ? "省电模式" : "Power Saver", labels["Osd.Title.PerformanceBatterySaver"]);
             Assert.Equal(chinese ? "省电" : "Power Saver", labels["Battery.Performance.Battery"]);
             Assert.Equal(chinese ? "退出省电模式" : "Exit Power Saver", labels["Battery.EnergySaver.Exit"]);
-            Assert.Equal(chinese ? "省电模式已开启" : "Power Saver on", labels["Battery.EnergySaver.Active"]);
+            Assert.DoesNotContain("Battery.EnergySaver.Active", labels.Keys);
             if (chinese)
             {
                 Assert.Equal("在使用省电模式时，无法调整其他性能模式，退出省电模式后才可以进行调节。",
@@ -95,8 +95,13 @@ public sealed class LocalizationParityTests
             Assert.Equal(chinese ? "智能充电" : "Smart Charging", labels["Tray.Menu.Charging"]);
             Assert.Equal(chinese ? "退出服务" : "Exit Service", labels["Tray.Menu.ExitService"]);
             Assert.Equal(chinese ? "循环顺序" : "Cycle order", labels["PerformanceCycleTitleTextBlock.Text"]);
-            Assert.Equal(chinese ? "进入省电模式时同步开启 Windows 节能" : "Sync Windows Energy Saver",
+            Assert.Equal(chinese ? "同步 Windows 节能模式" : "Sync Windows Energy Saver",
                 labels["SyncWindowsEnergySaverLabel.Text"]);
+            Assert.Equal(chinese ? "进入或退出省电模式时，同步开启或关闭 Windows 节能模式。" :
+                "Turn Windows Energy Saver on or off together with Power Saver.", labels["SyncWindowsEnergySaverDescription.Text"]);
+            Assert.Equal(chinese ? "持久设置充电上限" : "Persist charge limit", labels["PersistChargeLimitLabel.Text"]);
+            Assert.Equal(chinese ? "下次开机时保持当前充电上限，不自动恢复为 100%。" :
+                "Keep the current charge limit after restart instead of resetting to 100%.", labels["PersistChargeLimitDescription.Text"]);
             Assert.All(labels.Values, value => Assert.DoesNotMatch(@"(?i)自动节能|battery[ -]saver|fn\s*\+\s*k", value));
         }
     }

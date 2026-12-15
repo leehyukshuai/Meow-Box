@@ -306,16 +306,8 @@
                             <TextBlock x:Uid="BatterySaverCardSubtitleText"
                                 Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="WrapWholeWords" />
                         </StackPanel>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal"
-                            Spacing="8" VerticalAlignment="Center">
-                            <Border x:Name="SaverActiveBadge" Visibility="Collapsed" Background="{ThemeResource ControlFillColorDefaultBrush}"
-                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
-                                CornerRadius="14" Padding="10,4" VerticalAlignment="Center">
-                                <TextBlock x:Name="SaverActiveLabel" FontSize="12" FontWeight="SemiBold" />
-                            </Border>
-                            <Button x:Name="BatterySaverButton" Click="OnBatterySaverClick"
-                                AutomationProperties.AutomationId="BatterySaverButton" Padding="10,4" />
-                        </StackPanel>
+                        <Button x:Name="BatterySaverButton" Grid.Column="1" VerticalAlignment="Center"
+                            Click="OnBatterySaverClick" AutomationProperties.AutomationId="BatterySaverButton" Padding="10,4" />
                     </Grid>
 
                     <Border
@@ -460,7 +452,7 @@
                             <TextBlock x:Name="SyncWindowsEnergySaverLabel" x:Uid="SyncWindowsEnergySaverLabel"
                                 Style="{StaticResource CardTitleTextBlockStyle}" Text="Sync Windows Energy Saver" TextWrapping="WrapWholeWords" />
                             <TextBlock x:Uid="SyncWindowsEnergySaverDescription"
-                                Style="{StaticResource CaptionTextBlockStyle}" Text="Turn Windows Energy Saver on and off with this mode." TextWrapping="WrapWholeWords" />
+                                Style="{StaticResource CaptionTextBlockStyle}" Text="Turn Windows Energy Saver on or off together with Power Saver." TextWrapping="WrapWholeWords" />
                         </StackPanel>
                         <ToggleSwitch x:Name="SyncWindowsEnergySaverToggle" Grid.Column="1"
                             Style="{StaticResource AlignedToggleSwitchStyle}"
@@ -611,33 +603,22 @@
                         </Grid>
                     </Border>
 
-                    <Border
-                        Style="{StaticResource FlatPanelStyle}"
-                        Padding="0,12,0,0">
-                        <Grid ColumnSpacing="12" MinHeight="32">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-
-                            <TextBlock
-                                x:Uid="ChargeStartupResetLabelTextBlock"
-                                x:Name="ChargeStartupResetLabelTextBlock"
-                                Style="{StaticResource CardTitleTextBlockStyle}"
-                                Text="Restore charge limit to 100% on next startup"
-                                TextWrapping="WrapWholeWords"
-                                VerticalAlignment="Center" />
-                            <ToggleSwitch
-                                x:Name="ChargeStartupApplyToggleSwitch"
-                                MinHeight="32"
-                                Height="32"
-                                Style="{StaticResource AlignedToggleSwitchStyle}"
-                                AutomationProperties.LabeledBy="{Binding ElementName=ChargeStartupResetLabelTextBlock}"
-                                Grid.Column="1"
-                                Toggled="OnChargeStartupApplyToggled"
-                                VerticalAlignment="Center" />
-                        </Grid>
-                    </Border>
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="3" VerticalAlignment="Center">
+                            <TextBlock x:Name="PersistChargeLimitLabel" x:Uid="PersistChargeLimitLabel"
+                                Style="{StaticResource CardTitleTextBlockStyle}" Text="Persist charge limit" TextWrapping="WrapWholeWords" />
+                            <TextBlock x:Uid="PersistChargeLimitDescription"
+                                Style="{StaticResource CaptionTextBlockStyle}" Text="Keep the current charge limit after restart instead of resetting to 100%." TextWrapping="WrapWholeWords" />
+                        </StackPanel>
+                        <ToggleSwitch x:Name="PersistChargeLimitToggle" Grid.Column="1"
+                            Style="{StaticResource AlignedToggleSwitchStyle}"
+                            AutomationProperties.LabeledBy="{Binding ElementName=PersistChargeLimitLabel}"
+                            Toggled="OnPersistChargeLimitToggled" VerticalAlignment="Center" />
+                    </Grid>
                 </StackPanel>
             </Border>
         </StackPanel>

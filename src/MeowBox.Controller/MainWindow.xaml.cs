@@ -32,6 +32,7 @@ public sealed partial class MainWindow : Window
     private const double CompactStatusBadgeWidthDip = 30d;
     private const double WideServiceButtonWidthDip = 108d;
     private const double CompactServiceButtonWidthDip = 34d;
+    private const int DwmwaCloak = 13;
     private const int DwmwaUseImmersiveDarkMode = 20;
     private const int SwRestore = 9;
     private const uint SwpNoMove = 0x0002;
@@ -56,6 +57,7 @@ public sealed partial class MainWindow : Window
     private IntPtr _windowHandle;
     private string _currentNavKey = "keyboard";
     private bool _micaSupported;
+    private DispatcherTimer? _firstFrameTimeout;
 
     public MainWindow()
     {
@@ -70,6 +72,7 @@ public sealed partial class MainWindow : Window
             ["settings"] = (NavSettingsButton, NavSettingsLabel, NavSettingsIndicator)
         };
 
+        Controller.Initialize(this);
         ApplyLocalizedShellText();
         ConfigureBackdrop();
         ConfigureWindowChrome();
@@ -84,6 +87,44 @@ public sealed partial class MainWindow : Window
         ServiceControlsPanel.SizeChanged += OnTitleBarLayoutChanged;
         SizeChanged += OnWindowSizeChanged;
         Closed += OnWindowClosed;
+
+        var cloak = 1;
+        if (DwmSetWindowAttribute(_windowHandle, DwmwaCloak, ref cloak, sizeof(int)) == 0)
+        {
+            RootGrid.Loaded += OnFirstLoad;
+            _firstFrameTimeout = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+            _firstFrameTimeout.Tick += RevealWindow;
+            _firstFrameTimeout.Start();
+        }
+    }
+
+    private void OnFirstLoad(object sender, RoutedEventArgs args)
+    {
+        RootGrid.Loaded -= OnFirstLoad;
+        CompositionTarget.Rendering += OnFirstRendering;
+    }
+
+    private void OnFirstRendering(object? sender, object args)
+    {
+        CompositionTarget.Rendering -= OnFirstRendering;
+        // Rendering fires before the frame is submitted. Reveal on the next dispatcher turn.
+        DispatcherQueue.TryEnqueue(() => RevealWindow(null, EventArgs.Empty));
+    }
+
+    private void RevealWindow(object? sender, object args)
+    {
+        if (_firstFrameTimeout is null)
+        {
+            return;
+        }
+
+        _firstFrameTimeout.Stop();
+        _firstFrameTimeout.Tick -= RevealWindow;
+        _firstFrameTimeout = null;
+        RootGrid.Loaded -= OnFirstLoad;
+        CompositionTarget.Rendering -= OnFirstRendering;
+        var cloak = 0;
+        _ = DwmSetWindowAttribute(_windowHandle, DwmwaCloak, ref cloak, sizeof(int));
     }
 
     public void PresentToFront()
@@ -263,16 +304,16 @@ public sealed partial class MainWindow : Window
         var isDark = RootGrid.ActualTheme == ElementTheme.Dark;
         var activeBg = new SolidColorBrush(isDark
             ? Color.FromArgb(36, 152, 206, 255)
-            : Color.FromArgb(196, 249, 252, 255));
+            : Color.FromArgb(224, 252, 249, 242));
         var activeBorder = new SolidColorBrush(isDark
             ? Color.FromArgb(46, 224, 242, 255)
-            : Color.FromArgb(42, 35, 77, 124));
+            : Color.FromArgb(255, 220, 207, 184));
         var activeFg = new SolidColorBrush(isDark
             ? Color.FromArgb(255, 245, 248, 255)
-            : Color.FromArgb(255, 22, 35, 55));
+            : Color.FromArgb(255, 38, 32, 25));
         var inactiveFg = new SolidColorBrush(isDark
             ? Color.FromArgb(204, 194, 207, 225)
-            : Color.FromArgb(212, 70, 89, 114));
+            : Color.FromArgb(255, 102, 91, 77));
         var transparent = new SolidColorBrush(Colors.Transparent);
 
         foreach (var (key, item) in _navItems)
@@ -301,7 +342,7 @@ public sealed partial class MainWindow : Window
 
         if (_micaSupported)
         {
-            RootGrid.Background = new SolidColorBrush(isDark ? Colors.Transparent : Color.FromArgb(96, 224, 237, 253));
+            RootGrid.Background = new SolidColorBrush(isDark ? Colors.Transparent : Color.FromArgb(138, 245, 235, 215));
         }
         else
         {
@@ -342,12 +383,12 @@ public sealed partial class MainWindow : Window
         }
         else
         {
-            titleBar.ButtonForegroundColor = Color.FromArgb(255, 22, 35, 55);
-            titleBar.ButtonHoverForegroundColor = Color.FromArgb(255, 12, 30, 53);
-            titleBar.ButtonHoverBackgroundColor = Color.FromArgb(24, 36, 66, 104);
-            titleBar.ButtonPressedForegroundColor = Color.FromArgb(255, 70, 89, 114);
-            titleBar.ButtonPressedBackgroundColor = Color.FromArgb(36, 36, 66, 104);
-            titleBar.ButtonInactiveForegroundColor = Color.FromArgb(255, 101, 123, 149);
+            titleBar.ButtonForegroundColor = Color.FromArgb(255, 38, 32, 25);
+            titleBar.ButtonHoverForegroundColor = Color.FromArgb(255, 30, 23, 15);
+            titleBar.ButtonHoverBackgroundColor = Color.FromArgb(24, 89, 63, 37);
+            titleBar.ButtonPressedForegroundColor = Color.FromArgb(255, 102, 91, 77);
+            titleBar.ButtonPressedBackgroundColor = Color.FromArgb(36, 89, 63, 37);
+            titleBar.ButtonInactiveForegroundColor = Color.FromArgb(255, 127, 115, 99);
         }
     }
 
@@ -586,6 +627,7 @@ public sealed partial class MainWindow : Window
 
     private void OnWindowClosed(object sender, WindowEventArgs args)
     {
+        RevealWindow(sender, args);
         Controller.PropertyChanged -= OnControllerPropertyChanged;
         App.ThemeService.ResolvedThemeChanged -= OnResolvedThemeChanged;
         RootGrid.ActualThemeChanged -= OnRootActualThemeChanged;

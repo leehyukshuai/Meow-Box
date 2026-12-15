@@ -122,9 +122,7 @@ public partial class App : Application
                 return;
             }
 
-            App.Controller.Initialize(App.MainWindow);
             _ = App.Controller.GetInstalledAppsAsync();
-            App.MainWindow.PresentToFront();
             if (_pendingWindowActivation)
             {
                 _pendingWindowActivation = false;
