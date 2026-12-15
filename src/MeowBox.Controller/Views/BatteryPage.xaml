@@ -218,6 +218,15 @@
                                             </StackPanel>
                                         </Border>
 
+                                        <Button
+                                            x:Name="ExitBatterySaverButton"
+                                            AutomationProperties.AutomationId="ExitBatterySaverButton"
+                                            Click="OnExitBatterySaverClick"
+                                            HorizontalAlignment="Left"
+                                            Padding="10,4"
+                                            FontSize="13"
+                                            Visibility="Collapsed" />
+
                                         <TextBlock
                                             x:Name="PerformanceModeDescriptionTextBlock"
                                             Style="{StaticResource BodyTextBlockStyle}"
@@ -389,21 +398,22 @@
                         BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                         BorderThickness="1"
                         CornerRadius="10">
-                        <Grid ColumnSpacing="4">
+                        <Grid ColumnSpacing="3">
                             <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" MinWidth="48" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" MinWidth="54" />
                             </Grid.ColumnDefinitions>
 
                             <Button
                                 x:Name="BatterySaverPillNever"
                                 Grid.Column="0"
                                 Height="34"
-                                Padding="6,0"
+                                Padding="2,0"
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Center"
                                 VerticalContentAlignment="Center"
@@ -419,7 +429,7 @@
                                 x:Name="BatterySaverPill20"
                                 Grid.Column="1"
                                 Height="34"
-                                Padding="6,0"
+                                Padding="2,0"
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Center"
                                 VerticalContentAlignment="Center"
@@ -435,7 +445,7 @@
                                 x:Name="BatterySaverPill30"
                                 Grid.Column="2"
                                 Height="34"
-                                Padding="6,0"
+                                Padding="2,0"
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Center"
                                 VerticalContentAlignment="Center"
@@ -451,7 +461,7 @@
                                 x:Name="BatterySaverPill40"
                                 Grid.Column="3"
                                 Height="34"
-                                Padding="6,0"
+                                Padding="2,0"
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Center"
                                 VerticalContentAlignment="Center"
@@ -467,7 +477,7 @@
                                 x:Name="BatterySaverPill50"
                                 Grid.Column="4"
                                 Height="34"
-                                Padding="6,0"
+                                Padding="2,0"
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Center"
                                 VerticalContentAlignment="Center"
@@ -480,10 +490,26 @@
                                 Tag="50"
                                 Content="50%" />
                             <Button
-                                x:Name="BatterySaverPillAlways"
+                                x:Name="BatterySaverPill60"
                                 Grid.Column="5"
                                 Height="34"
-                                Padding="6,0"
+                                Padding="2,0"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"
+                                VerticalContentAlignment="Center"
+                                AutomationProperties.AutomationId="BatterySaverPill_60"
+                                BorderThickness="1"
+                                Click="OnBatterySaverThresholdPillClick"
+                                CornerRadius="7"
+                                FontSize="13"
+                                Style="{StaticResource SubtleButtonStyle}"
+                                Tag="60"
+                                Content="60%" />
+                            <Button
+                                x:Name="BatterySaverPillAlways"
+                                Grid.Column="6"
+                                Height="34"
+                                Padding="2,0"
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Center"
                                 VerticalContentAlignment="Center"

@@ -1,6 +1,7 @@
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using System.Runtime.InteropServices;
+using MeowBox.Core.Contracts;
 using MeowBox.Core.Models;
 using MeowBox.Core.Services;
 
@@ -12,6 +13,7 @@ internal sealed class TrayIconService : IDisposable
 
     private readonly ContextMenuStrip _menu = new();
     private readonly TrayMenuItem _performance = new();
+    private readonly TrayMenuItem _exitSaver = new() { Available = false };
     private readonly TrayMenuItem _charging = new();
     private readonly NotifyIcon _notifyIcon = new() { Text = "Meow Box" };
     private readonly Font _menuFont = new("Segoe UI Variable Text", 9.5f);
@@ -31,7 +33,8 @@ internal sealed class TrayIconService : IDisposable
         open.Click += (_, _) => openController();
         var exit = new TrayMenuItem();
         exit.Click += (_, _) => exitService();
-        _menu.Items.AddRange([open, new ToolStripSeparator(), _performance, _charging, new ToolStripSeparator(), exit]);
+        _exitSaver.Click += (_, _) => selectPerformanceMode(WorkerCommandType.ExitBatterySaver);
+        _menu.Items.AddRange([open, new ToolStripSeparator(), _performance, _exitSaver, _charging, new ToolStripSeparator(), exit]);
 
         foreach (var spec in TrayQuickHubForm.PerformanceButtonsSpec)
         {
@@ -70,7 +73,6 @@ internal sealed class TrayIconService : IDisposable
         void UpdateLabels()
         {
             open.Text = ResourceStringService.GetString("Tray.Menu.OpenController", "Open Meow Box");
-            _performance.Text = ResourceStringService.GetString("QuickHub.PerformanceSection", "Performance");
             _charging.Text = ResourceStringService.GetString("QuickHub.ChargingSection", "Smart charging");
             exit.Text = ResourceStringService.GetString("Tray.Menu.ExitService", "Exit service");
         }
@@ -130,11 +132,17 @@ internal sealed class TrayIconService : IDisposable
     public void UpdateMenuState(BatteryControlState? battery)
     {
         _performance.Enabled = _charging.Enabled = battery is { Supported: true };
+        _exitSaver.Available = battery is { Supported: true, IsBatterySaverEnabled: true };
+        _exitSaver.Text = ResourceStringService.GetString("Battery.Performance.ExitSaver", "Exit battery saver");
+        _performance.Text = _exitSaver.Available
+            ? ResourceStringService.GetString("Battery.Performance.BatterySaverActiveBadge", "Battery saver active")
+            : ResourceStringService.GetString("QuickHub.PerformanceSection", "Performance");
         foreach (ToolStripMenuItem item in _performance.DropDownItems)
         {
             var mode = (string)item.Tag!;
             item.Text = BatteryControlCatalog.GetPerformanceModeLabel(mode);
             item.Checked = _performance.Enabled && mode == battery?.SelectedPerformanceModeKey;
+            item.Enabled = mode != BatteryControlCatalog.Battery || battery is { IsAcPowered: false, IsBatterySaverEnabled: false };
         }
 
         foreach (ToolStripMenuItem item in _charging.DropDownItems)

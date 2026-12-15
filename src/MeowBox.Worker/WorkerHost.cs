@@ -52,9 +52,10 @@ internal sealed class WorkerHost : IDisposable
     private string? _resolvedControllerPath;
     private string _stateMessage = "Starting worker";
     private volatile bool _interactiveShellReady;
-    private volatile bool _manualDcPerformanceOverride;
-    private bool? _lastKnownAcPowered;
-    private int _batteryAutomationTickInProgress;
+    private readonly BatterySaverCoordinator _batterySaver;
+    private readonly IDisposable _powerSubscription;
+    private int _acConnected;
+    private int _batteryRefreshVersion;
     private CancellationTokenSource _batteryRestore;
     private int _lastSyncedBatteryModeOnDcThresholdPercent = int.MinValue;
     private readonly WorkerShutdown _shutdown = new();
@@ -73,6 +74,8 @@ internal sealed class WorkerHost : IDisposable
             _ = MonitorInteractiveShellReadyAsync();
         }
 
+        _batterySaver = new BatterySaverCoordinator(
+            _batteryControlService.SetPerformanceModeFast, _windowsPowerModeService.SetEnergySaverEnabled);
         _batteryResumeCoordinator = new BatteryStartupResumeCoordinator(
             queryHardwareChargeLimit: QueryCurrentHardwareChargeLimitPercent,
             applyHardwareChargeLimit: percent => _batteryControlService.SetChargeLimitPercentFast(percent),
@@ -93,6 +96,7 @@ internal sealed class WorkerHost : IDisposable
         var startupBattery = HandleColdBootStartupBatteryStateAsync(_batteryRestore.Token);
         _pipeServer = new WorkerPipeServer(HandleRequestAsync);
         StartConfigWatcher();
+        _powerSubscription = _windowsPowerModeService.SubscribePowerStatusChanges(OnNativePowerStatusChanged);
         _powerBroadcastListener = new PowerBroadcastListener(
             onSystemResumed: OnNativeSystemResumed,
             onPowerStatusChanged: OnNativePowerStatusChanged,
@@ -221,6 +225,7 @@ internal sealed class WorkerHost : IDisposable
         }
 
         _shutdown.BeginStop();
+        _powerSubscription.Dispose();
         _powerBroadcastListener.Dispose();
         _batteryRestore.Dispose();
         CancelPendingWatcherReload();
@@ -269,7 +274,7 @@ internal sealed class WorkerHost : IDisposable
                 Battery = DecorateBatteryState(_batteryControlService.QueryState()),
                 Status = BuildStatus()
             })),
-            WorkerCommandType.SetPerformanceMode => Task.FromResult(new WorkerRequestResult(SetPerformanceMode(request))),
+            WorkerCommandType.SetPerformanceMode or WorkerCommandType.ExitBatterySaver => Task.FromResult(new WorkerRequestResult(SetPerformanceMode(request))),
             WorkerCommandType.SetChargeLimit => Task.FromResult(new WorkerRequestResult(SetChargeLimit(request))),
             WorkerCommandType.PreviewOsd => Task.FromResult(new WorkerRequestResult(PreviewOsd(request))),
             WorkerCommandType.ShowQuickHub => Task.FromResult(new WorkerRequestResult(ShowQuickHubCommand())),
@@ -296,11 +301,10 @@ internal sealed class WorkerHost : IDisposable
             return;
         }
 
-        var isAcPowered = _windowsPowerModeService.IsAcPowered();
-        if (_lastKnownAcPowered != isAcPowered)
+        // Keep a brief AC connection even if both notifications queue before the next evaluation.
+        if (_windowsPowerModeService.IsAcPowered())
         {
-            _lastKnownAcPowered = isAcPowered;
-            _manualDcPerformanceOverride = false;
+            Interlocked.Exchange(ref _acConnected, 1);
         }
 
         ScheduleBatteryAutomationEvaluation();
@@ -361,7 +365,10 @@ internal sealed class WorkerHost : IDisposable
 
     private WorkerResponse SetPerformanceMode(WorkerRequest request)
     {
-        if (string.IsNullOrWhiteSpace(request.PerformanceModeKey))
+        var mode = request.Command == WorkerCommandType.ExitBatterySaver
+            ? WorkerCommandType.ExitBatterySaver
+            : request.PerformanceModeKey;
+        if (string.IsNullOrWhiteSpace(mode))
         {
             return new WorkerResponse
             {
@@ -371,16 +378,12 @@ internal sealed class WorkerHost : IDisposable
             };
         }
 
-        BatteryControlState batteryState;
-        ActionExecutionOsd? actionOsd;
-        (batteryState, actionOsd) = ApplyPerformanceMode(request.PerformanceModeKey);
+        var (batteryState, actionOsd) = ApplyPerformanceMode(mode);
 
         if (actionOsd is not null)
         {
             ShowActionOsd(actionOsd);
         }
-
-        _ = Task.Run(RefreshBatteryStateAfterMutationAsync);
 
         return new WorkerResponse
         {
@@ -404,7 +407,7 @@ internal sealed class WorkerHost : IDisposable
 
         _batteryResumeCoordinator.ApplyManualChargeLimit(request.ChargeLimitPercent.Value);
         var batteryState = GetEffectiveBatteryState();
-        _ = Task.Run(RefreshBatteryStateAfterMutationAsync);
+        _ = RefreshBatteryStateAfterMutationAsync();
 
         return new WorkerResponse
         {
@@ -660,7 +663,6 @@ internal sealed class WorkerHost : IDisposable
         _configuration = reloaded;
         _batteryResumeCoordinator.SyncConfiguredChargeLimit(_configuration.Preferences.PreferredChargeLimitPercent, version);
         AppLanguageService.Apply(_configuration.Preferences.Language);
-        SyncWindowsBatterySaverThresholdPreference();
         RebuildRuntimeMappings();
         _nativeActionService.ReleaseBrightnessAdjustment();
         _touchpadInputService.UpdateConfiguration(_configuration.Touchpad);
@@ -748,7 +750,7 @@ internal sealed class WorkerHost : IDisposable
                 resetChargeLimitToFullOnStartup,
                 cancellationToken).ConfigureAwait(false);
 
-            await Task.Run(() => RestoreDefaultPerformanceModeIfNotBatterySaver(restoreCycleModeKey), cancellationToken).ConfigureAwait(false);
+            await Task.Run(() => ApplyPerformanceMode(null, restoreCycleModeKey), cancellationToken).ConfigureAwait(false);
             await Task.Delay(900, cancellationToken).ConfigureAwait(false);
             await Task.Run(() => DecorateBatteryState(_batteryControlService.QueryState()), cancellationToken).ConfigureAwait(false);
             await NotifyControllerAsync(WorkerNotificationType.Started).ConfigureAwait(false);
@@ -775,7 +777,7 @@ internal sealed class WorkerHost : IDisposable
         {
             // Sleep/hibernate resume NEVER triggers the cold-boot 100% full-charge reset.
             _ = await _batteryResumeCoordinator.HandleSystemResumeAsync(cancellationToken).ConfigureAwait(false);
-            await Task.Run(() => RestoreDefaultPerformanceModeIfNotBatterySaver(restoreCycleModeKey), cancellationToken).ConfigureAwait(false);
+            await Task.Run(() => ApplyPerformanceMode(null, restoreCycleModeKey), cancellationToken).ConfigureAwait(false);
             await Task.Delay(900, cancellationToken).ConfigureAwait(false);
             await Task.Run(() => DecorateBatteryState(_batteryControlService.QueryState()), cancellationToken).ConfigureAwait(false);
             await NotifyControllerAsync(WorkerNotificationType.Started).ConfigureAwait(false);
@@ -785,28 +787,6 @@ internal sealed class WorkerHost : IDisposable
         }
         catch
         {
-        }
-    }
-
-    private void RestoreDefaultPerformanceModeIfNotBatterySaver(string restoreCycleModeKey)
-    {
-        var currentState = DecorateBatteryState(_batteryControlService.QueryState());
-        var batterySaverAlreadyActive =
-            string.Equals(
-                BatteryControlCatalog.NormalizePerformanceModeKey(currentState.PerformanceModeKey),
-                BatteryControlCatalog.Battery,
-                StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(
-                BatteryControlCatalog.NormalizeSelectedPerformanceModeKey(currentState.SelectedPerformanceModeKey),
-                BatteryControlCatalog.Battery,
-                StringComparison.OrdinalIgnoreCase);
-
-        if (!batterySaverAlreadyActive)
-        {
-            lock (_performanceModeSync)
-            {
-                ApplyPerformanceMode(restoreCycleModeKey, persistPreference: false);
-            }
         }
     }
 
@@ -943,22 +923,22 @@ internal sealed class WorkerHost : IDisposable
 
     private void RunBatteryAutomationEvaluation()
     {
-        if (Volatile.Read(ref _disposed) != 0 ||
-            Interlocked.Exchange(ref _batteryAutomationTickInProgress, 1) != 0)
+        if (Volatile.Read(ref _disposed) != 0)
         {
             return;
         }
 
         try
         {
-            EvaluateBatteryAutomation();
+            var (_, osd) = ApplyPerformanceMode(null);
+            if (osd is not null)
+            {
+                ShowActionOsd(osd);
+            }
         }
-        catch
+        catch (Exception exception)
         {
-        }
-        finally
-        {
-            Volatile.Write(ref _batteryAutomationTickInProgress, 0);
+            _stateMessage = exception.Message;
         }
     }
 
@@ -1152,143 +1132,8 @@ internal sealed class WorkerHost : IDisposable
 
     private ActionExecutionOsd? ExecuteCyclePerformanceModeAction()
     {
-        var state = GetEffectiveBatteryState();
-        if (!state.Supported)
-        {
-            throw new InvalidOperationException(ResourceStringService.GetString("Worker.DeviceNotSupported", "The device does not expose the performance mode controls."));
-        }
-
-        if (string.Equals(
-            BatteryControlCatalog.NormalizeSelectedPerformanceModeKey(state.SelectedPerformanceModeKey),
-            BatteryControlCatalog.Battery,
-            StringComparison.OrdinalIgnoreCase))
-        {
-            return null;
-        }
-
-        var nextCycleModeKey = BatteryControlCatalog.GetNextCyclePerformanceModeKey(
-            state.PerformanceModeKey,
-            state.SelectedPerformanceModeKey,
-            state.IsAcPowered,
-            _configuration.Preferences.PerformanceModeCycleKeys);
-        var (_, actionOsd) = ApplyPerformanceMode(nextCycleModeKey);
-        NotifyControllerAboutBatteryMutation();
-        return actionOsd ?? throw new InvalidOperationException("Performance mode OSD could not be resolved.");
-    }
-
-    private void EvaluateBatteryAutomation()
-    {
-        var state = GetEffectiveBatteryState();
-        if (!state.Supported)
-        {
-            return;
-        }
-
-        var targetModeKey = ResolveAutomaticPerformanceModeSelection(state);
-        if (string.IsNullOrWhiteSpace(targetModeKey))
-        {
-            return;
-        }
-
-        var shouldShowOsd = ShouldShowAutomaticPerformanceModeOsd(state, targetModeKey);
-        var (_, actionOsd) = ApplyPerformanceMode(targetModeKey, persistPreference: false);
-        if (shouldShowOsd && actionOsd is not null)
-        {
-            ShowActionOsd(actionOsd);
-        }
-
-        NotifyControllerAboutBatteryMutation();
-    }
-
-    private string? ResolveAutomaticPerformanceModeSelection(BatteryControlState state)
-    {
-        var normalizedRawModeKey = BatteryControlCatalog.NormalizePerformanceModeKey(state.PerformanceModeKey);
-        var normalizedSelectedModeKey = BatteryControlCatalog.NormalizeSelectedPerformanceModeKey(state.SelectedPerformanceModeKey);
-        var batteryModeOnDcThresholdPercent = BatteryControlCatalog.NormalizeBatteryModeOnDcThresholdPercent(
-            _configuration.Preferences.SwitchToBatteryModeOnDcThresholdPercent);
-        var shouldUseBatteryModeOnDc = ShouldAutoSwitchOnBattery(state.BatteryLevelPercent, batteryModeOnDcThresholdPercent);
-        var exitBatteryModeOnAcThresholdPercent = BatteryControlCatalog.AutoSwitchAlwaysThreshold;
-        var startupCycleModeKey = BatteryControlCatalog.GetDefaultPerformanceModeCycleKey(
-            _configuration.Preferences.PerformanceModeCycleKeys);
-
-        if (!state.IsAcPowered &&
-            !_manualDcPerformanceOverride &&
-            shouldUseBatteryModeOnDc &&
-            !string.Equals(normalizedSelectedModeKey, BatteryControlCatalog.Battery, StringComparison.OrdinalIgnoreCase))
-        {
-            return BatteryControlCatalog.Battery;
-        }
-
-        if (!state.IsAcPowered &&
-            !shouldUseBatteryModeOnDc &&
-            string.Equals(normalizedSelectedModeKey, BatteryControlCatalog.Battery, StringComparison.OrdinalIgnoreCase))
-        {
-            return startupCycleModeKey;
-        }
-
-        if (state.IsAcPowered &&
-            ShouldAutoSwitchOnAc(state.BatteryLevelPercent, exitBatteryModeOnAcThresholdPercent) &&
-            string.Equals(normalizedSelectedModeKey, BatteryControlCatalog.Battery, StringComparison.OrdinalIgnoreCase))
-        {
-            return startupCycleModeKey;
-        }
-
-        if (!state.IsAcPowered &&
-            string.Equals(normalizedRawModeKey, BatteryControlCatalog.Beast, StringComparison.OrdinalIgnoreCase))
-        {
-            return BatteryControlCatalog.Extreme;
-        }
-
-        if (state.IsAcPowered &&
-            string.Equals(normalizedRawModeKey, BatteryControlCatalog.Turbo, StringComparison.OrdinalIgnoreCase))
-        {
-            return BatteryControlCatalog.Extreme;
-        }
-
-        return null;
-    }
-
-    private static bool ShouldAutoSwitchOnBattery(int batteryLevelPercent, int thresholdPercent)
-    {
-        if (thresholdPercent == BatteryControlCatalog.AutoSwitchNeverThreshold)
-        {
-            return false;
-        }
-
-        if (thresholdPercent == BatteryControlCatalog.AutoSwitchAlwaysThreshold)
-        {
-            return true;
-        }
-
-        return batteryLevelPercent >= 0 && batteryLevelPercent <= thresholdPercent;
-    }
-
-    private static bool ShouldAutoSwitchOnAc(int batteryLevelPercent, int thresholdPercent)
-    {
-        if (thresholdPercent == BatteryControlCatalog.AutoSwitchNeverThreshold)
-        {
-            return false;
-        }
-
-        if (thresholdPercent == BatteryControlCatalog.AutoSwitchAlwaysThreshold)
-        {
-            return true;
-        }
-
-        return batteryLevelPercent >= 0 && batteryLevelPercent >= thresholdPercent;
-    }
-
-    private static bool ShouldShowAutomaticPerformanceModeOsd(BatteryControlState state, string targetModeKey)
-    {
-        var normalizedCurrentSelectedModeKey = BatteryControlCatalog.NormalizeSelectedPerformanceModeKey(state.SelectedPerformanceModeKey);
-        var normalizedTargetModeKey = BatteryControlCatalog.NormalizeSelectedPerformanceModeKey(targetModeKey);
-        var isEnteringBatterySaver =
-            !string.Equals(normalizedCurrentSelectedModeKey, BatteryControlCatalog.Battery, StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(normalizedTargetModeKey, BatteryControlCatalog.Battery, StringComparison.OrdinalIgnoreCase);
-        var isLeavingBatterySaver =
-            string.Equals(normalizedCurrentSelectedModeKey, BatteryControlCatalog.Battery, StringComparison.OrdinalIgnoreCase) &&
-            !string.Equals(normalizedTargetModeKey, BatteryControlCatalog.Battery, StringComparison.OrdinalIgnoreCase);
-        return isEnteringBatterySaver || isLeavingBatterySaver;
+        var (_, actionOsd) = ApplyPerformanceMode(HotkeyActionType.CyclePerformanceMode);
+        return actionOsd;
     }
 
     private ActionExecutionOsd ExecuteToggleTouchpadAction()
@@ -1339,12 +1184,32 @@ internal sealed class WorkerHost : IDisposable
     {
         try
         {
-            await Task.Delay(700);
-            DecorateBatteryState(_batteryControlService.QueryState());
+            var version = Interlocked.Increment(ref _batteryRefreshVersion);
+            await Task.Delay(700, _shutdown.Running).ConfigureAwait(false);
+            lock (_performanceModeSync)
+            {
+                if (version != Volatile.Read(ref _batteryRefreshVersion))
+                {
+                    return;
+                }
+
+                // The fast WMI command is optimistic. Reconcile with the settled hardware reading.
+                var actual = DecorateBatteryState(_batteryControlService.QueryState());
+                if (actual.Supported)
+                {
+                    _windowsPowerModeService.SetEnergySaverEnabled(actual.IsBatterySaverEnabled);
+                }
+            }
+
+            RefreshTrayAndQuickHubUi();
             await NotifyControllerAsync(WorkerNotificationType.Started);
         }
-        catch
+        catch (OperationCanceledException)
         {
+        }
+        catch (Exception exception)
+        {
+            _stateMessage = exception.Message;
         }
     }
 
@@ -1525,24 +1390,44 @@ internal sealed class WorkerHost : IDisposable
         };
     }
 
-    private (BatteryControlState State, ActionExecutionOsd? Osd) ApplyPerformanceMode(string? modeKey, bool persistPreference = true)
+    private (BatteryControlState State, ActionExecutionOsd? Osd) ApplyPerformanceMode(string? request, string? startupMode = null)
     {
         lock (_performanceModeSync)
         {
-            var state = GetEffectiveBatteryState();
-            var normalizedSelectedModeKey = BatteryControlCatalog.NormalizeSelectedPerformanceModeKey(modeKey);
-            var normalizedModeKey = BatteryControlCatalog.ResolveRawPerformanceModeKey(normalizedSelectedModeKey, state.IsAcPowered);
+            if (Interlocked.Exchange(ref _acConnected, 0) != 0)
+            {
+                _batterySaver.OnAcConnected();
+            }
+
+            var state = startupMode is null
+                ? GetEffectiveBatteryState()
+                : DecorateBatteryState(_batteryControlService.QueryState());
             if (!state.Supported)
             {
+                if (request is null)
+                {
+                    return (state, null);
+                }
+
                 throw new InvalidOperationException(ResourceStringService.GetString("Worker.DeviceNotSupported", "The device does not expose the performance mode controls."));
             }
 
-            var updatedState = DecorateBatteryState(_batteryControlService.SetPerformanceModeFast(normalizedModeKey));
-            updatedState.SelectedPerformanceModeKey = normalizedSelectedModeKey;
-            updatedState.IsBatterySaverEnabled = string.Equals(normalizedModeKey, BatteryControlCatalog.Battery, StringComparison.OrdinalIgnoreCase);
-            if (persistPreference)
+            SyncWindowsBatterySaverThresholdPreference();
+            var updatedState = DecorateBatteryState(_batterySaver.Apply(state, _configuration.Preferences, request, startupMode));
+            if (updatedState.PerformanceModeKey == state.PerformanceModeKey)
             {
-                PersistPreferredPerformanceSelection(normalizedSelectedModeKey);
+                return (updatedState, null);
+            }
+
+            if (request is not null && !updatedState.IsBatterySaverEnabled)
+            {
+                PersistPreferredPerformanceSelection(updatedState.SelectedPerformanceModeKey);
+            }
+
+            NotifyControllerAboutBatteryMutation();
+            if (request is null && state.IsBatterySaverEnabled == updatedState.IsBatterySaverEnabled)
+            {
+                return (updatedState, null);
             }
 
             var title = BatteryControlCatalog.GetPerformanceModeLabel(updatedState.SelectedPerformanceModeKey);
@@ -1571,8 +1456,12 @@ internal sealed class WorkerHost : IDisposable
 
     private BatteryControlState DecorateBatteryState(BatteryControlState state)
     {
-        state.IsAcPowered = _windowsPowerModeService.IsAcPowered();
-        state.BatteryLevelPercent = _windowsPowerModeService.GetBatteryLevelPercent();
+        if (_windowsPowerModeService.TryGetPowerStatus(out var isAcPowered, out var percent))
+        {
+            state.IsAcPowered = isAcPowered;
+            state.BatteryLevelPercent = percent;
+        }
+
         state.IsBatterySaverEnabled = string.Equals(
             BatteryControlCatalog.NormalizePerformanceModeKey(state.PerformanceModeKey),
             BatteryControlCatalog.Battery,
@@ -1600,8 +1489,6 @@ internal sealed class WorkerHost : IDisposable
             _configuration.Preferences.PreferredPerformanceModeKey = normalized;
             _stateMessage = "Could not persist performance preference: " + exception.Message;
         }
-
-        RefreshTrayAndQuickHubUi();
     }
 
     private void PersistPreferredChargeLimit(int percent)
@@ -1629,7 +1516,7 @@ internal sealed class WorkerHost : IDisposable
     {
         RefreshTrayAndQuickHubUi();
         _ = NotifyControllerAsync(WorkerNotificationType.Started);
-        _ = Task.Run(RefreshBatteryStateAfterMutationAsync);
+        _ = RefreshBatteryStateAfterMutationAsync();
     }
 
     private void EnsureAutostartRegistration()
@@ -1791,18 +1678,11 @@ internal sealed class WorkerHost : IDisposable
         {
             try
             {
-                if (!_windowsPowerModeService.IsAcPowered())
-                {
-                    _manualDcPerformanceOverride = !string.Equals(modeKey, BatteryControlCatalog.Battery, StringComparison.OrdinalIgnoreCase);
-                }
-
                 var (_, actionOsd) = ApplyPerformanceMode(modeKey);
                 if (actionOsd is not null)
                 {
                     ShowActionOsd(actionOsd);
                 }
-
-                NotifyControllerAboutBatteryMutation();
             }
             catch (Exception exception)
             {

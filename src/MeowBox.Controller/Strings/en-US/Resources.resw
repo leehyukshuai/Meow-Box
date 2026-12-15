@@ -1413,7 +1413,10 @@
   <data name="TrayQuickHubDescription.Text" xml:space="preserve"><value>Click the tray icon to open quick controls. Turn this off to open the main window instead.</value></data>
   <!-- Lane B -->
   <data name="Battery.Performance.BatterySaverActiveBadge" xml:space="preserve"><value>Battery saver active</value></data>
-  <data name="Battery.Performance.BatterySaverActiveHint" xml:space="preserve"><value>Battery saver is currently active to extend battery life and lower background power use. Select any regular mode on the left to switch back.</value></data>
+  <data name="Battery.Performance.BatterySaverActiveHint" xml:space="preserve"><value>Choose a mode or exit to pause battery saver until you plug in.</value></data>
+  <data name="Battery.Performance.ExitSaver" xml:space="preserve"><value>Exit battery saver</value></data>
+  <data name="Battery.Error.EnergySaver" xml:space="preserve"><value>Windows could not switch energy saver.</value></data>
+  <data name="Tray.ExitSaverShort" xml:space="preserve"><value>Exit saver</value></data>
   <data name="Battery.Cycle.DefaultBadge" xml:space="preserve"><value>Default</value></data>
   <data name="Battery.Cycle.MoveLeftTooltip" xml:space="preserve"><value>Move earlier</value></data>
   <data name="Battery.Cycle.MoveRightTooltip" xml:space="preserve"><value>Move later</value></data>

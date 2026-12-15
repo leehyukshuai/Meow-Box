@@ -445,6 +445,8 @@ public sealed class AppConfigService
             configuration.Preferences.PerformanceModeCycleKeys);
         configuration.Preferences.PreferredChargeLimitPercent = BatteryControlCatalog.NormalizeChargeLimitPercent(
             configuration.Preferences.PreferredChargeLimitPercent);
+        configuration.Preferences.SwitchToBatteryModeOnDcThresholdPercent = BatteryControlCatalog.NormalizeBatteryModeOnDcThresholdPercent(
+            configuration.Preferences.SwitchToBatteryModeOnDcThresholdPercent);
         configuration.Preferences.Osd ??= new OsdPreferences();
         configuration.Preferences.Osd.DisplayMode = configuration.Preferences.Osd.DisplayMode switch
         {

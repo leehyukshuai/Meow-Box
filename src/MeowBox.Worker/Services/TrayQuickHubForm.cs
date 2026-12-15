@@ -4,6 +4,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using MeowBox.Core.Contracts;
 using MeowBox.Core.Models;
 using MeowBox.Core.Services;
 
@@ -104,7 +105,10 @@ internal sealed class TrayQuickHubForm : Form
         for (var i = 0; i < PerformanceButtonsSpec.Length; i++)
         {
             var modeKey = PerformanceButtonsSpec[i].ModeKey;
-            var button = CreateTileButton(HubButtonRole.Segment, () => _selectPerformanceModeAction(modeKey));
+            var button = CreateTileButton(HubButtonRole.Segment, () => _selectPerformanceModeAction(
+                modeKey == BatteryControlCatalog.Battery && _state.Battery?.IsBatterySaverEnabled == true
+                    ? WorkerCommandType.ExitBatterySaver
+                    : modeKey));
             _performanceButtons[i] = button;
             Controls.Add(button);
         }
@@ -241,9 +245,15 @@ internal sealed class TrayQuickHubForm : Form
         {
             var spec = PerformanceButtonsSpec[i];
             var button = _performanceButtons[i];
-            button.Text = ResourceStringService.GetString(spec.ResKey, spec.Fallback);
-            button.AccessibleName = button.Text;
-            button.Enabled = hardwareSupported;
+            var saver = spec.ModeKey == BatteryControlCatalog.Battery;
+            var exit = saver && activeModeKey == BatteryControlCatalog.Battery;
+            button.Text = exit
+                ? ResourceStringService.GetString("Tray.ExitSaverShort", "Exit saver")
+                : ResourceStringService.GetString(spec.ResKey, spec.Fallback);
+            button.AccessibleName = exit
+                ? ResourceStringService.GetString("Battery.Performance.ExitSaver", "Exit battery saver")
+                : button.Text;
+            button.Enabled = hardwareSupported && (!saver || exit || !battery!.IsAcPowered);
             button.IsSelected = hardwareSupported &&
                 string.Equals(activeModeKey, spec.ModeKey, StringComparison.OrdinalIgnoreCase);
         }
@@ -386,7 +396,9 @@ internal sealed class TrayQuickHubForm : Form
         // Section 1 header: Performance + live power telemetry
         var perfHeaderY = divider1Y + S(10);
         var sectionHeaderHeight = S(18);
-        var perfTitle = ResourceStringService.GetString("QuickHub.PerformanceSection", "Performance");
+        var perfTitle = _state.Battery?.IsBatterySaverEnabled == true
+            ? ResourceStringService.GetString("Battery.Performance.BatterySaverActiveBadge", "Battery saver active")
+            : ResourceStringService.GetString("QuickHub.PerformanceSection", "Performance");
         using (var secondaryBrush = new SolidBrush(_palette.SecondaryText))
         {
             g.DrawString(perfTitle, _sectionFont, secondaryBrush, new RectangleF(pad, perfHeaderY, contentWidth / 2f, sectionHeaderHeight), leftFormat);

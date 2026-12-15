@@ -16,6 +16,9 @@ public sealed class WindowsPowerModeService
     private static readonly Guid EnergySaverBatteryThresholdSettingGuid = new("e69653ca-cf7f-4f05-aa73-cb833fa90ad4");
     private static readonly Guid AcDcPowerSourceGuid = new("5d3e9a59-e9d5-4b00-a6bd-ff34ff516548");
     private static readonly Guid BatteryPercentageRemainingGuid = new("a7ad8041-b45a-4cae-87a3-eecbb468a9e1");
+    private static readonly Guid EnergySaverStatusGuid = OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100)
+        ? new("550e8400-e29b-41d4-a716-446655440000")
+        : new("e00958c0-c213-4ace-ac77-fecced2eeea5");
 
     public bool TryGetPowerStatus(out bool isAcPowered, out int batteryLevelPercent)
     {
@@ -134,24 +137,28 @@ public sealed class WindowsPowerModeService
     {
         var normalizedPercent = NormalizeEnergySaverBatteryThresholdPercent(percent);
         var activeSchemeGuid = GetActiveSchemeGuid();
-        var schemeGuids = new List<Guid>
-        {
-            HighPerformanceSchemeGuid,
-            BalancedSchemeGuid,
-            PowerSaverSchemeGuid
-        };
-
-        if (!schemeGuids.Contains(activeSchemeGuid))
-        {
-            schemeGuids.Add(activeSchemeGuid);
-        }
-
-        foreach (var schemeGuid in schemeGuids)
-        {
-            WriteEnergySaverBatteryThresholdPercent(schemeGuid, normalizedPercent);
-        }
-
+        WriteEnergySaverBatteryThresholdPercent(activeSchemeGuid, normalizedPercent);
         ApplyCurrentSchemeSettings(activeSchemeGuid);
+    }
+
+    public void SetEnergySaverEnabled(bool enabled)
+    {
+        bool Matches() => TryGetSystemPowerStatus(out var status) && (status.SystemStatusFlag == 1) == enabled;
+        if (Matches())
+        {
+            return;
+        }
+
+        // Windows Settings uses WNF_PO_ENERGY_SAVER_OVERRIDE for the live toggle.
+        // Publishing is asynchronous. Verify the result independently of the saved DC threshold.
+        const ulong energySaverOverride = 0x41C6013DA3BC3075;
+        uint value = enabled ? 1u : 0u;
+        var result = RtlPublishWnfStateData(energySaverOverride, IntPtr.Zero, ref value, sizeof(uint), IntPtr.Zero);
+        if (result < 0 || !SpinWait.SpinUntil(Matches, 750))
+        {
+            throw new InvalidOperationException(ResourceStringService.GetString(
+                "Battery.Error.EnergySaver", "Windows could not switch energy saver."));
+        }
     }
 
     private static Guid ResolveSchemeGuid(string schemeAlias)
@@ -258,6 +265,7 @@ public sealed class WindowsPowerModeService
         private readonly DeviceNotifyCallbackRoutine _callbackDelegate;
         private IntPtr _acDcHandle;
         private IntPtr _batteryPercentHandle;
+        private IntPtr _energySaverHandle;
         private int _disposed;
 
         public PowerSettingSubscription(Action onChanged)
@@ -280,6 +288,8 @@ public sealed class WindowsPowerModeService
                 Context = IntPtr.Zero
             };
             _ = PowerSettingRegisterNotification(ref percentGuid, DeviceNotifyCallback, ref percentParams, out _batteryPercentHandle);
+            var saverGuid = EnergySaverStatusGuid;
+            _ = PowerSettingRegisterNotification(ref saverGuid, DeviceNotifyCallback, ref percentParams, out _energySaverHandle);
         }
 
         private uint OnPowerSettingCallback(IntPtr context, uint type, IntPtr setting)
@@ -316,6 +326,12 @@ public sealed class WindowsPowerModeService
                 _ = PowerSettingUnregisterNotification(_batteryPercentHandle);
                 _batteryPercentHandle = IntPtr.Zero;
             }
+
+            if (_energySaverHandle != IntPtr.Zero)
+            {
+                _ = PowerSettingUnregisterNotification(_energySaverHandle);
+                _energySaverHandle = IntPtr.Zero;
+            }
         }
     }
 
@@ -338,6 +354,9 @@ public sealed class WindowsPowerModeService
 
     [DllImport("powrprof.dll", SetLastError = false)]
     private static extern uint PowerSettingUnregisterNotification(IntPtr registrationHandle);
+
+    [DllImport("ntdll.dll")]
+    private static extern int RtlPublishWnfStateData(ulong stateName, IntPtr typeId, ref uint value, uint length, IntPtr scope);
 
     [DllImport("powrprof.dll", SetLastError = true)]
     private static extern uint PowerSetActiveScheme(IntPtr userRootPowerKey, ref Guid schemeGuid);
@@ -366,7 +385,7 @@ public sealed class WindowsPowerModeService
         public byte ACLineStatus;
         public byte BatteryFlag;
         public byte BatteryLifePercent;
-        public byte Reserved1;
+        public byte SystemStatusFlag;
         public uint BatteryLifeTime;
         public uint BatteryFullLifeTime;
     }

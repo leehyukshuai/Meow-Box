@@ -13,6 +13,7 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using MeowBox.Controller.Services;
 using MeowBox.Controller.ViewModels;
+using MeowBox.Core.Contracts;
 using MeowBox.Core.Models;
 using MeowBox.Core.Services;
 
@@ -56,6 +57,7 @@ public sealed partial class BatteryPage : Page
             BatterySaverPill30,
             BatterySaverPill40,
             BatterySaverPill50,
+            BatterySaverPill60,
             BatterySaverPillAlways
         };
         _chargeLimitPillButtons = new[]
@@ -303,6 +305,7 @@ public sealed partial class BatteryPage : Page
         OverviewChargeLimitLabel.Text = ResourceStringService.GetString("Battery.Overview.ChargeLimit", "Charge limit");
         var batterySaverBadgeLabel = ResourceStringService.GetString("Battery.Performance.BatterySaverActiveBadge", "Battery saver active");
         BatterySaverActiveBadgeTextBlock.Text = batterySaverBadgeLabel;
+        ExitBatterySaverButton.Content = ResourceStringService.GetString("Battery.Performance.ExitSaver", "Exit battery saver");
         BatterySaverCardActiveBadgeTextBlock.Text = batterySaverBadgeLabel;
 
         BatterySaverPillNever.Content = ResourceStringService.GetString("SwitchToBatteryModeOnDcNeverItem.Content", "Never");
@@ -345,8 +348,11 @@ public sealed partial class BatteryPage : Page
         PerformanceSilentButton.IsEnabled = controlsEnabled;
         PerformanceSmartButton.IsEnabled = controlsEnabled;
         PerformanceExtremeButton.IsEnabled = controlsEnabled;
+        ExitBatterySaverButton.IsEnabled = controlsEnabled;
 
-        SyncPerformanceModeSelectionUi(Controller.CurrentPerformanceSelectionKey);
+        SyncPerformanceModeSelectionUi(canShowBatteryControls
+            ? Controller.CurrentPerformanceSelectionKey
+            : BatteryControlCatalog.Smart);
         SyncPerformanceCycleStripUi(animateChanges: false);
         SyncBatterySaverThresholdPillsUi(Controller.SwitchToBatteryModeOnDcThresholdPercent, !Controller.BatteryControlBusy);
         SyncChargeLimitPillsUi(_requestedChargeLimitPercent ?? Controller.CurrentChargeLimitPercent, controlsEnabled);
@@ -483,6 +489,35 @@ public sealed partial class BatteryPage : Page
             await ShowMessageAsync(
                 ResourceStringService.GetString("Battery.Error.CouldNotChangePerformance", "Could not change performance mode"),
                 exception.Message);
+        }
+    }
+
+    private async void OnExitBatterySaverClick(object sender, RoutedEventArgs e)
+    {
+        if (_isLoading || !Controller.BatteryControlsEnabled)
+        {
+            return;
+        }
+
+        ExitBatterySaverButton.IsEnabled = false;
+        var response = await new WorkerPipeClient().SendAsync(
+            new WorkerRequest { Command = WorkerCommandType.ExitBatterySaver }, 2500);
+        if (!_isActive)
+        {
+            return;
+        }
+
+        if (response is { Success: true, Battery: { } battery })
+        {
+            SyncPerformanceModeSelectionUi(battery.SelectedPerformanceModeKey);
+            ScheduleSilentWorkerBatteryRefresh();
+        }
+        else
+        {
+            SyncState();
+            await ShowMessageAsync(
+                ResourceStringService.GetString("Battery.Error.CouldNotChangePerformance", "Could not change performance mode"),
+                response?.Error ?? ResourceStringService.GetString("Battery.Status.CouldNotChangePerformance", "Could not change the performance mode."));
         }
     }
 
@@ -1179,6 +1214,7 @@ public sealed partial class BatteryPage : Page
         var normalized = BatteryControlCatalog.NormalizeSelectedPerformanceModeKey(modeKey);
         var isBatterySaverActive = string.Equals(normalized, BatteryControlCatalog.Battery, StringComparison.OrdinalIgnoreCase);
 
+        ExitBatterySaverButton.Visibility = isBatterySaverActive ? Visibility.Visible : Visibility.Collapsed;
         if (isBatterySaverActive)
         {
             ApplyPerformanceModeButtonSelectionState(PerformanceSilentButton, selected: false);
@@ -1190,7 +1226,7 @@ public sealed partial class BatteryPage : Page
             BatterySaverCardActiveBadge.Visibility = Visibility.Visible;
             PerformanceModeDescriptionTextBlock.Text = ResourceStringService.GetString(
                 "Battery.Performance.BatterySaverActiveHint",
-                "Battery saver is currently active to extend battery life and lower background power use. Select any regular mode on the left to switch back.");
+                "Choose a mode or exit to pause battery saver until you plug in.");
             SetPerformanceCatArt(BatteryControlCatalog.Battery);
             return;
         }
