@@ -117,30 +117,6 @@
                                 Visibility="Collapsed" />
                         </StackPanel>
                     </Border>
-
-                    <!-- Factory backup assurance strip -->
-                    <Border Padding="0,8,0,0" Style="{StaticResource FlatPanelStyle}">
-                        <Grid ColumnSpacing="8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <FontIcon
-                                x:Name="NfcAssuranceIcon"
-                                Grid.Column="0"
-                                VerticalAlignment="Center"
-                                FontFamily="Segoe Fluent Icons"
-                                FontSize="13"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                Glyph="&#xE83D;" />
-                            <TextBlock
-                                x:Name="NfcAssuranceText"
-                                Grid.Column="1"
-                                VerticalAlignment="Center"
-                                Style="{StaticResource CaptionTextBlockStyle}"
-                                TextWrapping="WrapWholeWords" />
-                        </Grid>
-                    </Border>
                 </StackPanel>
             </Border>
 
@@ -547,62 +523,16 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Live Tap Behavior Preview -->
-                    <Border
-                        Padding="12,8"
-                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                        BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
-                        BorderThickness="1"
-                        CornerRadius="{StaticResource SmallCardCornerRadius}">
-                        <Grid ColumnSpacing="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-
-                            <FontIcon
-                                Grid.Column="0"
-                                VerticalAlignment="Center"
-                                FontFamily="Segoe Fluent Icons"
-                                FontSize="15"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                Glyph="&#xE8EA;" />
-
-                            <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
-                                <TextBlock
-                                    x:Uid="NfcPreviewLabelText"
-                                    Style="{StaticResource CaptionTextBlockStyle}"
-                                    Text="Tap preview" />
-                                <TextBlock
-                                    x:Name="NfcLivePreviewText"
-                                    FontSize="13"
-                                    TextWrapping="WrapWholeWords" />
-                            </StackPanel>
-
-                            <TextBlock
-                                x:Name="NfcWriteByteCountText"
-                                Grid.Column="2"
-                                VerticalAlignment="Center"
-                                Style="{StaticResource CaptionTextBlockStyle}" />
-                        </Grid>
-                    </Border>
-
-                    <!-- Action Bar: Write + Restore Factory Settings -->
-                    <Grid x:Name="NfcActionBarGrid" ColumnSpacing="10" RowSpacing="10">
+                    <!-- Action Bar: Write + Compact Byte Counter -->
+                    <Grid ColumnSpacing="12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
 
                         <Button
                             x:Name="WriteNfcButton"
-                            Grid.Row="0"
                             Grid.Column="0"
                             AutomationProperties.AutomationId="WriteNfcButton"
                             Click="OnWriteTagClick"
@@ -613,25 +543,27 @@
                             </StackPanel>
                         </Button>
 
-                        <Button
-                            x:Name="RestoreFactoryNfcButton"
-                            Grid.Row="0"
+                        <TextBlock
+                            x:Name="NfcWriteValidationText"
                             Grid.Column="1"
-                            AutomationProperties.AutomationId="RestoreFactoryNfcButton"
-                            Click="OnRestoreFactoryClick"
-                            Style="{StaticResource SubtleButtonStyle}">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon FontFamily="Segoe Fluent Icons" FontSize="13" Glyph="&#xE777;" />
-                                <TextBlock x:Uid="NfcRestoreFactoryButtonText" Text="Restore factory settings" />
-                            </StackPanel>
-                        </Button>
+                            VerticalAlignment="Center"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            TextWrapping="WrapWholeWords"
+                            Visibility="Collapsed" />
+
+                        <TextBlock
+                            x:Name="NfcWriteByteCountText"
+                            Grid.Column="2"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource CaptionTextBlockStyle}" />
                     </Grid>
                 </StackPanel>
             </Border>
 
-            <!-- Card 3: Collapsed Advanced & Backup Options -->
+            <!-- Card 3: Collapsed Advanced Options -->
             <Expander
                 x:Name="NfcAdvancedExpander"
+                AutomationProperties.AutomationId="NfcAdvancedExpander"
                 HorizontalAlignment="Stretch"
                 HorizontalContentAlignment="Stretch"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
@@ -639,69 +571,50 @@
                 CornerRadius="{StaticResource CardCornerRadius}"
                 IsExpanded="False">
                 <Expander.Header>
-                    <Grid ColumnSpacing="10" Padding="0,4">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" Spacing="10" Padding="0,4">
                         <FontIcon
-                            Grid.Column="0"
                             VerticalAlignment="Center"
                             FontFamily="Segoe Fluent Icons"
                             FontSize="15"
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                             Glyph="&#xE90F;" />
-                        <StackPanel Grid.Column="1" Spacing="1">
-                            <TextBlock
-                                x:Uid="NfcAdvancedHeaderTitleText"
-                                Style="{StaticResource CardTitleTextBlockStyle}"
-                                Text="Advanced options &amp; backups" />
-                            <TextBlock
-                                x:Uid="NfcAdvancedHeaderSubtitleText"
-                                Style="{StaticResource CaptionTextBlockStyle}"
-                                Text="Hardware details, raw records, and 2044B image backups"
-                                TextWrapping="WrapWholeWords" />
-                        </StackPanel>
-                    </Grid>
+                        <TextBlock
+                            x:Uid="NfcAdvancedHeaderTitleText"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource CardTitleTextBlockStyle}"
+                            Text="Advanced" />
+                    </StackPanel>
                 </Expander.Header>
 
                 <StackPanel Spacing="14" Padding="2,4">
                     <!-- Hardware & Driver Diagnostics -->
-                    <StackPanel Spacing="10">
-                        <Grid x:Name="NfcHardwareMetricsGrid" ColumnSpacing="16" RowSpacing="10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
+                    <Grid x:Name="NfcHardwareMetricsGrid" ColumnSpacing="16" RowSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
 
-                            <StackPanel x:Name="NfcHardwareCell" Grid.Row="0" Grid.Column="0" Spacing="2">
-                                <TextBlock x:Uid="NfcHardwareLabelText" Style="{StaticResource CaptionTextBlockStyle}" Text="Hardware (NTAG5332)" />
-                                <TextBlock x:Name="NfcHardwareValueText" FontSize="13.5" FontWeight="SemiBold" Text="--" TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
+                        <StackPanel x:Name="NfcHardwareCell" Grid.Row="0" Grid.Column="0" Spacing="2">
+                            <TextBlock x:Uid="NfcHardwareLabelText" Style="{StaticResource CaptionTextBlockStyle}" Text="Hardware (NTAG5332)" />
+                            <TextBlock x:Name="NfcHardwareValueText" FontSize="13.5" FontWeight="SemiBold" Text="--" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
 
-                            <StackPanel x:Name="NfcDriverCell" Grid.Row="0" Grid.Column="1" Spacing="2">
-                                <TextBlock x:Uid="NfcDriverLabelText" Style="{StaticResource CaptionTextBlockStyle}" Text="Driver (NTAG5Driver)" />
-                                <TextBlock x:Name="NfcDriverValueText" FontSize="13.5" FontWeight="SemiBold" Text="--" TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
+                        <StackPanel x:Name="NfcDriverCell" Grid.Row="0" Grid.Column="1" Spacing="2">
+                            <TextBlock x:Uid="NfcDriverLabelText" Style="{StaticResource CaptionTextBlockStyle}" Text="Driver (NTAG5Driver)" />
+                            <TextBlock x:Name="NfcDriverValueText" FontSize="13.5" FontWeight="SemiBold" Text="--" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
 
-                            <StackPanel x:Name="NfcMappingCell" Grid.Row="0" Grid.Column="2" Spacing="2">
-                                <TextBlock x:Uid="NfcMappingLabelText" Style="{StaticResource CaptionTextBlockStyle}" Text="Memory mapping" />
-                                <TextBlock x:Name="NfcMappingValueText" FontSize="13.5" FontWeight="SemiBold" Text="--" TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
-                        </Grid>
-
-                        <TextBlock
-                            x:Uid="NfcSafetyNoticeText"
-                            Style="{StaticResource CaptionTextBlockStyle}"
-                            Text="RF read-only flags only affect wireless NFC readers. Over I2C, Meow Box strictly reads and writes user EEPROM 0x0000-0x01FE (2044 B) and never touches configuration, lock, or password blocks."
-                            TextWrapping="WrapWholeWords" />
-                    </StackPanel>
+                        <StackPanel x:Name="NfcMappingCell" Grid.Row="0" Grid.Column="2" Spacing="2">
+                            <TextBlock x:Uid="NfcMappingLabelText" Style="{StaticResource CaptionTextBlockStyle}" Text="Memory mapping" />
+                            <TextBlock x:Name="NfcMappingValueText" FontSize="13.5" FontWeight="SemiBold" Text="--" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </Grid>
 
                     <!-- Raw Metrics & NDEF Records -->
                     <Border
@@ -789,52 +702,51 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Image Export / Import / Backup Folder -->
+                    <!-- Factory Reset & Image Tools -->
                     <Border Padding="0,12,0,0" Style="{StaticResource FlatPanelStyle}">
-                        <StackPanel Spacing="10">
-                            <TextBlock
-                                x:Name="NfcBackupStatusText"
-                                Style="{StaticResource CaptionTextBlockStyle}"
-                                TextWrapping="WrapWholeWords" />
+                        <Grid x:Name="NfcAdvancedActionsGrid" ColumnSpacing="8" RowSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
 
-                            <Grid x:Name="NfcBackupActionsGrid" ColumnSpacing="8" RowSpacing="8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                </Grid.RowDefinitions>
+                            <Button
+                                x:Name="RestoreFactoryNfcButton"
+                                Grid.Row="0"
+                                Grid.Column="0"
+                                AutomationProperties.AutomationId="RestoreFactoryNfcButton"
+                                Click="OnRestoreFactoryClick"
+                                Style="{StaticResource SubtleButtonStyle}">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon FontFamily="Segoe Fluent Icons" FontSize="13" Glyph="&#xE777;" />
+                                    <TextBlock x:Uid="NfcRestoreFactoryButtonText" Text="Restore factory settings" />
+                                </StackPanel>
+                            </Button>
 
-                                <Button
-                                    x:Name="ExportNfcImageButton"
-                                    x:Uid="NfcExportButton"
-                                    Grid.Row="0"
-                                    Grid.Column="0"
-                                    Click="OnExportImageClick"
-                                    Content="Export 2044B image"
-                                    Style="{StaticResource SubtleButtonStyle}" />
-                                <Button
-                                    x:Name="ImportNfcImageButton"
-                                    x:Uid="NfcImportButton"
-                                    Grid.Row="0"
-                                    Grid.Column="1"
-                                    Click="OnImportImageClick"
-                                    Content="Import &amp; restore"
-                                    Style="{StaticResource SubtleButtonStyle}" />
-                                <Button
-                                    x:Name="OpenNfcBackupFolderButton"
-                                    x:Uid="NfcOpenBackupFolderButton"
-                                    Grid.Row="0"
-                                    Grid.Column="2"
-                                    Click="OnOpenBackupFolderClick"
-                                    Content="Backup folder"
-                                    Style="{StaticResource SubtleButtonStyle}" />
-                            </Grid>
-                        </StackPanel>
+                            <Button
+                                x:Name="ExportNfcImageButton"
+                                x:Uid="NfcExportButton"
+                                Grid.Row="0"
+                                Grid.Column="1"
+                                Click="OnExportImageClick"
+                                Content="Export 2044B image"
+                                Style="{StaticResource SubtleButtonStyle}" />
+
+                            <Button
+                                x:Name="ImportNfcImageButton"
+                                x:Uid="NfcImportButton"
+                                Grid.Row="0"
+                                Grid.Column="2"
+                                Click="OnImportImageClick"
+                                Content="Import &amp; restore"
+                                Style="{StaticResource SubtleButtonStyle}" />
+                        </Grid>
                     </Border>
                 </StackPanel>
             </Expander>

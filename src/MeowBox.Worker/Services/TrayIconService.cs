@@ -1,5 +1,6 @@
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
+using System.Runtime.InteropServices;
 using MeowBox.Core.Models;
 using MeowBox.Core.Services;
 
@@ -10,11 +11,10 @@ internal sealed class TrayIconService : IDisposable
     private const int MaxTooltipLength = 63;
 
     private readonly ContextMenuStrip _menu = new();
-    private readonly TrayMenuItem _performance = new("\uE9D9");
-    private readonly TrayMenuItem _charging = new("\uE945");
+    private readonly TrayMenuItem _performance = new();
+    private readonly TrayMenuItem _charging = new();
     private readonly NotifyIcon _notifyIcon = new() { Text = "Meow Box" };
-    private readonly Font _menuFont = new("Segoe UI Variable Text", 10f);
-    private readonly Font _boldFont;
+    private readonly Font _menuFont = new("Segoe UI Variable Text", 9.5f);
     private readonly Icon _currentIcon = LoadApplicationIcon();
 
     public TrayIconService(
@@ -27,10 +27,9 @@ internal sealed class TrayIconService : IDisposable
         Action<int> selectChargeLimit,
         Action exitService)
     {
-        _boldFont = new Font(_menuFont, FontStyle.Bold);
-        var open = new TrayMenuItem("\uE8A7") { Font = _boldFont };
+        var open = new TrayMenuItem();
         open.Click += (_, _) => openController();
-        var exit = new TrayMenuItem("\uE7E8");
+        var exit = new TrayMenuItem();
         exit.Click += (_, _) => exitService();
         _menu.Items.AddRange([open, new ToolStripSeparator(), _performance, _charging, new ToolStripSeparator(), exit]);
 
@@ -53,12 +52,18 @@ internal sealed class TrayIconService : IDisposable
             var renderer = new TrayMenuRenderer();
             menu.Renderer = renderer;
             menu.Font = _menuFont;
+            if (menu is ToolStripDropDownMenu dropDownMenu)
+            {
+                dropDownMenu.ShowImageMargin = false;
+                dropDownMenu.ShowCheckMargin = false;
+            }
+            menu.DropShadowEnabled = true;
             LayoutMenu(menu);
             menu.Opening += (_, _) =>
             {
                 LayoutMenu(menu);
                 renderer.Dark = isDarkTheme();
-                renderer.Acrylic = TrayQuickHubForm.ApplyAcrylic(menu.Handle, renderer.Dark);
+                ApplyNativeMenuWindowStyle(menu.Handle, renderer.Dark);
             };
         }
 
@@ -106,15 +111,15 @@ internal sealed class TrayIconService : IDisposable
     private void LayoutMenu(ToolStripDropDown menu)
     {
         var scale = menu.DeviceDpi / 96f;
-        var width = (int)Math.Round((menu == _menu ? 192 : 148) * scale);
+        var width = (int)Math.Round((menu == _menu ? 180 : 138) * scale);
         if (menu.MinimumSize.Width == width)
         {
             return;
         }
 
         menu.MinimumSize = new Size(width, 0);
-        var inset = (int)Math.Round(5 * scale);
-        var padding = (int)Math.Round(8 * scale);
+        var inset = (int)Math.Round(4 * scale);
+        var padding = (int)Math.Round(6 * scale);
         menu.Padding = new Padding(0, inset, 0, inset);
         foreach (var item in menu.Items.OfType<TrayMenuItem>())
         {
@@ -164,15 +169,34 @@ internal sealed class TrayIconService : IDisposable
         _notifyIcon.Visible = false;
         _notifyIcon.Dispose();
         _menu.Dispose();
-        _boldFont.Dispose();
         _menuFont.Dispose();
         _currentIcon.Dispose();
     }
 
-    private sealed class TrayMenuItem(string? glyph = null) : ToolStripMenuItem
+    private static void ApplyNativeMenuWindowStyle(IntPtr handle, bool dark)
     {
-        public string? Glyph { get; } = glyph;
+        if (handle == IntPtr.Zero)
+        {
+            return;
+        }
 
+        // Native Win11 rounded solid popup with subtle hairline border (no acrylic/blur bloat).
+        var cornerPreference = 2; // DWMWCP_ROUND
+        _ = DwmSetWindowAttribute(handle, 33, ref cornerPreference, sizeof(int));
+
+        var darkMode = dark ? 1 : 0;
+        _ = DwmSetWindowAttribute(handle, 20, ref darkMode, sizeof(int));
+
+        // COLORREF = 0x00BBGGRR: subtle soft border (#404040 dark / #D6D6D6 light)
+        var borderColor = dark ? 0x00404040 : 0x00D6D6D6;
+        _ = DwmSetWindowAttribute(handle, 34, ref borderColor, sizeof(int));
+    }
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int dwAttribute, ref int pvAttribute, int cbAttribute);
+
+    private sealed class TrayMenuItem : ToolStripMenuItem
+    {
         protected override void SetBounds(Rectangle bounds)
         {
             // WinForms anchors submenus to the item, even when the popup has a larger minimum width.
@@ -188,18 +212,23 @@ internal sealed class TrayIconService : IDisposable
     private sealed class TrayMenuRenderer : ToolStripRenderer
     {
         public bool Dark { get; set; }
-        public bool Acrylic { get; set; }
 
         protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
         {
-            e.Graphics.Clear(Acrylic ? Color.Transparent : Dark ? Color.FromArgb(32, 35, 41) : Color.WhiteSmoke);
+            e.Graphics.Clear(Dark ? Color.FromArgb(44, 44, 44) : Color.FromArgb(249, 249, 249));
+        }
+
+        protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
+        {
+            // Native DWM border handles rounded outer chrome cleanly without square WinForms corners.
         }
 
         protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)
         {
-            var inset = (int)(8 * e.Graphics.DpiX / 96);
+            var scale = e.Graphics.DpiX / 96f;
+            var inset = (int)Math.Round(10 * scale);
             var y = e.Item.Height / 2;
-            using var pen = new Pen(Color.FromArgb(32, Dark ? Color.White : Color.Black));
+            using var pen = new Pen(Dark ? Color.FromArgb(28, 255, 255, 255) : Color.FromArgb(22, 0, 0, 0), 1f);
             e.Graphics.DrawLine(pen, inset, y, e.Item.Width - inset, y);
         }
 
@@ -213,9 +242,10 @@ internal sealed class TrayIconService : IDisposable
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             var scale = g.DpiX / 96f;
-            var rect = new RectangleF(4 * scale, 0, e.Item.Width - 8 * scale, e.Item.Height - 1);
-            using var path = TrayQuickHubForm.CreateRoundedPath(rect, 4.5f * scale);
-            using var fill = new SolidBrush(Dark ? Color.FromArgb(26, Color.White) : Color.FromArgb(18, Color.Black));
+            var marginX = 4 * scale;
+            var rect = new RectangleF(marginX, 1 * scale, e.Item.Width - (marginX * 2f), e.Item.Height - (2 * scale));
+            using var path = TrayQuickHubForm.CreateRoundedPath(rect, 4f * scale);
+            using var fill = new SolidBrush(Dark ? Color.FromArgb(58, 58, 58) : Color.FromArgb(234, 234, 234));
             g.FillPath(fill, path);
         }
 
@@ -224,29 +254,50 @@ internal sealed class TrayIconService : IDisposable
             var g = e.Graphics;
             var item = (TrayMenuItem)e.Item;
             var scale = g.DpiX / 96f;
-            var center = item.Height / 2f;
-            var color = Dark ? Color.FromArgb(245, 247, 251) : Color.FromArgb(25, 34, 47);
-            using var text = new SolidBrush(item.Enabled ? color : Color.FromArgb(120, color));
-            using var format = new StringFormat(StringFormat.GenericTypographic) { LineAlignment = StringAlignment.Center };
-            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-            g.DrawString(item.Text, item.Font, text, 40 * scale, center, format);
+            var centerY = item.Height / 2f;
+            var textColor = Dark ? Color.FromArgb(242, 242, 242) : Color.FromArgb(28, 28, 28);
+            var drawColor = item.Enabled ? textColor : Color.FromArgb(115, textColor);
 
-            format.Alignment = StringAlignment.Center;
-            using var icon = new Font("Segoe Fluent Icons", 16 * scale, GraphicsUnit.Pixel);
+            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+            using var textBrush = new SolidBrush(drawColor);
+            using var format = new StringFormat(StringFormat.GenericTypographic) { LineAlignment = StringAlignment.Center };
+            g.DrawString(item.Text, item.Font, textBrush, 34 * scale, centerY, format);
+
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+
             if (item.Checked)
             {
-                using var accent = new SolidBrush(Dark ? Color.FromArgb(116, 209, 255) : Color.FromArgb(0, 98, 169));
-                g.DrawString("\uE73E", icon, accent, 21 * scale, center, format);
-            }
-            else if (item.Glyph is not null)
-            {
-                g.DrawString(item.Glyph, icon, text, 21 * scale, center, format);
+                // Minimalist crisp vector checkmark matching native Win11 context menus.
+                var cx = 17 * scale;
+                using var checkPen = new Pen(drawColor, 1.35f * scale)
+                {
+                    StartCap = LineCap.Round,
+                    EndCap = LineCap.Round,
+                    LineJoin = LineJoin.Round
+                };
+                var p1 = new PointF(cx - 4.2f * scale, centerY + 0.2f * scale);
+                var p2 = new PointF(cx - 1.2f * scale, centerY + 3.2f * scale);
+                var p3 = new PointF(cx + 4.4f * scale, centerY - 3.0f * scale);
+                g.DrawLines(checkPen, [p1, p2, p3]);
             }
 
             if (item.HasDropDownItems)
             {
-                using var chevron = new Font("Segoe Fluent Icons", 10 * scale, GraphicsUnit.Pixel);
-                g.DrawString("\uE76C", chevron, text, item.Width - 19 * scale, center, format);
+                // Minimalist crisp right chevron '>'.
+                var rx = item.Width - (16 * scale);
+                var chevronColor = item.Enabled
+                    ? (Dark ? Color.FromArgb(190, 190, 190) : Color.FromArgb(96, 96, 96))
+                    : Color.FromArgb(95, textColor);
+                using var chevronPen = new Pen(chevronColor, 1.25f * scale)
+                {
+                    StartCap = LineCap.Round,
+                    EndCap = LineCap.Round,
+                    LineJoin = LineJoin.Round
+                };
+                var a = new PointF(rx - 2.0f * scale, centerY - 3.6f * scale);
+                var b = new PointF(rx + 2.0f * scale, centerY);
+                var c = new PointF(rx - 2.0f * scale, centerY + 3.6f * scale);
+                g.DrawLines(chevronPen, [a, b, c]);
             }
         }
 

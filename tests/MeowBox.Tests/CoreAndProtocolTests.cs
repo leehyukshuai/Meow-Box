@@ -101,4 +101,17 @@ public sealed class CoreAndProtocolTests
         Assert.NotNull(roundTrip.Touchpad);
         Assert.NotNull(roundTrip.Preferences.Osd);
     }
+
+    [Fact]
+    public void WindowsPowerModeService_ReadsPowerStatusAndSubscribesCleanly()
+    {
+        var service = new WindowsPowerModeService();
+        Assert.True(service.TryGetPowerStatus(out _, out var percent));
+        Assert.InRange(percent, -1, 100);
+
+        using var signaled = new ManualResetEventSlim(false);
+        using var subscription = service.SubscribePowerStatusChanges(() => signaled.Set());
+        // Windows delivers initial GUID_ACDC_POWER_SOURCE / GUID_BATTERY_PERCENTAGE_REMAINING callback on registration.
+        Assert.True(signaled.Wait(TimeSpan.FromSeconds(2)));
+    }
 }

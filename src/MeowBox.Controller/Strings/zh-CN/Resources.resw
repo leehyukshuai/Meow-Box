@@ -237,23 +237,14 @@
   <data name="AppPickerDialog.CloseButtonText" xml:space="preserve">
     <value>取消</value>
   </data>
-  <data name="AppPickerEyebrowText.Text" xml:space="preserve">
-    <value>应用选择器</value>
-  </data>
   <data name="AppPickerTitleText.Text" xml:space="preserve">
-    <value>选择这个映射要启动的内容</value>
+    <value>选择应用</value>
   </data>
   <data name="AppPickerDescriptionText.Text" xml:space="preserve">
-    <value>按名称搜索已安装应用，然后选择最符合该硬件按键用途的目标。</value>
-  </data>
-  <data name="AppPickerSearchTextBox.Header" xml:space="preserve">
-    <value>搜索已安装应用</value>
+    <value>选择这个映射要启动的已安装应用。</value>
   </data>
   <data name="AppPickerSearchTextBox.PlaceholderText" xml:space="preserve">
-    <value>输入应用名称中的部分文字</value>
-  </data>
-  <data name="LoadingInfoBar.Title" xml:space="preserve">
-    <value>已安装应用</value>
+    <value>搜索已安装应用…</value>
   </data>
   <data name="ServiceCardTitleText.Text" xml:space="preserve">
     <value>服务</value>
@@ -1343,7 +1334,6 @@
   <data name="NfcHardwareLabelText.Text" xml:space="preserve"><value>硬件 (NTAG5332)</value></data>
   <data name="NfcDriverLabelText.Text" xml:space="preserve"><value>驱动 (NTAG5Driver)</value></data>
   <data name="NfcMappingLabelText.Text" xml:space="preserve"><value>存储映射</value></data>
-  <data name="NfcSafetyNoticeText.Text" xml:space="preserve"><value>NFC 侧只读保护仅限无线射频接口；I²C 侧严格只读写用户区 EEPROM 0x0000–0x01FE（2044 字节），绝不触碰配置区、锁定位或密码区。</value></data>
   <data name="NfcReadCardTitleText.Text" xml:space="preserve"><value>当前标签内容</value></data>
   <data name="NfcReadButtonText.Text" xml:space="preserve"><value>重新读取</value></data>
   <data name="NfcUsedBytesLabelText.Text" xml:space="preserve"><value>已用空间</value></data>
@@ -1352,11 +1342,9 @@
   <data name="NfcWriteKindTextItem.Content" xml:space="preserve"><value>文本 (Text)</value></data>
   <data name="NfcWriteKindUriItem.Content" xml:space="preserve"><value>网址 (URL)</value></data>
   <data name="NfcWriteButtonText.Text" xml:space="preserve"><value>写入标签</value></data>
-  <data name="NfcBackupCardTitleText.Text" xml:space="preserve"><value>备份与恢复</value></data>
   <data name="NfcExportButton.Content" xml:space="preserve"><value>导出 2044B 镜像</value></data>
   <data name="NfcImportButton.Content" xml:space="preserve"><value>导入并恢复镜像</value></data>
   <data name="NfcRestoreFactoryButton.Content" xml:space="preserve"><value>恢复出厂设置</value></data>
-  <data name="NfcOpenBackupFolderButton.Content" xml:space="preserve"><value>备份文件夹</value></data>
   <data name="Nfc.Summary.Empty" xml:space="preserve"><value>未解析到标准 NDEF 记录</value></data>
   <data name="Nfc.Status.Detected" xml:space="preserve"><value>已检测到</value></data>
   <data name="Nfc.Status.NotDetected" xml:space="preserve"><value>未检测到</value></data>
@@ -1375,23 +1363,21 @@
   <data name="Nfc.Write.PlaceholderText" xml:space="preserve"><value>输入要写入 NFC 标签的文本内容</value></data>
   <data name="Nfc.Write.PlaceholderUri" xml:space="preserve"><value>https://example.com</value></data>
   <data name="Nfc.Write.ByteCountFormat" xml:space="preserve"><value>预计占用：{0} / {1} 字节</value></data>
-  <data name="Nfc.Backup.StatusWithFactory" xml:space="preserve"><value>已保留出厂默认数据备份（本地共 {0} 份备份镜像）。</value></data>
-  <data name="Nfc.Backup.StatusNoFactory" xml:space="preserve"><value>尚未生成备份。首次写入前会自动保留出厂默认数据。</value></data>
   <data name="Nfc.Confirm.Write.Title" xml:space="preserve"><value>确认写入内置 NFC 标签？</value></data>
-  <data name="Nfc.Confirm.Write.Body" xml:space="preserve"><value>写入前将自动备份当前 2044 字节标签镜像（首次写入会留存出厂默认备份），随后仅差分写入用户区 0x0000–0x01FE 并在写后执行全量回读校验。</value></data>
-  <data name="Nfc.Confirm.Write.Primary" xml:space="preserve"><value>备份并写入</value></data>
+  <data name="Nfc.Confirm.Write.Body" xml:space="preserve"><value>确定写入内置 NFC 标签并校验？</value></data>
+  <data name="Nfc.Confirm.Write.Primary" xml:space="preserve"><value>写入</value></data>
   <data name="Nfc.Confirm.Restore.Title" xml:space="preserve"><value>确认恢复 2044 字节镜像到 NFC 标签？</value></data>
-  <data name="Nfc.Confirm.Restore.Body" xml:space="preserve"><value>将先自动备份当前标签，再从 {0}（SHA-256：{1}）差分写入并全量回读校验。</value></data>
+  <data name="Nfc.Confirm.Restore.Body" xml:space="preserve"><value>将从 {0}（SHA-256：{1}）差分写入并校验？</value></data>
   <data name="Nfc.Confirm.Restore.Primary" xml:space="preserve"><value>恢复镜像</value></data>
   <data name="Nfc.Confirm.RestoreFactory.Title" xml:space="preserve"><value>确认恢复出厂设置？</value></data>
-  <data name="Nfc.Confirm.RestoreFactory.Body" xml:space="preserve"><value>将把首次写入前自动备份的出厂默认数据恢复到内置 NFC 标签，并在完成后校验完整性。</value></data>
+  <data name="Nfc.Confirm.RestoreFactory.Body" xml:space="preserve"><value>确定恢复出厂默认数据并校验完整性？</value></data>
   <data name="Nfc.Confirm.RestoreFactory.Primary" xml:space="preserve"><value>恢复出厂设置</value></data>
   <data name="Nfc.Message.ReadSuccess.Title" xml:space="preserve"><value>标签读取成功</value></data>
-  <data name="Nfc.Message.ReadSuccess.Body" xml:space="preserve"><value>已只读读取用户区 0x0000–0x01FE 共 {0} 字节（已用 {1} 字节）。</value></data>
-  <data name="Nfc.Message.WriteSuccess.Title" xml:space="preserve"><value>写入完成并校验通过</value></data>
-  <data name="Nfc.Message.WriteSuccess.Body" xml:space="preserve"><value>已差分写入 {0} 个块，全量 2044 字节回读校验一致，并已自动保存备份。</value></data>
+  <data name="Nfc.Message.ReadSuccess.Body" xml:space="preserve"><value>已读取 {0} 字节（已用 {1} 字节）。</value></data>
+  <data name="Nfc.Message.WriteSuccess.Title" xml:space="preserve"><value>写入完成</value></data>
+  <data name="Nfc.Message.WriteSuccess.Body" xml:space="preserve"><value>已写入 {0} 个数据块并校验通过。</value></data>
   <data name="Nfc.Message.ExportSuccess.Title" xml:space="preserve"><value>镜像已导出</value></data>
-  <data name="Nfc.Message.RestoreSuccess.Title" xml:space="preserve"><value>镜像已恢复并校验通过</value></data>
+  <data name="Nfc.Message.RestoreSuccess.Title" xml:space="preserve"><value>恢复完成</value></data>
   <data name="Nfc.Error.ReadFailed" xml:space="preserve"><value>无法读取 NFC 标签。</value></data>
   <data name="Nfc.Error.WriteFailed" xml:space="preserve"><value>无法写入 NFC 标签。</value></data>
   <data name="Nfc.Error.RestoreFailed" xml:space="preserve"><value>无法恢复 NFC 标签镜像。</value></data>
@@ -1447,21 +1433,17 @@
   <data name="NfcNoteTemplateDeviceButton.Content" xml:space="preserve"><value>设备备注</value></data>
   <data name="NfcNoteContentLabelText.Text" xml:space="preserve"><value>文本内容</value></data>
   <data name="NfcNoteTextBox.PlaceholderText" xml:space="preserve"><value>输入手机轻碰时要显示的文字</value></data>
-  <data name="NfcPreviewLabelText.Text" xml:space="preserve"><value>轻碰预览</value></data>
   <data name="NfcRestoreFactoryButtonText.Text" xml:space="preserve"><value>恢复出厂设置</value></data>
-  <data name="NfcAdvancedHeaderTitleText.Text" xml:space="preserve"><value>高级选项与备份</value></data>
-  <data name="NfcAdvancedHeaderSubtitleText.Text" xml:space="preserve"><value>硬件信息、原始记录与 2044B 镜像管理</value></data>
+  <data name="NfcAdvancedHeaderTitleText.Text" xml:space="preserve"><value>高级选项</value></data>
   <data name="Nfc.Note.TemplateLost" xml:space="preserve"><value>如拾获此电脑，请联系：</value></data>
   <data name="Nfc.Note.TemplateDevice" xml:space="preserve"><value>设备备注：</value></data>
-  <data name="Nfc.Confirm.WriteScenario.Body" xml:space="preserve"><value>即将写入：{0}&#10;&#10;写入前会自动备份当前标签数据（首次写入会保留出厂默认数据），并在写入后校验完整性。</value></data>
+  <data name="Nfc.Confirm.WriteScenario.Body" xml:space="preserve"><value>确定向触控板内置 NFC 标签写入「{0}」？</value></data>
   <data name="Nfc.Confirm.SummaryWifi" xml:space="preserve"><value>Wi-Fi（{0}）</value></data>
   <data name="Nfc.Confirm.SummaryContact" xml:space="preserve"><value>联系人名片（{0}）</value></data>
   <data name="Nfc.RestoreFactory.AlreadyDefaultTitle" xml:space="preserve"><value>恢复出厂设置</value></data>
-  <data name="Nfc.RestoreFactory.AlreadyDefaultBody" xml:space="preserve"><value>当前已是出厂默认数据。首次自定义写入后，即可随时恢复出厂设置。</value></data>
+  <data name="Nfc.RestoreFactory.AlreadyDefaultBody" xml:space="preserve"><value>当前已是出厂默认数据。</value></data>
   <data name="Nfc.RecordKind.Wifi" xml:space="preserve"><value>Wi-Fi</value></data>
   <data name="Nfc.RecordKind.VCard" xml:space="preserve"><value>名片</value></data>
-  <data name="Nfc.Assurance.HasBackup" xml:space="preserve"><value>已保留出厂默认数据备份，可随时恢复出厂设置。</value></data>
-  <data name="Nfc.Assurance.AutoBackup" xml:space="preserve"><value>首次写入前会自动备份出厂默认数据，可随时恢复出厂设置。</value></data>
   <data name="Nfc.Hero.ServiceStopped.Title" xml:space="preserve"><value>后台服务未运行</value></data>
   <data name="Nfc.Hero.ServiceStopped.Body" xml:space="preserve"><value>请先启动上方后台服务，再读取或写入内置 NFC 标签。</value></data>
   <data name="Nfc.Hero.Unavailable.Title" xml:space="preserve"><value>未检测到内置 NFC</value></data>
@@ -1494,22 +1476,10 @@
   <data name="Nfc.Hero.Empty.Title" xml:space="preserve"><value>空白标签</value></data>
   <data name="Nfc.Hero.Empty.Body" xml:space="preserve"><value>标签中暂无可读的 NDEF 内容。</value></data>
   <data name="Nfc.Hero.Custom.Title" xml:space="preserve"><value>自定义数据</value></data>
-  <data name="Nfc.Hero.Custom.Body" xml:space="preserve"><value>标签包含厂商或非标准数据，可展开下方“高级选项与备份”查看原始记录。</value></data>
-  <data name="Nfc.Preview.WifiEmpty" xml:space="preserve"><value>输入网络名称以预览连接提示。</value></data>
-  <data name="Nfc.Preview.WifiFormat" xml:space="preserve"><value>手机轻碰触控板后，将提示连接“{0}”。</value></data>
+  <data name="Nfc.Hero.Custom.Body" xml:space="preserve"><value>标签包含非标准数据，可展开下方「高级选项」查看原始记录。</value></data>
   <data name="Nfc.Validation.WifiSsidTooLong" xml:space="preserve"><value>Wi-Fi 名称不能超过 32 字节。</value></data>
   <data name="Nfc.Validation.WifiPasswordRequired" xml:space="preserve"><value>请输入 Wi-Fi 密码，或将加密方式切换为无密码。</value></data>
   <data name="Nfc.Validation.WifiPasswordTooLong" xml:space="preserve"><value>Wi-Fi 密码不能超过 64 字节。</value></data>
-  <data name="Nfc.Preview.UrlEmpty" xml:space="preserve"><value>输入网址以预览跳转链接。</value></data>
-  <data name="Nfc.Preview.UrlFormat" xml:space="preserve"><value>手机轻碰触控板后，将在浏览器打开 {0}。</value></data>
-  <data name="Nfc.Preview.NoteEmpty" xml:space="preserve"><value>输入文字以预览显示内容。</value></data>
-  <data name="Nfc.Preview.NoteFormat" xml:space="preserve"><value>手机轻碰触控板后，将显示文本“{0}”。</value></data>
-  <data name="Nfc.Preview.PhoneEmpty" xml:space="preserve"><value>输入电话号码以预览拨号提示。</value></data>
-  <data name="Nfc.Preview.PhoneFormat" xml:space="preserve"><value>手机轻碰触控板后，将提示拨打 {0}。</value></data>
-  <data name="Nfc.Preview.EmailEmpty" xml:space="preserve"><value>输入邮箱地址以预览邮件操作。</value></data>
-  <data name="Nfc.Preview.EmailFormat" xml:space="preserve"><value>手机轻碰触控板后，将打开邮件发送至 {0}。</value></data>
-  <data name="Nfc.Preview.ContactEmpty" xml:space="preserve"><value>请至少填写一项联系方式以预览名片。</value></data>
-  <data name="Nfc.Preview.ContactFormat" xml:space="preserve"><value>手机轻碰触控板后，将提示保存联系人“{0}”。</value></data>
   <!-- Lane D -->
   <data name="ShortcutRecorder.Placeholder" xml:space="preserve"><value>点击录制快捷键</value></data>
   <data name="ShortcutRecorder.ClickToRecord" xml:space="preserve"><value>点击录制</value></data>
@@ -1523,5 +1493,7 @@
   <data name="ActionPicker.EmptyBody" xml:space="preserve"><value>试试换个关键词，或切换回「全部」分类。</value></data>
   <data name="ActionPicker.DoubleClickHint" xml:space="preserve"><value>点击任意动作即可立即生效</value></data>
   <data name="ActionPicker.CountFormat" xml:space="preserve"><value>共 {0} 项</value></data>
+  <data name="AppPicker.TotalCountFormat" xml:space="preserve"><value>共 {0} 项</value></data>
+  <data name="AppPicker.SingleClickHint" xml:space="preserve"><value>点击任意应用即可立即生效</value></data>
   <data name="ActionPicker.FilteredCountFormat" xml:space="preserve"><value>{0} / {1}</value></data>
 </root>

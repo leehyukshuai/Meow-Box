@@ -98,6 +98,12 @@ public sealed class NfcTagService
             var image = device.ReadUserMemory(cancellationToken);
             Ntag5Memory.ValidateImage(image);
 
+            if (!File.Exists(FactoryBackupPath) &&
+                NdefCodec.DetectScenario(image).Kind == NfcTagScenarioKind.XiaomiShare)
+            {
+                EnsureFactoryBackupOnce(image);
+            }
+
             Ntag5RuntimeStatus? runtime = null;
             try
             {
@@ -171,8 +177,8 @@ public sealed class NfcTagService
         Ntag5Memory.ValidateImage(currentImage, nameof(currentImage));
         Ntag5Memory.ValidateImage(targetImage, nameof(targetImage));
 
-        // Safety invariant: always back up the current 2044B user EEPROM before writing any block.
-        var (backupPath, factoryCreated) = SavePreWriteBackups(currentImage);
+        // Silently preserve a single immutable factory backup once before the first write.
+        var (backupPath, factoryCreated) = EnsureFactoryBackupOnce(currentImage);
 
         var changedBlocks = Ntag5Memory.GetChangedBlocks(currentImage, targetImage);
         foreach (var block in changedBlocks)
@@ -243,38 +249,25 @@ public sealed class NfcTagService
         }
     }
 
-    private (string BackupFilePath, bool FactoryCreated) SavePreWriteBackups(byte[] currentImage)
+    private (string BackupFilePath, bool FactoryCreated) EnsureFactoryBackupOnce(byte[] currentImage)
     {
-        Directory.CreateDirectory(_backupDirectory);
-
-        var factoryCreated = false;
-        if (!File.Exists(FactoryBackupPath))
+        if (File.Exists(FactoryBackupPath))
         {
-            File.WriteAllBytes(FactoryBackupPath, currentImage);
-            factoryCreated = true;
+            return (FactoryBackupPath, false);
         }
 
-        var timestamp = DateTime.Now.ToString("yyyyMMdd-HHmmss-fff");
-        var shortHash = Ntag5Memory.Sha256(currentImage)[..8];
-        var backupFilePath = Path.Combine(_backupDirectory, $"nfc-backup-{timestamp}-{shortHash}.bin");
-        File.WriteAllBytes(backupFilePath, currentImage);
-
-        return (backupFilePath, factoryCreated);
+        Directory.CreateDirectory(_backupDirectory);
+        File.WriteAllBytes(FactoryBackupPath, currentImage);
+        return (FactoryBackupPath, true);
     }
 
     private (bool HasFactoryBackup, int BackupCount) InspectBackups()
     {
         try
         {
-            if (!Directory.Exists(_backupDirectory))
-            {
-                return (false, 0);
-            }
-
             var hasFactory = File.Exists(FactoryBackupPath) &&
                 new FileInfo(FactoryBackupPath).Length == Ntag5Memory.UserByteCount;
-            var count = Directory.EnumerateFiles(_backupDirectory, "*.bin", SearchOption.TopDirectoryOnly).Count();
-            return (hasFactory, count);
+            return (hasFactory, hasFactory ? 1 : 0);
         }
         catch
         {

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -20,12 +21,16 @@ public sealed partial class AppPickerDialog : ContentDialog
         PrimaryButtonText = string.Empty;
         Opened += OnOpened;
 
+        SingleClickHintText.Text = ResourceStringService.GetString(
+            "AppPicker.SingleClickHint",
+            "Click an app to apply immediately");
+        EmptyStateTitleText.Text = ResourceStringService.GetString(
+            "AppPicker.NoInstalledApps",
+            "No matching installed apps");
+
         FilteredApps = new ObservableCollection<InstalledAppEntry>(_allApps);
         AppsListView.ItemsSource = FilteredApps;
-        LoadingInfoBar.Message = _allApps.Count == 0
-            ? ResourceStringService.GetString("AppPicker.NoInstalledApps", "No installed apps were returned by Get-StartApps.")
-            : string.Format(System.Globalization.CultureInfo.CurrentCulture, ResourceStringService.GetString("AppPicker.FoundInstalledApps", "Found {0} installed apps."), _allApps.Count);
-        LoadingInfoBar.Severity = _allApps.Count == 0 ? InfoBarSeverity.Warning : InfoBarSeverity.Success;
+        UpdateCountAndEmptyState(isFiltered: false);
     }
 
     public ObservableCollection<InstalledAppEntry> FilteredApps { get; }
@@ -55,7 +60,7 @@ public sealed partial class AppPickerDialog : ContentDialog
 
         if (XamlRoot.Size.Height > 0)
         {
-            AppsListView.Height = Math.Clamp(XamlRoot.Size.Height - 320d, 170d, 350d);
+            AppsListView.Height = Math.Clamp(XamlRoot.Size.Height - 300d, 170d, 360d);
         }
     }
 
@@ -68,6 +73,26 @@ public sealed partial class AppPickerDialog : ContentDialog
         {
             FilteredApps.Add(app);
         }
+
+        UpdateCountAndEmptyState(isFiltered: !string.IsNullOrWhiteSpace(query));
+    }
+
+    private void UpdateCountAndEmptyState(bool isFiltered)
+    {
+        AppCountText.Text = isFiltered
+            ? string.Format(
+                CultureInfo.CurrentCulture,
+                ResourceStringService.GetString("ActionPicker.FilteredCountFormat", "{0} / {1}"),
+                FilteredApps.Count,
+                _allApps.Count)
+            : string.Format(
+                CultureInfo.CurrentCulture,
+                ResourceStringService.GetString("AppPicker.TotalCountFormat", "{0} apps"),
+                _allApps.Count);
+
+        var hasItems = FilteredApps.Count > 0;
+        AppsListView.Visibility = hasItems ? Visibility.Visible : Visibility.Collapsed;
+        EmptyStatePanel.Visibility = hasItems ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void OnSearchTextCompositionStarted(TextBox sender, TextCompositionStartedEventArgs args)

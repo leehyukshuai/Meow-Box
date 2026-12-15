@@ -18,7 +18,6 @@ public sealed partial class NfcPage : Page
 {
     private const double CompactScenarioThresholdDip = 640d;
     private const double CompactFormThresholdDip = 520d;
-    private const double CompactActionBarThresholdDip = 420d;
 
     private readonly ObservableCollection<NfcRecordDisplayItem> _recordItems = new();
     private CancellationTokenSource? _pageLifetimeCts;
@@ -167,8 +166,8 @@ public sealed partial class NfcPage : Page
             Grid.SetRow(NfcMappingCell, 2);
             Grid.SetColumn(NfcMappingCell, 0);
 
-            Grid.SetRow(OpenNfcBackupFolderButton, 1);
-            Grid.SetColumn(OpenNfcBackupFolderButton, 0);
+            Grid.SetRow(ImportNfcImageButton, 1);
+            Grid.SetColumn(ImportNfcImageButton, 0);
         }
         else
         {
@@ -195,13 +194,9 @@ public sealed partial class NfcPage : Page
             Grid.SetRow(NfcMappingCell, 0);
             Grid.SetColumn(NfcMappingCell, 2);
 
-            Grid.SetRow(OpenNfcBackupFolderButton, 0);
-            Grid.SetColumn(OpenNfcBackupFolderButton, 2);
+            Grid.SetRow(ImportNfcImageButton, 0);
+            Grid.SetColumn(ImportNfcImageButton, 2);
         }
-
-        var compactActions = width < CompactActionBarThresholdDip;
-        Grid.SetRow(RestoreFactoryNfcButton, compactActions ? 1 : 0);
-        Grid.SetColumn(RestoreFactoryNfcButton, compactActions ? 0 : 1);
     }
 
     private async Task RefreshStatusAsync(CancellationToken cancellationToken, bool autoReadTagIfReady)
@@ -428,13 +423,13 @@ public sealed partial class NfcPage : Page
             CultureInfo.CurrentCulture,
             ResourceStringService.GetString(
                 "Nfc.Confirm.WriteScenario.Body",
-                "Content to write: {0}\n\nMeow Box backs up the current tag automatically before writing (preserving factory default data on your first write) and verifies the tag after writing."),
+                "Write \"{0}\" to the touchpad NFC tag?"),
             draft.ConfirmSummary);
 
         var confirmed = await ConfirmActionAsync(
             ResourceStringService.GetString("Nfc.Confirm.Write.Title", "Write to built-in NFC tag?"),
             confirmBody,
-            ResourceStringService.GetString("Nfc.Confirm.Write.Primary", "Back up & write"));
+            ResourceStringService.GetString("Nfc.Confirm.Write.Primary", "Write"));
         if (!confirmed || !_isActive)
         {
             return;
@@ -484,10 +479,10 @@ public sealed partial class NfcPage : Page
             }
 
             SetTransientNotice(
-                ResourceStringService.GetString("Nfc.Message.WriteSuccess.Title", "Tag updated and verified"),
+                ResourceStringService.GetString("Nfc.Message.WriteSuccess.Title", "Tag updated"),
                 string.Format(
                     CultureInfo.CurrentCulture,
-                    ResourceStringService.GetString("Nfc.Message.WriteSuccess.Body", "Updated {0} block(s), passed full 2044-byte read-back verification, and saved a backup."),
+                    ResourceStringService.GetString("Nfc.Message.WriteSuccess.Body", "Updated {0} block(s) and passed read-back verification."),
                     writeResult.BlocksWritten),
                 InfoBarSeverity.Success);
         }
@@ -583,7 +578,7 @@ public sealed partial class NfcPage : Page
             ResourceStringService.GetString("Nfc.Confirm.Restore.Title", "Restore 2044-byte image to NFC tag?"),
             string.Format(
                 CultureInfo.CurrentCulture,
-                ResourceStringService.GetString("Nfc.Confirm.Restore.Body", "This will back up the current tag, write changed blocks from {0} (SHA-256: {1}), and verify read-back."),
+                ResourceStringService.GetString("Nfc.Confirm.Restore.Body", "Write changed blocks from {0} (SHA-256: {1}) and verify read-back?"),
                 file.Name,
                 Ntag5Memory.Sha256(image)[..12]),
             ResourceStringService.GetString("Nfc.Confirm.Restore.Primary", "Restore image"));
@@ -647,10 +642,10 @@ public sealed partial class NfcPage : Page
             }
 
             SetTransientNotice(
-                ResourceStringService.GetString("Nfc.Message.RestoreSuccess.Title", "Tag image restored and verified"),
+                ResourceStringService.GetString("Nfc.Message.RestoreSuccess.Title", "Tag restored"),
                 string.Format(
                     CultureInfo.CurrentCulture,
-                    ResourceStringService.GetString("Nfc.Message.WriteSuccess.Body", "Updated {0} block(s), passed full 2044-byte read-back verification, and saved a backup."),
+                    ResourceStringService.GetString("Nfc.Message.WriteSuccess.Body", "Updated {0} block(s) and passed read-back verification."),
                     result.BlocksWritten),
                 InfoBarSeverity.Success);
         }
@@ -675,14 +670,6 @@ public sealed partial class NfcPage : Page
                 SyncUiState();
             }
         }
-    }
-
-    private void OnOpenBackupFolderClick(object sender, RoutedEventArgs e)
-    {
-        var dir = !string.IsNullOrWhiteSpace(_lastStatus?.BackupDirectory)
-            ? _lastStatus.BackupDirectory
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MeowBox", "nfc-backups");
-        Controller.OpenFolder(dir);
     }
 
     private void ApplyReadResult(NfcReadResult result)
@@ -827,21 +814,6 @@ public sealed partial class NfcPage : Page
         ExportNfcImageButton.IsEnabled = !_isBusy && _lastReadImage is { Length: Ntag5Memory.UserByteCount };
         ImportNfcImageButton.IsEnabled = canAccess;
         RestoreFactoryNfcButton.IsEnabled = canAccess;
-
-        // Backup status in Advanced expander & Hero assurance strip
-        var hasFactory = HasFactoryBackup();
-        var backupCount = _lastRead?.BackupCount ?? _lastStatus?.BackupCount ?? 0;
-        NfcBackupStatusText.Text = hasFactory
-            ? string.Format(
-                CultureInfo.CurrentCulture,
-                ResourceStringService.GetString("Nfc.Backup.StatusWithFactory", "Factory default backup is preserved ({0} backup file(s) saved locally)."),
-                backupCount)
-            : ResourceStringService.GetString("Nfc.Backup.StatusNoFactory", "No backup created yet. Your first write automatically preserves factory default data.");
-
-        NfcAssuranceIcon.Glyph = hasFactory ? "\uE73E" : "\uE83D";
-        NfcAssuranceText.Text = hasFactory
-            ? ResourceStringService.GetString("Nfc.Assurance.HasBackup", "Factory default backup is preserved and can be restored at any time.")
-            : ResourceStringService.GetString("Nfc.Assurance.AutoBackup", "Factory default data is backed up automatically before your first write and can be restored at any time.");
 
         UpdatePreviewAndWriteState();
     }
@@ -1030,7 +1002,6 @@ public sealed partial class NfcPage : Page
     private void UpdatePreviewAndWriteState()
     {
         var draft = EvaluateCurrentDraft();
-        NfcLivePreviewText.Text = draft.PreviewText;
         NfcWriteByteCountText.Text = string.Format(
             CultureInfo.CurrentCulture,
             "{0} / {1} B",
@@ -1039,11 +1010,18 @@ public sealed partial class NfcPage : Page
 
         if (draft.EstimatedBytes > Ntag5Memory.UserByteCount || draft.HasLimitError)
         {
-            NfcWriteByteCountText.Foreground = new SolidColorBrush(ColorHelper.FromArgb(255, 224, 92, 92));
+            var errBrush = new SolidColorBrush(ColorHelper.FromArgb(255, 224, 92, 92));
+            NfcWriteByteCountText.Foreground = errBrush;
+            NfcWriteValidationText.Foreground = errBrush;
+            NfcWriteValidationText.Text = draft.ValidationError ?? string.Empty;
+            NfcWriteValidationText.Visibility = string.IsNullOrEmpty(draft.ValidationError) ? Visibility.Collapsed : Visibility.Visible;
         }
         else
         {
             NfcWriteByteCountText.ClearValue(TextBlock.ForegroundProperty);
+            NfcWriteValidationText.ClearValue(TextBlock.ForegroundProperty);
+            NfcWriteValidationText.Text = string.Empty;
+            NfcWriteValidationText.Visibility = Visibility.Collapsed;
         }
 
         WriteNfcButton.IsEnabled = CanAccessHardware() && !_isBusy && draft.IsValid;
@@ -1067,16 +1045,7 @@ public sealed partial class NfcPage : Page
 
                 if (string.IsNullOrEmpty(ssid))
                 {
-                    return new NfcWriteDraft(
-                        false,
-                        bytes,
-                        limitError,
-                        ResourceStringService.GetString("Nfc.Preview.WifiEmpty", "Enter a network name to preview the Wi-Fi prompt."),
-                        string.Empty,
-                        true,
-                        NfcRecordKind.Wifi,
-                        string.Empty,
-                        null);
+                    return new NfcWriteDraft(false, bytes, false, null, string.Empty, true, NfcRecordKind.Wifi, string.Empty, null);
                 }
 
                 if (ssidByteCount > 32)
@@ -1095,16 +1064,7 @@ public sealed partial class NfcPage : Page
 
                 if (auth != NfcWifiAuthType.Open && string.IsNullOrEmpty(password))
                 {
-                    return new NfcWriteDraft(
-                        false,
-                        bytes,
-                        false,
-                        ResourceStringService.GetString("Nfc.Validation.WifiPasswordRequired", "Enter a Wi-Fi password, or switch security to None (Open)."),
-                        string.Empty,
-                        true,
-                        NfcRecordKind.Wifi,
-                        string.Empty,
-                        null);
+                    return new NfcWriteDraft(false, bytes, false, null, string.Empty, true, NfcRecordKind.Wifi, string.Empty, null);
                 }
 
                 if (pwdByteCount > 64)
@@ -1121,10 +1081,6 @@ public sealed partial class NfcPage : Page
                         null);
                 }
 
-                var preview = string.Format(
-                    CultureInfo.CurrentCulture,
-                    ResourceStringService.GetString("Nfc.Preview.WifiFormat", "Tapping a phone prompts to join \"{0}\"."),
-                    ssid);
                 var summary = string.Format(
                     CultureInfo.CurrentCulture,
                     ResourceStringService.GetString("Nfc.Confirm.SummaryWifi", "Wi-Fi ({0})"),
@@ -1133,8 +1089,8 @@ public sealed partial class NfcPage : Page
                 return new NfcWriteDraft(
                     bytes <= Ntag5Memory.UserByteCount,
                     bytes,
-                    bytes > Ntag5Memory.UserByteCount,
-                    preview,
+                    limitError,
+                    null,
                     summary,
                     true,
                     NfcRecordKind.Wifi,
@@ -1148,27 +1104,14 @@ public sealed partial class NfcPage : Page
                 var bytes = NdefCodec.MeasureEncodedType5Size(NfcRecordKind.Uri, normalized, GetDefaultLanguageCode(), _lastReadImage);
                 if (string.IsNullOrEmpty(normalized))
                 {
-                    return new NfcWriteDraft(
-                        false,
-                        bytes,
-                        false,
-                        ResourceStringService.GetString("Nfc.Preview.UrlEmpty", "Enter a web address to preview the browser link."),
-                        string.Empty,
-                        false,
-                        NfcRecordKind.Uri,
-                        string.Empty,
-                        null);
+                    return new NfcWriteDraft(false, bytes, false, null, string.Empty, false, NfcRecordKind.Uri, string.Empty, null);
                 }
 
-                var preview = string.Format(
-                    CultureInfo.CurrentCulture,
-                    ResourceStringService.GetString("Nfc.Preview.UrlFormat", "Tapping a phone opens {0} in the browser."),
-                    normalized);
                 return new NfcWriteDraft(
                     bytes <= Ntag5Memory.UserByteCount,
                     bytes,
                     bytes > Ntag5Memory.UserByteCount,
-                    preview,
+                    null,
                     normalized,
                     false,
                     NfcRecordKind.Uri,
@@ -1185,28 +1128,15 @@ public sealed partial class NfcPage : Page
                 var bytes = NdefCodec.MeasureEncodedType5Size(NfcRecordKind.Text, text, GetDefaultLanguageCode(), _lastReadImage);
                 if (string.IsNullOrWhiteSpace(text))
                 {
-                    return new NfcWriteDraft(
-                        false,
-                        bytes,
-                        false,
-                        ResourceStringService.GetString("Nfc.Preview.NoteEmpty", "Enter text to preview what displays when tapped."),
-                        string.Empty,
-                        false,
-                        NfcRecordKind.Text,
-                        string.Empty,
-                        null);
+                    return new NfcWriteDraft(false, bytes, false, null, string.Empty, false, NfcRecordKind.Text, string.Empty, null);
                 }
 
                 var snippet = TruncateSingleLine(text.Trim(), 64);
-                var preview = string.Format(
-                    CultureInfo.CurrentCulture,
-                    ResourceStringService.GetString("Nfc.Preview.NoteFormat", "Tapping a phone displays \"{0}\"."),
-                    snippet);
                 return new NfcWriteDraft(
                     bytes <= Ntag5Memory.UserByteCount,
                     bytes,
                     bytes > Ntag5Memory.UserByteCount,
-                    preview,
+                    null,
                     snippet,
                     false,
                     NfcRecordKind.Text,
@@ -1224,28 +1154,15 @@ public sealed partial class NfcPage : Page
             var bytes = NdefCodec.MeasureEncodedType5Size(NfcRecordKind.Uri, telUri, GetDefaultLanguageCode(), _lastReadImage);
             if (string.IsNullOrEmpty(telUri))
             {
-                return new NfcWriteDraft(
-                    false,
-                    bytes,
-                    false,
-                    ResourceStringService.GetString("Nfc.Preview.PhoneEmpty", "Enter a phone number to preview the dial prompt."),
-                    string.Empty,
-                    false,
-                    NfcRecordKind.Uri,
-                    string.Empty,
-                    null);
+                return new NfcWriteDraft(false, bytes, false, null, string.Empty, false, NfcRecordKind.Uri, string.Empty, null);
             }
 
             var phoneDisplay = telUri[4..];
-            var preview = string.Format(
-                CultureInfo.CurrentCulture,
-                ResourceStringService.GetString("Nfc.Preview.PhoneFormat", "Tapping a phone prompts to dial {0}."),
-                phoneDisplay);
             return new NfcWriteDraft(
                 bytes <= Ntag5Memory.UserByteCount,
                 bytes,
                 bytes > Ntag5Memory.UserByteCount,
-                preview,
+                null,
                 phoneDisplay,
                 false,
                 NfcRecordKind.Uri,
@@ -1259,28 +1176,15 @@ public sealed partial class NfcPage : Page
             var bytes = NdefCodec.MeasureEncodedType5Size(NfcRecordKind.Uri, mailUri, GetDefaultLanguageCode(), _lastReadImage);
             if (string.IsNullOrEmpty(mailUri))
             {
-                return new NfcWriteDraft(
-                    false,
-                    bytes,
-                    false,
-                    ResourceStringService.GetString("Nfc.Preview.EmailEmpty", "Enter an email address to preview the mail action."),
-                    string.Empty,
-                    false,
-                    NfcRecordKind.Uri,
-                    string.Empty,
-                    null);
+                return new NfcWriteDraft(false, bytes, false, null, string.Empty, false, NfcRecordKind.Uri, string.Empty, null);
             }
 
             var emailDisplay = mailUri[7..];
-            var preview = string.Format(
-                CultureInfo.CurrentCulture,
-                ResourceStringService.GetString("Nfc.Preview.EmailFormat", "Tapping a phone opens mail to {0}."),
-                emailDisplay);
             return new NfcWriteDraft(
                 bytes <= Ntag5Memory.UserByteCount,
                 bytes,
                 bytes > Ntag5Memory.UserByteCount,
-                preview,
+                null,
                 emailDisplay,
                 false,
                 NfcRecordKind.Uri,
@@ -1302,16 +1206,7 @@ public sealed partial class NfcPage : Page
 
         if (!hasAny)
         {
-            return new NfcWriteDraft(
-                false,
-                vcardBytes,
-                false,
-                ResourceStringService.GetString("Nfc.Preview.ContactEmpty", "Enter at least one contact field to preview the contact card."),
-                string.Empty,
-                true,
-                NfcRecordKind.VCard,
-                string.Empty,
-                null);
+            return new NfcWriteDraft(false, vcardBytes, false, null, string.Empty, true, NfcRecordKind.VCard, string.Empty, null);
         }
 
         var displayName = !string.IsNullOrEmpty(contact.Name)
@@ -1322,10 +1217,6 @@ public sealed partial class NfcPage : Page
                     ? contact.Email
                     : contact.Website;
 
-        var vcardPreview = string.Format(
-            CultureInfo.CurrentCulture,
-            ResourceStringService.GetString("Nfc.Preview.ContactFormat", "Tapping a phone prompts to save contact \"{0}\"."),
-            displayName);
         var vcardSummary = string.Format(
             CultureInfo.CurrentCulture,
             ResourceStringService.GetString("Nfc.Confirm.SummaryContact", "Contact card ({0})"),
@@ -1335,7 +1226,7 @@ public sealed partial class NfcPage : Page
             vcardBytes <= Ntag5Memory.UserByteCount,
             vcardBytes,
             vcardBytes > Ntag5Memory.UserByteCount,
-            vcardPreview,
+            null,
             vcardSummary,
             true,
             NfcRecordKind.VCard,
@@ -1432,7 +1323,7 @@ public sealed partial class NfcPage : Page
         bool IsValid,
         int EstimatedBytes,
         bool HasLimitError,
-        string PreviewText,
+        string? ValidationError,
         string ConfirmSummary,
         bool UseBinaryImageWrite,
         string NdefKind,

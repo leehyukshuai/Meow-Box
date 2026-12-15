@@ -155,12 +155,13 @@ public sealed class NfcTests
             Assert.Equal(initialFactoryImage, File.ReadAllBytes(service.FactoryBackupPath));
             Assert.Equal("https://github.com/leehyukshuai/Meow-Box", write1.ReadBack?.Records[0].Value);
 
-            // Second write: must NOT overwrite original-factory.bin!
+            // Second write: must NOT overwrite original-factory.bin and must NOT create extra historical backups!
             mockDevice.WrittenBlocks.Clear();
             var write2 = service.WriteNdef(NfcRecordKind.Text, "Second write", "en");
             Assert.True(write2.Verified);
             Assert.False(write2.FactoryBackupCreated);
             Assert.Equal(initialFactoryImage, File.ReadAllBytes(service.FactoryBackupPath));
+            Assert.Single(Directory.EnumerateFiles(tempDir, "*.bin"));
 
             // Writing identical content writes 0 blocks!
             mockDevice.WrittenBlocks.Clear();

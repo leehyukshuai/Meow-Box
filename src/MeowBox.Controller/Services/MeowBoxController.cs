@@ -19,6 +19,7 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
     private readonly WorkerPipeClient _workerPipeClient = new();
     private readonly WorkerProcessService _workerProcessService = new();
     private readonly TouchpadStreamClient _touchpadStreamClient = new();
+    private readonly WindowsPowerModeService _windowsPowerModeService = new();
     private readonly SemaphoreSlim _serviceOperationGate = new(1, 1);
     private readonly object _configWriteSync = new();
     private readonly object _debouncedSaveSync = new();
@@ -731,6 +732,44 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         finally
         {
             BatteryControlBusy = false;
+        }
+    }
+
+    public bool RefreshLocalPowerStatus()
+    {
+        if (!_windowsPowerModeService.TryGetPowerStatus(out var isAcPowered, out var batteryPercent))
+        {
+            return false;
+        }
+
+        IsAcPowered = isAcPowered;
+        if (batteryPercent is >= 0 and <= 100)
+        {
+            CurrentBatteryLevelPercent = batteryPercent;
+        }
+
+        return true;
+    }
+
+    public IDisposable SubscribePowerStatusChanges(Action onChanged)
+    {
+        return _windowsPowerModeService.SubscribePowerStatusChanges(onChanged);
+    }
+
+    public async Task<bool> RefreshBatteryControlStateSilentlyAsync()
+    {
+        if (!ServiceRunning || !WorkerElevated || BatteryControlBusy)
+        {
+            return false;
+        }
+
+        try
+        {
+            return await RefreshBatteryControlStateCoreAsync();
+        }
+        catch
+        {
+            return false;
         }
     }
 

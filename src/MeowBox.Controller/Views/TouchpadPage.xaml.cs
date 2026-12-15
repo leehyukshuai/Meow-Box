@@ -24,8 +24,8 @@ public sealed partial class TouchpadPage : Page
     private const double CompactLayoutThresholdDip = 860d;
     private const double RegularListWidthDip = 300d;
     private const double CompactListWidthDip = 252d;
-    private const string TouchpadPawLightFill = "#C8B8A4";
-    private const string TouchpadPawDarkFill = "#3A4250";
+    private const string TouchpadPawLightFill = "#4B5D73";
+    private const string TouchpadPawDarkFill = "#C8D6E6";
     private double _displayPressure;
     private DateTimeOffset _lastDisplayPressureAt;
     private double _pressureDescriptionValue;
@@ -760,15 +760,16 @@ public sealed partial class TouchpadPage : Page
 
     private void AddPawTexture(TouchpadPreviewCoordinateSpace preview)
     {
-        var width = Math.Min(preview.PadWidth * 0.52d, preview.PadHeight * 0.72d);
-        var height = width * (150d / 180d);
+        // GP4 mist-line paw (viewBox 228x206): baked low-contrast fill-opacity (0.065/0.06) + stroke-opacity (0.22/0.20)
+        var width = Math.Min(preview.PadWidth * 0.44d, preview.PadHeight * 0.62d);
+        var height = width * (206d / 228d);
         TouchpadPawImage.Width = width;
         TouchpadPawImage.Height = height;
-        TouchpadPawImage.Opacity = App.ThemeService.GetResolvedTheme() == ElementTheme.Light ? 0.44d : 0.30d;
+        TouchpadPawImage.Opacity = 1.0d;
         TouchpadPawImage.Visibility = Visibility.Visible;
 
         Canvas.SetLeft(TouchpadPawImage, preview.PadLeft + ((preview.PadWidth - width) / 2d));
-        Canvas.SetTop(TouchpadPawImage, preview.PadTop + ((preview.PadHeight - height) * 0.56d));
+        Canvas.SetTop(TouchpadPawImage, preview.PadTop + ((preview.PadHeight - height) * 0.48d));
     }
 
     private async void UpdateTouchpadPawSource()

@@ -2,7 +2,6 @@
     x:Class="MeowBox.Controller.Views.BatteryPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:controls="using:MeowBox.Controller.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
@@ -26,14 +25,17 @@
 
             <Border
                 x:Name="PowerOverviewCard"
-                Padding="16,12"
+                Padding="12,12"
                 Style="{StaticResource PanelCardStyle}"
                 Visibility="Collapsed">
-                <Grid x:Name="PowerOverviewGrid" ColumnSpacing="16" RowSpacing="10">
+                <Grid x:Name="PowerOverviewGrid" RowSpacing="12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
@@ -41,11 +43,17 @@
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <StackPanel x:Name="OverviewPowerSourceCell" Grid.Row="0" Grid.Column="0" Spacing="2">
+                    <StackPanel
+                        x:Name="OverviewPowerSourceCell"
+                        Grid.Row="0"
+                        Grid.Column="0"
+                        HorizontalAlignment="Center"
+                        Spacing="3">
                         <TextBlock
                             x:Name="OverviewPowerSourceLabel"
+                            HorizontalAlignment="Center"
                             Style="{StaticResource CaptionTextBlockStyle}" />
-                        <StackPanel Orientation="Horizontal" Spacing="6">
+                        <StackPanel HorizontalAlignment="Center" Orientation="Horizontal" Spacing="6">
                             <FontIcon
                                 x:Name="OverviewPowerSourceIcon"
                                 FontFamily="Segoe Fluent Icons"
@@ -54,27 +62,58 @@
                                 Glyph="&#xE83E;" />
                             <TextBlock
                                 x:Name="PowerSourceValueTextBlock"
+                                AutomationProperties.AutomationId="PowerSourceValueTextBlock"
                                 FontSize="15"
                                 FontWeight="SemiBold"
                                 TextTrimming="CharacterEllipsis" />
                         </StackPanel>
                     </StackPanel>
 
-                    <StackPanel x:Name="OverviewBatteryLevelCell" Grid.Row="0" Grid.Column="1" Spacing="2">
+                    <Border
+                        x:Name="OverviewDivider1"
+                        Grid.Row="0"
+                        Grid.Column="1"
+                        Width="1"
+                        Margin="4,4"
+                        Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+
+                    <StackPanel
+                        x:Name="OverviewBatteryLevelCell"
+                        Grid.Row="0"
+                        Grid.Column="2"
+                        HorizontalAlignment="Center"
+                        Spacing="3">
                         <TextBlock
                             x:Name="OverviewBatteryLevelLabel"
+                            HorizontalAlignment="Center"
                             Style="{StaticResource CaptionTextBlockStyle}" />
                         <TextBlock
                             x:Name="BatteryLevelValueTextBlock"
+                            AutomationProperties.AutomationId="BatteryLevelValueTextBlock"
+                            HorizontalAlignment="Center"
                             FontSize="15"
                             FontWeight="SemiBold" />
                     </StackPanel>
 
-                    <StackPanel x:Name="OverviewBatteryHealthCell" Grid.Row="0" Grid.Column="2" Spacing="2">
+                    <Border
+                        x:Name="OverviewDivider2"
+                        Grid.Row="0"
+                        Grid.Column="3"
+                        Width="1"
+                        Margin="4,4"
+                        Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+
+                    <StackPanel
+                        x:Name="OverviewBatteryHealthCell"
+                        Grid.Row="0"
+                        Grid.Column="4"
+                        HorizontalAlignment="Center"
+                        Spacing="3">
                         <TextBlock
                             x:Name="OverviewBatteryHealthLabel"
+                            HorizontalAlignment="Center"
                             Style="{StaticResource CaptionTextBlockStyle}" />
-                        <StackPanel Orientation="Horizontal" Spacing="6">
+                        <StackPanel HorizontalAlignment="Center" Orientation="Horizontal" Spacing="6">
                             <TextBlock
                                 x:Name="BatteryHealthValueTextBlock"
                                 FontSize="15"
@@ -86,12 +125,27 @@
                         </StackPanel>
                     </StackPanel>
 
-                    <StackPanel x:Name="OverviewChargeLimitCell" Grid.Row="0" Grid.Column="3" Spacing="2">
+                    <Border
+                        x:Name="OverviewDivider3"
+                        Grid.Row="0"
+                        Grid.Column="5"
+                        Width="1"
+                        Margin="4,4"
+                        Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+
+                    <StackPanel
+                        x:Name="OverviewChargeLimitCell"
+                        Grid.Row="0"
+                        Grid.Column="6"
+                        HorizontalAlignment="Center"
+                        Spacing="3">
                         <TextBlock
                             x:Name="OverviewChargeLimitLabel"
+                            HorizontalAlignment="Center"
                             Style="{StaticResource CaptionTextBlockStyle}" />
                         <TextBlock
                             x:Name="OverviewChargeLimitValueTextBlock"
+                            HorizontalAlignment="Center"
                             FontSize="15"
                             FontWeight="SemiBold"
                             TextTrimming="CharacterEllipsis" />
@@ -186,22 +240,63 @@
                                             VerticalAlignment="Top" />
                                     </StackPanel>
 
-                                    <controls:InteractiveCatControl
-                                        x:Name="BatteryModeCat"
-                                        Width="126"
-                                        Height="74"
-                                        Margin="0,0,0,-10"
+                                    <Canvas
+                                        x:Name="PerformanceSilentCatCanvas"
+                                        Width="118"
+                                        Height="76"
                                         HorizontalAlignment="Right"
                                         VerticalAlignment="Bottom"
-                                        AutomationProperties.AutomationId="BatteryModeCat"
-                                        AutomationProperties.Name="Cat decoration"
-                                        Mode="PerformanceSmart"
-                                        Visibility="Collapsed" />
+                                        IsHitTestVisible="False"
+                                        Margin="0,0,0,-12"
+                                        Opacity="0.22"
+                                        Visibility="Collapsed">
+                                        <Image x:Name="PerformanceSilentCatImage" Width="118" Height="76" />
+                                    </Canvas>
+
+                                    <Canvas
+                                        x:Name="PerformanceSmartCatCanvas"
+                                        Width="118"
+                                        Height="76"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Bottom"
+                                        IsHitTestVisible="False"
+                                        Margin="0,0,0,-12"
+                                        Opacity="0.22"
+                                        Visibility="Collapsed">
+                                        <Image x:Name="PerformanceSmartCatImage" Width="118" Height="76" />
+                                    </Canvas>
+
+                                    <Canvas
+                                        x:Name="PerformanceExtremeCatCanvas"
+                                        Width="118"
+                                        Height="76"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Bottom"
+                                        IsHitTestVisible="False"
+                                        Margin="0,0,0,-12"
+                                        Opacity="0.22"
+                                        Visibility="Collapsed">
+                                        <Image x:Name="PerformanceExtremeCatImage" Width="118" Height="76" />
+                                    </Canvas>
+
+                                    <Canvas
+                                        x:Name="PerformanceBatteryCatCanvas"
+                                        Width="118"
+                                        Height="76"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Bottom"
+                                        IsHitTestVisible="False"
+                                        Margin="0,0,0,-12"
+                                        Opacity="0.22"
+                                        Visibility="Collapsed">
+                                        <Image x:Name="PerformanceBatteryCatImage" Width="118" Height="76" />
+                                    </Canvas>
                                 </Grid>
                             </Border>
                         </Grid>
                     </Border>
 
+                    <!-- Cycle Order Section (Pure & Self-Contained) -->
                     <Border Style="{StaticResource FlatPanelStyle}">
                         <StackPanel
                             x:Name="PerformanceCycleSettingsPanel"
@@ -233,54 +328,57 @@
                         </StackPanel>
                     </Border>
 
-                    <InfoBar
-                        x:Name="PerformanceBatteryInfoBar"
-                        x:Uid="PerformanceBatteryInfoBar"
-                        IsClosable="False"
-                        IsOpen="True"
-                        Severity="Informational" />
-
+                    <!-- Battery Saver Settings + Notice Grouped Together -->
                     <Border
                         Style="{StaticResource FlatPanelStyle}"
                         Padding="0,12,0,0">
-                        <Grid ColumnSpacing="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="12">
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
 
-                            <TextBlock
-                                x:Uid="SwitchToBatteryModeOnDcLabelTextBlock"
-                                x:Name="SwitchToBatteryModeOnDcLabelTextBlock"
-                                Style="{StaticResource CardTitleTextBlockStyle}"
-                                Text="Enable Battery saver automatically while on battery"
-                                TextWrapping="WrapWholeWords"
-                                VerticalAlignment="Center" />
-                            <ComboBox
-                                x:Name="SwitchToBatteryModeOnDcComboBox"
-                                Grid.Column="1"
-                                MinWidth="112"
-                                SelectionChanged="OnSwitchToBatteryModeOnDcSelectionChanged"
-                                VerticalAlignment="Center">
-                                <ComboBoxItem
-                                    x:Uid="SwitchToBatteryModeOnDcNeverItem"
-                                    Content="Never"
-                                    Tag="0" />
-                                <ComboBoxItem Content="10%" Tag="10" />
-                                <ComboBoxItem Content="20%" Tag="20" />
-                                <ComboBoxItem Content="30%" Tag="30" />
-                                <ComboBoxItem Content="40%" Tag="40" />
-                                <ComboBoxItem Content="50%" Tag="50" />
-                                <ComboBoxItem Content="60%" Tag="60" />
-                                <ComboBoxItem Content="70%" Tag="70" />
-                                <ComboBoxItem Content="80%" Tag="80" />
-                                <ComboBoxItem Content="90%" Tag="90" />
-                                <ComboBoxItem
-                                    x:Uid="SwitchToBatteryModeOnDcAlwaysItem"
-                                    Content="Always"
-                                    Tag="-1" />
-                            </ComboBox>
-                        </Grid>
+                                <TextBlock
+                                    x:Uid="SwitchToBatteryModeOnDcLabelTextBlock"
+                                    x:Name="SwitchToBatteryModeOnDcLabelTextBlock"
+                                    Style="{StaticResource CardTitleTextBlockStyle}"
+                                    Text="Enable Battery saver automatically while on battery"
+                                    TextWrapping="WrapWholeWords"
+                                    VerticalAlignment="Center" />
+                                <ComboBox
+                                    x:Name="SwitchToBatteryModeOnDcComboBox"
+                                    Grid.Column="1"
+                                    MinWidth="112"
+                                    SelectionChanged="OnSwitchToBatteryModeOnDcSelectionChanged"
+                                    VerticalAlignment="Center">
+                                    <ComboBoxItem
+                                        x:Uid="SwitchToBatteryModeOnDcNeverItem"
+                                        Content="Never"
+                                        Tag="0" />
+                                    <ComboBoxItem Content="10%" Tag="10" />
+                                    <ComboBoxItem Content="20%" Tag="20" />
+                                    <ComboBoxItem Content="30%" Tag="30" />
+                                    <ComboBoxItem Content="40%" Tag="40" />
+                                    <ComboBoxItem Content="50%" Tag="50" />
+                                    <ComboBoxItem Content="60%" Tag="60" />
+                                    <ComboBoxItem Content="70%" Tag="70" />
+                                    <ComboBoxItem Content="80%" Tag="80" />
+                                    <ComboBoxItem Content="90%" Tag="90" />
+                                    <ComboBoxItem
+                                        x:Uid="SwitchToBatteryModeOnDcAlwaysItem"
+                                        Content="Always"
+                                        Tag="-1" />
+                                </ComboBox>
+                            </Grid>
+
+                            <InfoBar
+                                x:Name="PerformanceBatteryInfoBar"
+                                x:Uid="PerformanceBatteryInfoBar"
+                                IsClosable="False"
+                                IsOpen="True"
+                                Severity="Informational" />
+                        </StackPanel>
                     </Border>
                 </StackPanel>
             </Border>

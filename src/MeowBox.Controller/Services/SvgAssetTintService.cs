@@ -82,20 +82,35 @@ internal static class SvgAssetTintService
             return svg;
         }
 
-        const string fillAttribute = "fill=\"";
-        var fillIndex = svg.IndexOf(fillAttribute, tagStart, tagEnd - tagStart, StringComparison.OrdinalIgnoreCase);
-        if (fillIndex < 0)
+        var tag = svg[tagStart..(tagEnd + 1)];
+        var updatedTag = ReplaceColorAttribute(tag, "fill=\"", fillColor, insertIfMissing: true);
+        updatedTag = ReplaceColorAttribute(updatedTag, "stroke=\"", fillColor, insertIfMissing: false);
+        return svg[..tagStart] + updatedTag + svg[(tagEnd + 1)..];
+    }
+
+    private static string ReplaceColorAttribute(string tag, string attributePrefix, string color, bool insertIfMissing)
+    {
+        var attrIndex = tag.IndexOf(attributePrefix, StringComparison.OrdinalIgnoreCase);
+        if (attrIndex < 0)
         {
-            return svg.Insert(tagEnd, $" fill=\"{fillColor}\"");
+            return insertIfMissing
+                ? tag.Insert(tag.Length - 1, $" {attributePrefix}{color}\"")
+                : tag;
         }
 
-        fillIndex += fillAttribute.Length;
-        var fillEnd = svg.IndexOf('"', fillIndex);
-        if (fillEnd < 0 || fillEnd > tagEnd)
+        var valueStart = attrIndex + attributePrefix.Length;
+        var valueEnd = tag.IndexOf('"', valueStart);
+        if (valueEnd < 0)
         {
-            return svg;
+            return tag;
         }
 
-        return svg[..fillIndex] + fillColor + svg[fillEnd..];
+        var existingValue = tag[valueStart..valueEnd];
+        if (string.Equals(existingValue, "none", StringComparison.OrdinalIgnoreCase))
+        {
+            return tag;
+        }
+
+        return tag[..valueStart] + color + tag[valueEnd..];
     }
 }

@@ -14,6 +14,37 @@ public sealed class WindowsPowerModeService
     private static readonly Guid PowerSaverSchemeGuid = new("a1841308-3541-4fab-bc81-f71556f20b4a");
     private static readonly Guid EnergySaverSubgroupGuid = new("de830923-a562-41af-a086-e3a2c6bad2da");
     private static readonly Guid EnergySaverBatteryThresholdSettingGuid = new("e69653ca-cf7f-4f05-aa73-cb833fa90ad4");
+    private static readonly Guid AcDcPowerSourceGuid = new("5d3e9a59-e9d5-4b00-a6bd-ff34ff516548");
+    private static readonly Guid BatteryPercentageRemainingGuid = new("a7ad8041-b45a-4cae-87a3-eecbb468a9e1");
+
+    public bool TryGetPowerStatus(out bool isAcPowered, out int batteryLevelPercent)
+    {
+        isAcPowered = false;
+        batteryLevelPercent = -1;
+        try
+        {
+            if (!TryGetSystemPowerStatus(out var status))
+            {
+                return false;
+            }
+
+            isAcPowered = status.ACLineStatus == 1;
+            batteryLevelPercent = status.BatteryLifePercent == byte.MaxValue
+                ? -1
+                : Math.Clamp((int)status.BatteryLifePercent, 0, 100);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public IDisposable SubscribePowerStatusChanges(Action onChanged)
+    {
+        ArgumentNullException.ThrowIfNull(onChanged);
+        return new PowerSettingSubscription(onChanged);
+    }
 
     public bool IsAcPowered()
     {
@@ -219,6 +250,94 @@ public sealed class WindowsPowerModeService
     {
         return GetSystemPowerStatus(out status);
     }
+
+    private sealed class PowerSettingSubscription : IDisposable
+    {
+        private const uint DeviceNotifyCallback = 2;
+        private readonly Action _onChanged;
+        private readonly DeviceNotifyCallbackRoutine _callbackDelegate;
+        private IntPtr _acDcHandle;
+        private IntPtr _batteryPercentHandle;
+        private int _disposed;
+
+        public PowerSettingSubscription(Action onChanged)
+        {
+            _onChanged = onChanged;
+            _callbackDelegate = OnPowerSettingCallback;
+
+            var acDcGuid = AcDcPowerSourceGuid;
+            var acDcParams = new DeviceNotifySubscribeParameters
+            {
+                Callback = _callbackDelegate,
+                Context = IntPtr.Zero
+            };
+            _ = PowerSettingRegisterNotification(ref acDcGuid, DeviceNotifyCallback, ref acDcParams, out _acDcHandle);
+
+            var percentGuid = BatteryPercentageRemainingGuid;
+            var percentParams = new DeviceNotifySubscribeParameters
+            {
+                Callback = _callbackDelegate,
+                Context = IntPtr.Zero
+            };
+            _ = PowerSettingRegisterNotification(ref percentGuid, DeviceNotifyCallback, ref percentParams, out _batteryPercentHandle);
+        }
+
+        private uint OnPowerSettingCallback(IntPtr context, uint type, IntPtr setting)
+        {
+            if (Volatile.Read(ref _disposed) == 0)
+            {
+                try
+                {
+                    _onChanged();
+                }
+                catch
+                {
+                }
+            }
+
+            return 0;
+        }
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            {
+                return;
+            }
+
+            if (_acDcHandle != IntPtr.Zero)
+            {
+                _ = PowerSettingUnregisterNotification(_acDcHandle);
+                _acDcHandle = IntPtr.Zero;
+            }
+
+            if (_batteryPercentHandle != IntPtr.Zero)
+            {
+                _ = PowerSettingUnregisterNotification(_batteryPercentHandle);
+                _batteryPercentHandle = IntPtr.Zero;
+            }
+        }
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    private delegate uint DeviceNotifyCallbackRoutine(IntPtr context, uint type, IntPtr setting);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct DeviceNotifySubscribeParameters
+    {
+        public DeviceNotifyCallbackRoutine Callback;
+        public IntPtr Context;
+    }
+
+    [DllImport("powrprof.dll", SetLastError = false)]
+    private static extern uint PowerSettingRegisterNotification(
+        ref Guid settingGuid,
+        uint flags,
+        ref DeviceNotifySubscribeParameters recipient,
+        out IntPtr registrationHandle);
+
+    [DllImport("powrprof.dll", SetLastError = false)]
+    private static extern uint PowerSettingUnregisterNotification(IntPtr registrationHandle);
 
     [DllImport("powrprof.dll", SetLastError = true)]
     private static extern uint PowerSetActiveScheme(IntPtr userRootPowerKey, ref Guid schemeGuid);

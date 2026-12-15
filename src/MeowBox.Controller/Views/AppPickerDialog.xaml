@@ -76,15 +76,38 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Spacing="4">
-            <TextBlock x:Uid="AppPickerEyebrowText" Style="{StaticResource SectionEyebrowTextBlockStyle}" Text="Application picker" />
-            <TextBlock x:Uid="AppPickerTitleText" Style="{StaticResource SectionTitleTextBlockStyle}" Text="Choose what this mapping should launch" />
-            <TextBlock x:Uid="AppPickerDescriptionText" Style="{StaticResource CardBodyTextBlockStyle}" Text="Search installed apps by name, then pick the one that best matches the action you want from the hardware key." TextWrapping="WrapWholeWords" />
-        </StackPanel>
+        <Grid Grid.Row="0" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Spacing="3">
+                <TextBlock
+                    x:Uid="AppPickerTitleText"
+                    Style="{StaticResource SectionTitleTextBlockStyle}"
+                    Text="Choose app" />
+                <TextBlock
+                    x:Uid="AppPickerDescriptionText"
+                    Style="{StaticResource CardBodyTextBlockStyle}"
+                    Text="Search installed apps by name, then click one to apply."
+                    TextWrapping="WrapWholeWords" />
+            </StackPanel>
+
+            <Border
+                Grid.Column="1"
+                VerticalAlignment="Top"
+                Style="{StaticResource BadgeBorderStyle}">
+                <TextBlock
+                    x:Name="AppCountText"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    FontWeight="SemiBold" />
+            </Border>
+        </Grid>
 
         <Grid Grid.Row="1">
             <TextBox
@@ -109,65 +132,82 @@
                 IsHitTestVisible="False" />
         </Grid>
 
-        <InfoBar x:Uid="LoadingInfoBar" x:Name="LoadingInfoBar" Grid.Row="2" IsClosable="False" IsOpen="True" Severity="Informational" Title="Installed apps" />
+        <Grid Grid.Row="2">
+            <ListView
+                x:Name="AppsListView"
+                Height="380"
+                IsItemClickEnabled="True"
+                ItemClick="OnAppItemClick"
+                ItemContainerStyle="{StaticResource AppPickerCardItemContainerStyle}"
+                SelectionMode="None"
+                SingleSelectionFollowsFocus="False"
+                Style="{StaticResource ListHostStyle}">
+                <ListView.ItemTemplate>
+                    <DataTemplate>
+                        <Border
+                            Padding="12,10"
+                            Background="{ThemeResource DialogItemSurfaceBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8">
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
 
-        <ListView
-            x:Name="AppsListView"
-            Grid.Row="3"
-            Height="360"
-            IsItemClickEnabled="True"
-            ItemClick="OnAppItemClick"
-            ItemContainerStyle="{StaticResource AppPickerCardItemContainerStyle}"
-            SelectionMode="None"
-            SingleSelectionFollowsFocus="False"
-            Style="{StaticResource ListHostStyle}">
-            <ListView.ItemTemplate>
-                <DataTemplate>
-                    <Border
-                        Padding="12,10"
-                        Background="{ThemeResource DialogItemSurfaceBrush}"
-                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                        BorderThickness="1"
-                        CornerRadius="8">
-                        <Grid ColumnSpacing="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-
-                            <Border
-                                Width="34"
-                                Height="34"
-                                VerticalAlignment="Center"
-                                Background="{StaticResource ShellInfoSoftBrush}"
-                                CornerRadius="8">
-                                <FontIcon
-                                    HorizontalAlignment="Center"
+                                <Border
+                                    Width="34"
+                                    Height="34"
                                     VerticalAlignment="Center"
-                                    FontFamily="Segoe Fluent Icons"
-                                    FontSize="14"
-                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                                    Glyph="&#xECAA;" />
-                            </Border>
+                                    Background="{StaticResource ShellInfoSoftBrush}"
+                                    CornerRadius="8">
+                                    <FontIcon
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        FontFamily="Segoe Fluent Icons"
+                                        FontSize="14"
+                                        Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                        Glyph="&#xECAA;" />
+                                </Border>
 
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                                <TextBlock
-                                    FontSize="13.5"
-                                    FontWeight="SemiBold"
-                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                                    Text="{Binding Name}"
-                                    TextTrimming="CharacterEllipsis" />
-                                <TextBlock
-                                    FontSize="12"
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                    MaxLines="1"
-                                    Text="{Binding AppId}"
-                                    TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-                </DataTemplate>
-            </ListView.ItemTemplate>
-        </ListView>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock
+                                        FontSize="13.5"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                        Text="{Binding Name}"
+                                        TextTrimming="CharacterEllipsis" />
+                                    <TextBlock
+                                        FontSize="12"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        MaxLines="1"
+                                        Text="{Binding AppId}"
+                                        TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+
+            <StackPanel
+                x:Name="EmptyStatePanel"
+                Style="{StaticResource EmptyStatePanelStyle}"
+                Visibility="Collapsed">
+                <FontIcon
+                    FontFamily="Segoe Fluent Icons"
+                    Style="{StaticResource EmptyStateIconStyle}"
+                    Glyph="&#xE721;" />
+                <TextBlock
+                    x:Name="EmptyStateTitleText"
+                    Style="{StaticResource EmptyStateTitleTextBlockStyle}" />
+            </StackPanel>
+        </Grid>
+
+        <TextBlock
+            x:Name="SingleClickHintText"
+            Grid.Row="3"
+            Style="{StaticResource CaptionTextBlockStyle}" />
     </Grid>
 </ContentDialog>
