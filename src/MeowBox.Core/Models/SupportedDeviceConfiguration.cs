@@ -8,63 +8,6 @@ public static class SupportedDeviceConfiguration
     {
         return new AppConfiguration
         {
-            Theme = ThemePreference.System,
-            Preferences = new AppPreferences
-            {
-                IsListening = true,
-                PreferPriorityStartup = true,
-                SwitchToBatteryModeOnDcThresholdPercent = BatteryControlCatalog.AutoSwitchAlwaysThreshold,
-                ResetChargeLimitToFullOnStartup = false,
-                PreferredChargeLimitPercent = 90,
-                Language = AppLanguagePreference.System,
-                ShowTrayIcon = true,
-                Osd = new OsdPreferences
-                {
-                    ShowCapsLock = true,
-                    DisplayMode = OsdDisplayMode.IconOnly,
-                    DurationMs = 800,
-                    ScalePercent = 65
-                }
-            },
-            Touchpad = new TouchpadConfiguration
-            {
-                Enabled = true,
-                LightPressThreshold = 125,
-                LightPressReleaseThreshold = 41,
-                PressSensitivityLevel = 2,
-                DeepPressThreshold = 500,
-                DeepPressReleaseThreshold = 400,
-                LongPressDurationMs = 750,
-                FeedbackLevel = 2,
-                FeedbackStrength = 80,
-                DeepPressFeedbackStrength = 104,
-                DeepPressHapticsEnabled = true,
-                EdgeSlideEnabled = true,
-                SurfaceWidth = 3282,
-                SurfaceHeight = 2124,
-                DeepPressAction = new ActionDefinitionConfiguration
-                {
-                    Type = HotkeyActionType.None
-                },
-                FiveFingerPinchInAction = new ActionDefinitionConfiguration
-                {
-                    Type = HotkeyActionType.None
-                },
-                FiveFingerPinchOutAction = new ActionDefinitionConfiguration
-                {
-                    Type = HotkeyActionType.None
-                },
-                LeftEdgeSlideAction = new ActionDefinitionConfiguration
-                {
-                    Type = HotkeyActionType.BrightnessUp
-                },
-                RightEdgeSlideAction = new ActionDefinitionConfiguration
-                {
-                    Type = HotkeyActionType.VolumeUp
-                },
-                LeftTopCorner = TouchpadCornerRegionConfiguration.CreateLeftTopDefault(),
-                RightTopCorner = TouchpadCornerRegionConfiguration.CreateRightTopDefault()
-            },
             Keys = CreateCustomizableKeys(),
             Mappings = CreateCustomizableMappings()
         };
@@ -86,11 +29,11 @@ public static class SupportedDeviceConfiguration
     {
         return
         [
-            CreateMapping("mapping-manager-press", DefaultKeyIds.ManagerPress, "PC Manager Press", HotkeyActionType.None, enabled: false),
-            CreateMapping("mapping-xiaoai-press", DefaultKeyIds.XiaoAiPress, "XiaoAi Press", HotkeyActionType.None),
-            CreateMapping("mapping-settings", DefaultKeyIds.SettingsPress, "Settings Press", HotkeyActionType.OpenSettings),
-            CreateMapping("mapping-projection", DefaultKeyIds.Projection, "Projection UI", HotkeyActionType.OpenProjection),
-            CreateMapping("mapping-performance-mode-press", DefaultKeyIds.PerformanceModePress, "Performance mode key", HotkeyActionType.CyclePerformanceMode)
+            CreateMapping("mapping-manager-press", DefaultKeyIds.ManagerPress, HotkeyActionType.CyclePerformanceMode),
+            CreateMapping("mapping-xiaoai-press", DefaultKeyIds.XiaoAiPress, HotkeyActionType.OpenApplication),
+            CreateMapping("mapping-settings", DefaultKeyIds.SettingsPress, HotkeyActionType.OpenSettings),
+            CreateMapping("mapping-projection", DefaultKeyIds.Projection, HotkeyActionType.OpenProjection),
+            CreateMapping("mapping-performance-mode-press", DefaultKeyIds.PerformanceModePress, HotkeyActionType.None)
         ];
     }
 
@@ -98,7 +41,6 @@ public static class SupportedDeviceConfiguration
     {
         return
         [
-            CreateKey(DefaultKeyIds.PerformanceModePress, "Performance mode key", "01-28-01", requireWmiActive: false),
             CreateKey(DefaultKeyIds.FnLockToggle, "Fn Lock Toggle", "01-07", requireWmiActive: false),
             CreateKey(DefaultKeyIds.CapsLockToggle, "Caps Lock Toggle", "01-09", requireWmiActive: false),
             CreateKey(DefaultKeyIds.MicrophoneMuteOn, "Microphone Mute On", "01-21-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00"),
@@ -111,12 +53,11 @@ public static class SupportedDeviceConfiguration
     {
         return
         [
-            CreateMapping("mapping-performance-mode-press", DefaultKeyIds.PerformanceModePress, "Performance mode key", HotkeyActionType.CyclePerformanceMode),
-            CreateMapping("mapping-fn-lock-toggle", DefaultKeyIds.FnLockToggle, "Fn Lock Toggle", HotkeyActionType.ShowFnLockOsd),
-            CreateMapping("mapping-caps-lock-toggle", DefaultKeyIds.CapsLockToggle, "Caps Lock Toggle", HotkeyActionType.ShowCapsLockOsd),
-            CreateMapping("mapping-mic-on", DefaultKeyIds.MicrophoneMuteOn, "Microphone Mute On", HotkeyActionType.MicrophoneMuteOn),
-            CreateMapping("mapping-mic-off", DefaultKeyIds.MicrophoneMuteOff, "Microphone Mute Off", HotkeyActionType.MicrophoneMuteOff),
-            CreateMapping("mapping-backlight-cycle", DefaultKeyIds.BacklightCycle, "Keyboard Backlight", HotkeyActionType.ShowKeyboardBacklightOsd)
+            CreateMapping("mapping-fn-lock-toggle", DefaultKeyIds.FnLockToggle, HotkeyActionType.ShowFnLockOsd),
+            CreateMapping("mapping-caps-lock-toggle", DefaultKeyIds.CapsLockToggle, HotkeyActionType.ShowCapsLockOsd),
+            CreateMapping("mapping-mic-on", DefaultKeyIds.MicrophoneMuteOn, HotkeyActionType.MicrophoneMuteOn),
+            CreateMapping("mapping-mic-off", DefaultKeyIds.MicrophoneMuteOff, HotkeyActionType.MicrophoneMuteOff),
+            CreateMapping("mapping-backlight-cycle", DefaultKeyIds.BacklightCycle, HotkeyActionType.ShowKeyboardBacklightOsd)
         ];
     }
 
@@ -139,15 +80,11 @@ public static class SupportedDeviceConfiguration
     private static KeyActionMappingConfiguration CreateMapping(
         string id,
         string keyId,
-        string name,
-        string actionType,
-        bool enabled = true)
+        string actionType)
     {
         return new KeyActionMappingConfiguration
         {
             Id = id,
-            Name = name,
-            Enabled = enabled,
             KeyId = keyId,
             Action = new ActionDefinitionConfiguration
             {

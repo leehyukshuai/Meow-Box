@@ -11,11 +11,8 @@ public sealed class TouchpadConfigurationViewModel : ObservableObject
     private int _deepPressThreshold;
     private int _deepPressReleaseThreshold;
     private int _longPressDurationMs;
-    private int _pressSensitivityLevel;
-    private int _feedbackLevel;
     private int _feedbackStrength;
     private int _deepPressFeedbackStrength;
-    private bool _deepPressHapticsEnabled;
     private TouchpadTriggerActionEditorViewModel? _selectedActionEditor;
 
     public TouchpadConfigurationViewModel(TouchpadConfiguration? model = null)
@@ -32,25 +29,10 @@ public sealed class TouchpadConfigurationViewModel : ObservableObject
         _longPressDurationMs = model.LongPressDurationMs <= 0
             ? RuntimeDefaults.DefaultTouchpadCornerLongPressDurationMs
             : model.LongPressDurationMs;
-        _pressSensitivityLevel = TouchpadHardwareSettings.MapThresholdToPressSensitivityLevel(_lightPressThreshold);
         var feedbackStrengths = TouchpadHardwareSettings.NormalizeFeedbackStrengths(
-            model.FeedbackStrength > 0
-                ? model.FeedbackStrength
-                : TouchpadHardwareSettings.MapFeedbackLevelToStrength(model.FeedbackLevel),
-            model.DeepPressFeedbackStrength > 0
-                ? model.DeepPressFeedbackStrength
-                : TouchpadHardwareSettings.MapFeedbackLevelToDeepPressStrength(model.FeedbackLevel));
+            model.FeedbackStrength, model.DeepPressFeedbackStrength);
         _feedbackStrength = feedbackStrengths.Normal;
         _deepPressFeedbackStrength = feedbackStrengths.DeepPress;
-        _feedbackLevel = TouchpadHardwareSettings.MapFeedbackStrengthToLevel(_feedbackStrength);
-        _deepPressHapticsEnabled = model.DeepPressHapticsEnabled;
-
-        SurfaceWidth = model.SurfaceWidth > 0
-            ? model.SurfaceWidth
-            : RuntimeDefaults.DefaultTouchpadSurfaceWidth;
-        SurfaceHeight = model.SurfaceHeight > 0
-            ? model.SurfaceHeight
-            : RuntimeDefaults.DefaultTouchpadSurfaceHeight;
 
         MainRegionDeepPress = new TouchpadTriggerActionEditorViewModel(
             ResourceStringService.GetString("Touchpad.Trigger.MainDeepPress.Title", "Deep press · Main region"),
@@ -115,7 +97,6 @@ public sealed class TouchpadConfigurationViewModel : ObservableObject
             editor.Action.PropertyChanged += (_, _) =>
             {
                 OnPropertyChanged(nameof(HasAnyAssignedAction));
-                OnPropertyChanged(nameof(EdgeSlideEnabled));
             };
         }
     }
@@ -162,8 +143,6 @@ public sealed class TouchpadConfigurationViewModel : ObservableObject
             if (SetProperty(ref _lightPressThreshold, thresholds.LightStart))
             {
                 LightPressReleaseThreshold = thresholds.LightRelease;
-                _pressSensitivityLevel = TouchpadHardwareSettings.MapThresholdToPressSensitivityLevel(thresholds.LightStart);
-                OnPropertyChanged(nameof(PressSensitivityLevel));
             }
         }
     }
@@ -184,46 +163,11 @@ public sealed class TouchpadConfigurationViewModel : ObservableObject
         set => SetProperty(ref _longPressDurationMs, Math.Clamp(value, 200, 3000));
     }
 
-    public int PressSensitivityLevel
-    {
-        get => _pressSensitivityLevel;
-        set
-        {
-            var normalized = TouchpadHardwareSettings.NormalizeLevel(value);
-            if (SetProperty(ref _pressSensitivityLevel, normalized))
-            {
-                LightPressThreshold = TouchpadHardwareSettings.MapPressSensitivityLevelToThreshold(normalized);
-                LightPressReleaseThreshold = TouchpadHardwareSettings.CalculateDefaultLightPressReleaseThreshold(LightPressThreshold);
-            }
-        }
-    }
-
-    public int FeedbackLevel
-    {
-        get => _feedbackLevel;
-        set
-        {
-            var normalized = TouchpadHardwareSettings.NormalizeLevel(value);
-            if (SetProperty(ref _feedbackLevel, normalized))
-            {
-                FeedbackStrength = TouchpadHardwareSettings.MapFeedbackLevelToStrength(normalized);
-                DeepPressFeedbackStrength = TouchpadHardwareSettings.MapFeedbackLevelToDeepPressStrength(normalized);
-            }
-        }
-    }
-
     public int FeedbackStrength
     {
         get => _feedbackStrength;
-        set
-        {
-            var strengths = TouchpadHardwareSettings.NormalizeFeedbackStrengths(value, DeepPressFeedbackStrength);
-            if (SetProperty(ref _feedbackStrength, strengths.Normal))
-            {
-                _feedbackLevel = TouchpadHardwareSettings.MapFeedbackStrengthToLevel(strengths.Normal);
-                OnPropertyChanged(nameof(FeedbackLevel));
-            }
-        }
+        set => SetProperty(ref _feedbackStrength, TouchpadHardwareSettings.NormalizeFeedbackStrengths(
+            value, DeepPressFeedbackStrength).Normal);
     }
 
     public int DeepPressFeedbackStrength
@@ -234,23 +178,15 @@ public sealed class TouchpadConfigurationViewModel : ObservableObject
             value).DeepPress);
     }
 
-    public bool DeepPressHapticsEnabled
-    {
-        get => _deepPressHapticsEnabled;
-        set => SetProperty(ref _deepPressHapticsEnabled, value);
-    }
-
-    public bool EdgeSlideEnabled => LeftEdgeSlide.Action.HasAssignedAction || RightEdgeSlide.Action.HasAssignedAction;
-
     public TouchpadTriggerActionEditorViewModel? SelectedActionEditor
     {
         get => _selectedActionEditor;
         set => SetProperty(ref _selectedActionEditor, value);
     }
 
-    public int SurfaceWidth { get; }
+    public int SurfaceWidth => RuntimeDefaults.DefaultTouchpadSurfaceWidth;
 
-    public int SurfaceHeight { get; }
+    public int SurfaceHeight => RuntimeDefaults.DefaultTouchpadSurfaceHeight;
 
     public bool HasAnyAssignedAction => AllActionEditors.Any(item => item.Action.HasAssignedAction);
 
@@ -282,18 +218,10 @@ public sealed class TouchpadConfigurationViewModel : ObservableObject
         {
             Enabled = HasAnyAssignedAction,
             LightPressThreshold = LightPressThreshold,
-            LightPressReleaseThreshold = LightPressReleaseThreshold,
-            PressSensitivityLevel = TouchpadHardwareSettings.MapThresholdToPressSensitivityLevel(LightPressThreshold),
             DeepPressThreshold = DeepPressThreshold,
-            DeepPressReleaseThreshold = DeepPressReleaseThreshold,
             LongPressDurationMs = LongPressDurationMs,
-            FeedbackLevel = TouchpadHardwareSettings.MapFeedbackStrengthToLevel(FeedbackStrength),
             FeedbackStrength = FeedbackStrength,
             DeepPressFeedbackStrength = DeepPressFeedbackStrength,
-            DeepPressHapticsEnabled = DeepPressHapticsEnabled,
-            EdgeSlideEnabled = EdgeSlideEnabled,
-            SurfaceWidth = SurfaceWidth,
-            SurfaceHeight = SurfaceHeight,
             DeepPressAction = MainRegionDeepPress.Action.ToConfiguration(),
             FiveFingerPinchInAction = FiveFingerPinchIn.Action.ToConfiguration(),
             FiveFingerPinchOutAction = FiveFingerPinchOut.Action.ToConfiguration(),

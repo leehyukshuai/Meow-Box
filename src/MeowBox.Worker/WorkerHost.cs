@@ -1282,7 +1282,6 @@ internal sealed class WorkerHost : IDisposable
         return new KeyActionMappingConfiguration
         {
             Id = mapping.Id,
-            Name = mapping.Name,
             Enabled = mapping.Enabled,
             KeyId = mapping.KeyId,
             Action = new ActionDefinitionConfiguration

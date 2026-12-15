@@ -616,7 +616,7 @@
     <value>选择主键</value>
   </data>
   <data name="HardwareKey.PerformanceMode" xml:space="preserve">
-    <value>性能模式键 (Fn+K)</value>
+    <value>性能模式键</value>
   </data>
   <data name="HardwareKey.FnLock" xml:space="preserve">
     <value>Fn Lock 键</value>

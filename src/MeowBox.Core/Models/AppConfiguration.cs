@@ -25,22 +25,20 @@ public sealed class AppPreferences
 {
     public bool IsListening { get; set; } = true;
 
-    public bool PreferPriorityStartup { get; set; } = true;
-
-    public int SwitchToBatteryModeOnDcThresholdPercent { get; set; } = BatteryControlCatalog.AutoSwitchNeverThreshold;
+    public int SwitchToBatteryModeOnDcThresholdPercent { get; set; } = 30;
 
     public bool SyncWindowsEnergySaver { get; set; } = true;
 
-    public List<PerformanceCycleEntry> AcPerformanceCycle { get; set; } = BatteryControlCatalog.CreateCycle(false);
+    public List<PerformanceCycleEntry> AcPerformanceCycle { get; set; } = BatteryControlCatalog.CreateCycle(isAcPowered: true);
 
-    public List<PerformanceCycleEntry> DcPerformanceCycle { get; set; } = BatteryControlCatalog.CreateCycle(true);
+    public List<PerformanceCycleEntry> DcPerformanceCycle { get; set; } = BatteryControlCatalog.CreateCycle(isAcPowered: false);
 
     public List<PerformanceCycleEntry> GetPerformanceCycle(bool isAcPowered) =>
         isAcPowered ? AcPerformanceCycle : DcPerformanceCycle;
 
     public bool ResetChargeLimitToFullOnStartup { get; set; }
 
-    public int PreferredChargeLimitPercent { get; set; } = BatteryControlCatalog.DefaultChargeLimitPercent;
+    public int PreferredChargeLimitPercent { get; set; } = 90;
 
     public string Language { get; set; } = AppLanguagePreference.System;
 
@@ -59,15 +57,7 @@ public sealed class OsdPreferences
 
     public int DurationMs { get; set; } = RuntimeDefaults.DefaultOsdDurationMs;
 
-    // Keep the stored scale compatible; 65 in the existing config is 100% in the UI.
-    public double ScalePercent { get; set; } = RuntimeDefaults.DefaultOsdScalePercent;
-
-    [JsonIgnore]
-    public int SizePercent
-    {
-        get => (int)Math.Round(ScalePercent / RuntimeDefaults.DefaultOsdScalePercent * 100);
-        set => ScalePercent = value * RuntimeDefaults.DefaultOsdScalePercent / 100d;
-    }
+    public int SizePercent { get; set; } = 100;
 
     public static int NormalizeDuration(int value) => (int)Math.Round(Math.Clamp(value, 200, 2000) / 100d, MidpointRounding.AwayFromZero) * 100;
 
@@ -108,8 +98,6 @@ public sealed class KeyChordConfiguration
 public sealed class KeyActionMappingConfiguration
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
-
-    public string Name { get; set; } = string.Empty;
 
     public bool Enabled { get; set; } = true;
 
@@ -299,15 +287,15 @@ public static class RuntimeDefaults
     public const int DefaultOsdScalePercent = 65;
     public const int DefaultTouchpadLightPressThreshold = 125;
     public const int DefaultTouchpadLightPressReleaseThreshold = 41;
-    public const int DefaultTouchpadDeepPressThreshold = 500;
-    public const int DefaultTouchpadDeepPressReleaseThreshold = 400;
-    public const int DefaultTouchpadFeedbackStrength = 80;
-    public const int DefaultTouchpadDeepPressFeedbackStrength = 104;
+    public const int DefaultTouchpadDeepPressThreshold = 400;
+    public const int DefaultTouchpadDeepPressReleaseThreshold = 320;
+    public const int DefaultTouchpadFeedbackStrength = 50;
+    public const int DefaultTouchpadDeepPressFeedbackStrength = 80;
     public const int DefaultTouchpadSurfaceWidth = 3282;
     public const int DefaultTouchpadSurfaceHeight = 2124;
     public const int DefaultTouchpadCornerWidth = 400;
     public const int DefaultTouchpadCornerHeight = 400;
-    public const int DefaultTouchpadCornerLongPressDurationMs = 750;
+    public const int DefaultTouchpadCornerLongPressDurationMs = 800;
     public const int MaxOsdTitleLength = 32;
 }
 
@@ -355,10 +343,8 @@ public static class DefaultKeyIds
     public const string MicrophoneMuteOn = "key-mic-mute-on";
     public const string MicrophoneMuteOff = "key-mic-mute-off";
     public const string XiaoAiPress = "key-xiaoai-press";
-    public const string XiaoAiRelease = "key-xiaoai-release";
     public const string SettingsPress = "key-settings-press";
     public const string ManagerPress = "key-manager-press";
-    public const string ManagerRelease = "key-manager-release";
     public const string BacklightCycle = "key-backlight-cycle";
     public const string Projection = "key-projection";
 }

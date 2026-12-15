@@ -79,9 +79,7 @@ internal sealed class TouchpadInputService : NativeWindow, IDisposable
         configuration ??= new TouchpadConfiguration();
         var leftEdgeSlideMapped = HasAssignedAction(configuration.LeftEdgeSlideAction);
         var rightEdgeSlideMapped = HasAssignedAction(configuration.RightEdgeSlideAction);
-        var edgeSlideEnabled = leftEdgeSlideMapped ||
-                               rightEdgeSlideMapped ||
-                               configuration.EdgeSlideEnabled;
+        var edgeSlideEnabled = leftEdgeSlideMapped || rightEdgeSlideMapped;
 
         lock (_sync)
         {
@@ -94,8 +92,6 @@ internal sealed class TouchpadInputService : NativeWindow, IDisposable
                 configuration.LongPressDurationMs,
                 200,
                 3000);
-            _surfaceWidth = Math.Max(1, configuration.SurfaceWidth);
-            _surfaceHeight = Math.Max(1, configuration.SurfaceHeight);
 
             var edgeSlideStateChanged = _edgeSlideEnabled != edgeSlideEnabled;
             _edgeSlideEnabled = edgeSlideEnabled;

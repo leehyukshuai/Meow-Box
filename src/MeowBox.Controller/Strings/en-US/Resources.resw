@@ -616,7 +616,7 @@
     <value>Choose primary key</value>
   </data>
   <data name="HardwareKey.PerformanceMode" xml:space="preserve">
-    <value>Performance mode key (Fn+K)</value>
+    <value>Performance mode key</value>
   </data>
   <data name="HardwareKey.FnLock" xml:space="preserve">
     <value>Fn Lock key</value>

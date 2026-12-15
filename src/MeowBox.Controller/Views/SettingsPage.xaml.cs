@@ -318,8 +318,13 @@ public sealed partial class SettingsPage : Page
 
         try
         {
-            Controller.RestoreDefaults();
+            CancelPendingOsdPreview();
+            await Controller.RestoreDefaultsAsync();
             SyncState();
+            if (AppLanguageService.ResolveEffectiveLanguageTag(Controller.LanguagePreference) != ResourceStringService.GetCurrentLanguageTag())
+            {
+                await ShowLanguageRestartAsync();
+            }
         }
         catch (Exception exception)
         {

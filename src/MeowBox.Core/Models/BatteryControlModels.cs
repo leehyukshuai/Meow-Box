@@ -98,19 +98,12 @@ public static class BatteryControlCatalog
         return GetSelectedPerformanceModeLabel(modeKey);
     }
 
-    internal static List<PerformanceCycleEntry> CreateCycle(bool includeSaver,
-        IEnumerable<string>? order = null, IEnumerable<string>? enabled = null)
-    {
-        var checkedKeys = NormalizePerformanceModeCycleKeys(enabled);
-        var regular = order is null ? checkedKeys : NormalizePerformanceModeCycleKeys(order);
-        return [.. regular.Concat(PerformanceModeCycleOptionOrder).Distinct()
-            .Select(key => new PerformanceCycleEntry(key, checkedKeys.Contains(key))), new(Battery, includeSaver)];
-    }
+    internal static List<PerformanceCycleEntry> CreateCycle(bool isAcPowered) =>
+        [new(Silent, true), new(Smart, true), new(Extreme, isAcPowered), new(Battery, !isAcPowered)];
 
     internal static List<PerformanceCycleEntry> NormalizeCycle(List<PerformanceCycleEntry>? cycle, bool isAcPowered)
     {
-        // The old schema stored saver separately. Current lists carry all four positions and flags.
-        var defaults = CreateCycle(!isAcPowered);
+        var defaults = CreateCycle(isAcPowered);
         var result = new List<PerformanceCycleEntry>();
         foreach (var item in cycle ?? [])
         {
@@ -128,7 +121,7 @@ public static class BatteryControlCatalog
         }
 
         result.AddRange(defaults.Where(entry => result.All(item => item.Key != entry.Key))
-            .Select(entry => new PerformanceCycleEntry(entry.Key, entry.Key == Battery && !isAcPowered)));
+            .Select(entry => entry with { Enabled = false }));
 
         if (!result.Any(item => item.Enabled))
         {
@@ -282,8 +275,7 @@ public static class BatteryControlCatalog
 
         if (string.Equals(modeKey, Extreme, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(modeKey, Turbo, StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(modeKey, Beast, StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(modeKey, "turbo-beast-auto", StringComparison.OrdinalIgnoreCase))
+            string.Equals(modeKey, Beast, StringComparison.OrdinalIgnoreCase))
         {
             return Extreme;
         }
@@ -300,32 +292,5 @@ public static class BatteryControlCatalog
     public static string NormalizePerformanceModeCycleKey(string? modeKey)
     {
         return NormalizeSelectedPerformanceModeKey(modeKey);
-    }
-
-    public static List<string> NormalizePerformanceModeCycleKeys(IEnumerable<string>? modeKeys)
-    {
-        var orderedKeys = new List<string>();
-        foreach (var modeKey in modeKeys ?? [])
-        {
-            if (!PerformanceModeCycleOptionOrder.Contains(modeKey, StringComparer.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            var normalizedModeKey = NormalizePerformanceModeCycleKey(modeKey);
-            if (orderedKeys.Contains(normalizedModeKey, StringComparer.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            orderedKeys.Add(normalizedModeKey);
-        }
-
-        if (orderedKeys.Count == 0)
-        {
-            orderedKeys.AddRange(PerformanceModeCycleOptionOrder);
-        }
-
-        return orderedKeys;
     }
 }

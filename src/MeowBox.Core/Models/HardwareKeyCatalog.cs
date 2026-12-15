@@ -7,7 +7,7 @@ public static class HardwareKeyCatalog
     {
         return keyId switch
         {
-            DefaultKeyIds.PerformanceModePress => ResourceStringService.GetString("HardwareKey.PerformanceMode", "Performance mode key (Fn+K)"),
+            DefaultKeyIds.PerformanceModePress => ResourceStringService.GetString("HardwareKey.PerformanceMode", "Performance mode key"),
             DefaultKeyIds.FnLockToggle => ResourceStringService.GetString("HardwareKey.FnLock", "Fn Lock key"),
             DefaultKeyIds.CapsLockToggle => ResourceStringService.GetString("HardwareKey.CapsLock", "Caps Lock key"),
             DefaultKeyIds.MicrophoneMuteOn => ResourceStringService.GetString("HardwareKey.MicMuted", "Microphone · Muted"),

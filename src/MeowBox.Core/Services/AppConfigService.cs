@@ -151,7 +151,7 @@ public sealed class AppConfigService
         {
             // Explicit reset must also respect the corrupt-file backup gate.
             _ = LoadUnlocked();
-            return SaveUnlocked(CreateDefaultConfiguration());
+            return SaveUnlocked(AppConfiguration.CreateDefault());
         });
     }
 
@@ -161,24 +161,23 @@ public sealed class AppConfigService
 
         try
         {
-            return NormalizeConfiguration(ReadConfiguration(ConfigPath), ConfigDirectory);
+            return NormalizeConfiguration(ReadConfiguration(ConfigPath));
         }
         catch (FileNotFoundException)
         {
-            return SaveUnlocked(CreateDefaultConfiguration());
+            return SaveUnlocked(AppConfiguration.CreateDefault());
         }
         catch (Exception exception) when (exception is JsonException or InvalidOperationException)
         {
             BackupCorruptFileBeforeReset(ConfigPath);
-            var fallback = CreateDefaultConfiguration();
-            return SaveUnlocked(fallback);
+            return SaveUnlocked(AppConfiguration.CreateDefault());
         }
     }
 
     private AppConfiguration SaveUnlocked(AppConfiguration configuration)
     {
         Directory.CreateDirectory(ConfigDirectory);
-        var normalized = NormalizeConfiguration(configuration, ConfigDirectory);
+        var normalized = NormalizeConfiguration(configuration);
         var json = JsonSerializer.Serialize(normalized, JsonOptions);
         WriteConfiguration(ConfigPath, json + Environment.NewLine);
         return normalized;
@@ -341,27 +340,8 @@ public sealed class AppConfigService
             return reader.ReadToEnd();
         });
 
-        using var document = JsonDocument.Parse(json);
-        var config = document.RootElement.Deserialize<AppConfiguration>(JsonOptions)
+        return JsonSerializer.Deserialize<AppConfiguration>(json, JsonOptions)
             ?? throw new InvalidOperationException("The configuration file is empty.");
-        if (document.RootElement.TryGetProperty("Preferences", out var prefs) &&
-            prefs.ValueKind == JsonValueKind.Object &&
-            !prefs.TryGetProperty(nameof(AppPreferences.AcPerformanceCycle), out _) &&
-            !prefs.TryGetProperty(nameof(AppPreferences.DcPerformanceCycle), out _))
-        {
-            var keys = prefs.TryGetProperty("PerformanceModeCycleKeys", out var enabled) ? enabled.Deserialize<string[]>() : null;
-            var order = prefs.TryGetProperty("PerformanceModeCycleOrder", out var saved) ? saved.Deserialize<string[]>() : null;
-            var includeSaver = !prefs.TryGetProperty("IncludePowerSaverInCycle", out var saver) || saver.GetBoolean();
-            if (order is not { Length: > 0 })
-            {
-                order = keys;
-            }
-
-            config.Preferences.AcPerformanceCycle = BatteryControlCatalog.CreateCycle(false, order, keys);
-            config.Preferences.DcPerformanceCycle = BatteryControlCatalog.CreateCycle(includeSaver, order, keys);
-        }
-
-        return config;
     }
 
     private static void WriteConfiguration(string path, string contents)
@@ -439,15 +419,8 @@ public sealed class AppConfigService
         });
     }
 
-    private static AppConfiguration CreateDefaultConfiguration()
+    private static AppConfiguration NormalizeConfiguration(AppConfiguration configuration)
     {
-        return NormalizeConfiguration(AppConfiguration.CreateDefault(), baseDirectory: null);
-    }
-
-    private static AppConfiguration NormalizeConfiguration(AppConfiguration? configuration, string? baseDirectory)
-    {
-        configuration ??= new AppConfiguration();
-        var supportedKeys = SupportedDeviceConfiguration.CreateCustomizableKeys();
         var supportedMappings = SupportedDeviceConfiguration.CreateCustomizableMappings();
 
         configuration.Theme = configuration.Theme switch
@@ -458,12 +431,7 @@ public sealed class AppConfigService
         };
 
         configuration.Preferences ??= new AppPreferences();
-        configuration.Preferences.Language = configuration.Preferences.Language switch
-        {
-            AppLanguagePreference.English => AppLanguagePreference.English,
-            AppLanguagePreference.Chinese => AppLanguagePreference.Chinese,
-            _ => AppLanguagePreference.System
-        };
+        configuration.Preferences.Language = AppLanguageService.ResolveStoredPreference(configuration.Preferences.Language);
         configuration.Preferences.AcPerformanceCycle = BatteryControlCatalog.NormalizeCycle(
             configuration.Preferences.AcPerformanceCycle, isAcPowered: true);
         configuration.Preferences.DcPerformanceCycle = BatteryControlCatalog.NormalizeCycle(
@@ -481,77 +449,30 @@ public sealed class AppConfigService
         };
         var osd = configuration.Preferences.Osd;
         osd.DurationMs = OsdPreferences.NormalizeDuration(osd.DurationMs <= 0 ? RuntimeDefaults.DefaultOsdDurationMs : osd.DurationMs);
-        if (osd.ScalePercent <= 0)
-        {
-            osd.ScalePercent = RuntimeDefaults.DefaultOsdScalePercent;
-        }
         osd.SizePercent = OsdPreferences.NormalizeSize(osd.SizePercent);
-        configuration.Touchpad = NormalizeTouchpadConfiguration(configuration.Touchpad, baseDirectory);
-
-        configuration.Keys = supportedKeys
-            .Select(CloneKey)
-            .ToList();
+        configuration.Touchpad = NormalizeTouchpadConfiguration(configuration.Touchpad);
+        configuration.Keys = SupportedDeviceConfiguration.CreateCustomizableKeys();
 
         var mappingByKeyId = new Dictionary<string, KeyActionMappingConfiguration>(StringComparer.OrdinalIgnoreCase);
-        var mappingById = new Dictionary<string, KeyActionMappingConfiguration>(StringComparer.OrdinalIgnoreCase);
         foreach (var mapping in configuration.Mappings ?? [])
         {
-            if (mapping is null)
+            if (!string.IsNullOrWhiteSpace(mapping?.KeyId))
             {
-                continue;
-            }
-
-            var keyId = NormalizeOptional(mapping.KeyId);
-            if (!string.IsNullOrWhiteSpace(keyId) && !mappingByKeyId.ContainsKey(keyId))
-            {
-                mappingByKeyId[keyId] = mapping;
-            }
-
-            var id = NormalizeOptional(mapping.Id);
-            if (!string.IsNullOrWhiteSpace(id) && !mappingById.ContainsKey(id))
-            {
-                mappingById[id] = mapping;
+                mappingByKeyId.TryAdd(mapping.KeyId.Trim(), mapping);
             }
         }
 
-        configuration.Mappings = supportedMappings
-            .Select(template =>
+        foreach (var template in supportedMappings)
+        {
+            if (mappingByKeyId.TryGetValue(template.KeyId, out var mapping))
             {
-                mappingByKeyId.TryGetValue(template.KeyId, out var mappingByKey);
-                mappingById.TryGetValue(template.Id, out var mappingByTemplateId);
-                return NormalizeFixedMapping(mappingByKey ?? mappingByTemplateId, template);
-            })
-            .ToList();
+                template.Enabled = mapping.Enabled;
+                template.Action = NormalizeAction(mapping.Action);
+            }
+        }
 
+        configuration.Mappings = supportedMappings;
         return configuration;
-    }
-
-    private static KeyDefinitionConfiguration CloneKey(KeyDefinitionConfiguration key)
-    {
-        return new KeyDefinitionConfiguration
-        {
-            Id = NormalizeId(key.Id),
-            Name = NormalizeName(key.Name, ResourceStringService.GetString("Key.Unnamed", "Unnamed key")),
-            Trigger = key.Trigger ?? new EventMatcherConfiguration()
-        };
-    }
-
-    private static KeyActionMappingConfiguration NormalizeFixedMapping(
-        KeyActionMappingConfiguration? mapping,
-        KeyActionMappingConfiguration template)
-    {
-        var source = mapping ?? template;
-        var normalizedAction = NormalizeAction(source.Action ?? template.Action ?? new ActionDefinitionConfiguration());
-
-        return new KeyActionMappingConfiguration
-        {
-            Id = template.Id,
-            Name = template.Name,
-            // Keep the toggle independent of the action. A later action-only edit merges into this value.
-            Enabled = source.Enabled,
-            KeyId = template.KeyId,
-            Action = normalizedAction
-        };
     }
 
     private static ActionDefinitionConfiguration NormalizeAction(ActionDefinitionConfiguration? action)
@@ -570,71 +491,31 @@ public sealed class AppConfigService
         return action;
     }
 
-    private static TouchpadConfiguration NormalizeTouchpadConfiguration(TouchpadConfiguration? touchpad, string? baseDirectory)
+    private static TouchpadConfiguration NormalizeTouchpadConfiguration(TouchpadConfiguration? touchpad)
     {
         touchpad ??= new TouchpadConfiguration();
         var surfaceWidth = RuntimeDefaults.DefaultTouchpadSurfaceWidth;
         var surfaceHeight = RuntimeDefaults.DefaultTouchpadSurfaceHeight;
-        var lightPressThreshold = touchpad.LightPressThreshold > 0
-            ? touchpad.LightPressThreshold
-            : TouchpadHardwareSettings.MapPressSensitivityLevelToThreshold(touchpad.PressSensitivityLevel);
-        var deepPressThreshold = touchpad.DeepPressHapticsEnabled
-            ? touchpad.DeepPressThreshold
-            : TouchpadHardwareSettings.DeepPressNeverThreshold;
         var pressThresholds = TouchpadHardwareSettings.NormalizeAutomaticPressThresholds(
-            lightPressThreshold,
-            deepPressThreshold);
-        var feedbackStrength = touchpad.FeedbackStrength > 0
-            ? touchpad.FeedbackStrength
-            : TouchpadHardwareSettings.MapFeedbackLevelToStrength(touchpad.FeedbackLevel);
-        var deepPressFeedbackStrength = touchpad.DeepPressFeedbackStrength > 0
-            ? touchpad.DeepPressFeedbackStrength
-            : TouchpadHardwareSettings.MapFeedbackLevelToDeepPressStrength(touchpad.FeedbackLevel);
+            touchpad.LightPressThreshold, touchpad.DeepPressThreshold);
         var feedbackStrengths = TouchpadHardwareSettings.NormalizeFeedbackStrengths(
-            feedbackStrength,
-            deepPressFeedbackStrength);
-        var leftEdgeSlideAction = NormalizeAction(touchpad.LeftEdgeSlideAction);
-        var rightEdgeSlideAction = NormalizeAction(touchpad.RightEdgeSlideAction);
-        if (!HasAssignedAction(leftEdgeSlideAction) &&
-            !HasAssignedAction(rightEdgeSlideAction) &&
-            touchpad.EdgeSlideEnabled)
-        {
-            leftEdgeSlideAction = new ActionDefinitionConfiguration
-            {
-                Type = HotkeyActionType.BrightnessUp
-            };
-            rightEdgeSlideAction = new ActionDefinitionConfiguration
-            {
-                Type = HotkeyActionType.VolumeUp
-            };
-        }
-
-        var edgeSlideEnabled = HasAssignedAction(leftEdgeSlideAction) || HasAssignedAction(rightEdgeSlideAction);
-
+            touchpad.FeedbackStrength, touchpad.DeepPressFeedbackStrength);
         return new TouchpadConfiguration
         {
             Enabled = touchpad.Enabled,
             LightPressThreshold = pressThresholds.LightStart,
-            LightPressReleaseThreshold = pressThresholds.LightRelease,
-            PressSensitivityLevel = TouchpadHardwareSettings.MapThresholdToPressSensitivityLevel(pressThresholds.LightStart),
             DeepPressThreshold = pressThresholds.DeepStart,
-            DeepPressReleaseThreshold = pressThresholds.DeepRelease,
             LongPressDurationMs = Math.Clamp(
                 touchpad.LongPressDurationMs <= 0 ? RuntimeDefaults.DefaultTouchpadCornerLongPressDurationMs : touchpad.LongPressDurationMs,
                 200,
                 3000),
-            FeedbackLevel = TouchpadHardwareSettings.MapFeedbackStrengthToLevel(feedbackStrengths.Normal),
             FeedbackStrength = feedbackStrengths.Normal,
             DeepPressFeedbackStrength = feedbackStrengths.DeepPress,
-            DeepPressHapticsEnabled = touchpad.DeepPressHapticsEnabled,
-            EdgeSlideEnabled = edgeSlideEnabled,
-            SurfaceWidth = surfaceWidth,
-            SurfaceHeight = surfaceHeight,
             DeepPressAction = NormalizeAction(touchpad.DeepPressAction),
             FiveFingerPinchInAction = NormalizeAction(touchpad.FiveFingerPinchInAction),
             FiveFingerPinchOutAction = NormalizeAction(touchpad.FiveFingerPinchOutAction),
-            LeftEdgeSlideAction = leftEdgeSlideAction,
-            RightEdgeSlideAction = rightEdgeSlideAction,
+            LeftEdgeSlideAction = NormalizeAction(touchpad.LeftEdgeSlideAction),
+            RightEdgeSlideAction = NormalizeAction(touchpad.RightEdgeSlideAction),
             LeftTopCorner = NormalizeTouchpadCornerRegion(
                 touchpad.LeftTopCorner,
                 TouchpadCornerRegionConfiguration.CreateLeftTopDefault(),
@@ -690,21 +571,6 @@ public sealed class AppConfigService
         }
 
         return normalized;
-    }
-
-    private static bool HasAssignedAction(ActionDefinitionConfiguration? action)
-    {
-        return !string.IsNullOrWhiteSpace(action?.Type);
-    }
-
-    private static string NormalizeId(string? value)
-    {
-        return string.IsNullOrWhiteSpace(value) ? Guid.NewGuid().ToString("N") : value.Trim();
-    }
-
-    private static string NormalizeName(string? value, string fallback)
-    {
-        return string.IsNullOrWhiteSpace(value) ? fallback : value.Trim();
     }
 
     private static string? NormalizeOptional(string? value)

@@ -91,7 +91,6 @@ public sealed class MappingDefinitionViewModel : ObservableObject
         return new KeyActionMappingConfiguration
         {
             Id = Id,
-            Name = KeyDisplayName,
             Enabled = Enabled,
             KeyId = KeyId,
             Action = Action.ToConfiguration()

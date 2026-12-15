@@ -40,7 +40,6 @@ public sealed partial class TouchpadPage : Page
     private TouchpadPressThresholds? _inFlightPressThresholds;
     private TouchpadFeedbackStrengths? _pendingFeedbackStrengths;
     private TouchpadFeedbackStrengths? _inFlightFeedbackStrengths;
-    private static readonly SemaphoreSlim TouchpadHardwareGate = new(1, 1);
     private readonly Dictionary<int, SmoothedContactState> _smoothedContacts = new();
     private readonly List<ContactVisualSlot> _contactPool = new();
     private StaticLayerSignature? _renderedStaticLayer;
@@ -445,7 +444,6 @@ public sealed partial class TouchpadPage : Page
                                    nameof(MeowBoxController.TouchpadLongPressDurationMs) or
                                    nameof(MeowBoxController.TouchpadFeedbackStrength) or
                                    nameof(MeowBoxController.TouchpadDeepPressFeedbackStrength) or
-                                   nameof(MeowBoxController.TouchpadDeepPressHapticsEnabled) or
                                    nameof(MeowBoxController.ShowEasterEggs)))
         {
             return;
@@ -613,7 +611,7 @@ public sealed partial class TouchpadPage : Page
 
     private async Task RunTouchpadHardwareActionAsync(Func<Task> action)
     {
-        await TouchpadHardwareGate.WaitAsync();
+        await Controller.TouchpadHardwareGate.WaitAsync();
         try
         {
             await action();
@@ -628,7 +626,7 @@ public sealed partial class TouchpadPage : Page
         }
         finally
         {
-            TouchpadHardwareGate.Release();
+            Controller.TouchpadHardwareGate.Release();
         }
     }
 

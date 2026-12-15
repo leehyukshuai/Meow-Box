@@ -70,8 +70,6 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
     private int _touchpadLongPressDurationMs = RuntimeDefaults.DefaultTouchpadCornerLongPressDurationMs;
     private int _touchpadFeedbackStrength = RuntimeDefaults.DefaultTouchpadFeedbackStrength;
     private int _touchpadDeepPressFeedbackStrength = RuntimeDefaults.DefaultTouchpadDeepPressFeedbackStrength;
-    private bool _touchpadDeepPressHapticsEnabled = true;
-    private bool _touchpadEdgeSlideEnabled;
 
     public MeowBoxController()
     {
@@ -88,6 +86,8 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
     public TouchpadLiveStateViewModel TouchpadLive { get; } = new();
 
     public ObservableCollection<PerformanceCycleModeItemViewModel> PerformanceCycleModeItems { get; } = [];
+
+    internal SemaphoreSlim TouchpadHardwareGate { get; } = new(1, 1);
 
     public IReadOnlyList<ActionTagOption> ActionTags => ActionCatalog.TagOptions;
 
@@ -417,18 +417,6 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
     {
         get => _touchpadDeepPressFeedbackStrength;
         private set => SetProperty(ref _touchpadDeepPressFeedbackStrength, value);
-    }
-
-    public bool TouchpadDeepPressHapticsEnabled
-    {
-        get => _touchpadDeepPressHapticsEnabled;
-        private set => SetProperty(ref _touchpadDeepPressHapticsEnabled, value);
-    }
-
-    public bool TouchpadEdgeSlideEnabled
-    {
-        get => _touchpadEdgeSlideEnabled;
-        private set => SetProperty(ref _touchpadEdgeSlideEnabled, value);
     }
 
     public void Initialize(Window window)
@@ -1258,10 +1246,7 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
             deepPressThreshold);
         var normalizedValue = Math.Clamp(longPressDurationMs, 200, 3000);
         _configuration.Touchpad.LightPressThreshold = thresholds.LightStart;
-        _configuration.Touchpad.LightPressReleaseThreshold = thresholds.LightRelease;
-        _configuration.Touchpad.PressSensitivityLevel = TouchpadHardwareSettings.MapThresholdToPressSensitivityLevel(thresholds.LightStart);
         _configuration.Touchpad.DeepPressThreshold = thresholds.DeepStart;
-        _configuration.Touchpad.DeepPressReleaseThreshold = thresholds.DeepRelease;
         _configuration.Touchpad.LongPressDurationMs = normalizedValue;
         Touchpad.LightPressThreshold = thresholds.LightStart;
         Touchpad.LightPressReleaseThreshold = thresholds.LightRelease;
@@ -1277,18 +1262,6 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         _ = ReloadWorkerAsync();
     }
 
-    public async Task SetTouchpadHardwareHapticAsync(bool enabled)
-    {
-        await ApplyTouchpadHardwareSettingAsync(
-            () => TouchpadPrivateHidService.SetHaptic(enabled),
-            () =>
-            {
-                _configuration.Touchpad.DeepPressHapticsEnabled = enabled;
-                Touchpad.DeepPressHapticsEnabled = enabled;
-                TouchpadDeepPressHapticsEnabled = enabled;
-            });
-    }
-
     public async Task SetTouchpadHardwareVibrationAsync(int normalStrength, int deepPressStrength)
     {
         var strengths = TouchpadHardwareSettings.NormalizeFeedbackStrengths(normalStrength, deepPressStrength);
@@ -1296,10 +1269,8 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
             () => TouchpadPrivateHidService.SetVibration(strengths.Normal, strengths.DeepPress),
             () =>
             {
-                _configuration.Touchpad.FeedbackLevel = TouchpadHardwareSettings.MapFeedbackStrengthToLevel(strengths.Normal);
                 _configuration.Touchpad.FeedbackStrength = strengths.Normal;
                 _configuration.Touchpad.DeepPressFeedbackStrength = strengths.DeepPress;
-                Touchpad.FeedbackLevel = _configuration.Touchpad.FeedbackLevel;
                 Touchpad.FeedbackStrength = strengths.Normal;
                 Touchpad.DeepPressFeedbackStrength = strengths.DeepPress;
                 TouchpadFeedbackStrength = strengths.Normal;
@@ -1324,12 +1295,8 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
                 thresholds.DeepRelease),
             () =>
             {
-                _configuration.Touchpad.PressSensitivityLevel = TouchpadHardwareSettings.MapThresholdToPressSensitivityLevel(thresholds.LightStart);
                 _configuration.Touchpad.LightPressThreshold = thresholds.LightStart;
-                _configuration.Touchpad.LightPressReleaseThreshold = thresholds.LightRelease;
                 _configuration.Touchpad.DeepPressThreshold = thresholds.DeepStart;
-                _configuration.Touchpad.DeepPressReleaseThreshold = thresholds.DeepRelease;
-                Touchpad.PressSensitivityLevel = _configuration.Touchpad.PressSensitivityLevel;
                 Touchpad.LightPressThreshold = thresholds.LightStart;
                 Touchpad.LightPressReleaseThreshold = thresholds.LightRelease;
                 Touchpad.DeepPressThreshold = thresholds.DeepStart;
@@ -1340,32 +1307,6 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
                 TouchpadDeepPressReleaseThreshold = thresholds.DeepRelease;
             },
             reloadWorker: true);
-    }
-
-    public void SetTouchpadEdgeSlideEnabled(bool enabled)
-    {
-        _configuration.Touchpad.EdgeSlideEnabled = enabled;
-        if (enabled)
-        {
-            if (!Touchpad.LeftEdgeSlide.Action.HasAssignedAction)
-            {
-                Touchpad.LeftEdgeSlide.Action.Type = HotkeyActionType.BrightnessUp;
-            }
-
-            if (!Touchpad.RightEdgeSlide.Action.HasAssignedAction)
-            {
-                Touchpad.RightEdgeSlide.Action.Type = HotkeyActionType.VolumeUp;
-            }
-        }
-        else
-        {
-            Touchpad.LeftEdgeSlide.Action.ClearAssignment();
-            Touchpad.RightEdgeSlide.Action.ClearAssignment();
-        }
-
-        TouchpadEdgeSlideEnabled = Touchpad.EdgeSlideEnabled;
-        SaveConfiguration();
-        _ = ReloadWorkerAsync();
     }
 
     public async Task<bool> RestartWorkerServiceAsync()
@@ -1379,16 +1320,42 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         return await StartWorkerServiceAsync();
     }
 
-    public void RestoreDefaults()
+    public async Task RestoreDefaultsAsync()
     {
-        CancelPendingDebouncedSave();
-        _configuration = _configWriter.RestoreDefaults();
-        MarkConfigurationSaved();
-        App.ThemeService.ApplyPreference(_configuration.Theme);
-        ReloadCollectionsFromConfiguration();
-        _configWriter.SetBaseline(CaptureConfigurationSnapshot());
-        OnPropertyChanged(nameof(ThemePreference));
-        _ = ReloadWorkerAsync();
+        // Let writes queued when leaving the touchpad page finish before replacing their settings.
+        await TouchpadHardwareGate.WaitAsync();
+        try
+        {
+            var previous = Touchpad;
+            CancelPendingDebouncedSave();
+            _configuration = _configWriter.RestoreDefaults();
+            MarkConfigurationSaved();
+            App.ThemeService.ApplyPreference(_configuration.Theme);
+            ReloadCollectionsFromConfiguration();
+            _configWriter.SetBaseline(CaptureConfigurationSnapshot());
+            OnPropertyChanged(nameof(ThemePreference));
+
+            await ReloadWorkerAsync();
+            if (BatteryControlsEnabled && !await SetChargeLimitPercentAsync(_configuration.Preferences.PreferredChargeLimitPercent))
+            {
+                throw new InvalidOperationException(ResourceStringService.GetString("Battery.Status.CouldNotChangeCharge", "Could not change the charge limit."));
+            }
+
+            if (previous.LightPressThreshold != Touchpad.LightPressThreshold || previous.DeepPressThreshold != Touchpad.DeepPressThreshold)
+            {
+                await SetTouchpadHardwarePressAsync(Touchpad.LightPressThreshold, Touchpad.LightPressReleaseThreshold,
+                    Touchpad.DeepPressThreshold, Touchpad.DeepPressReleaseThreshold);
+            }
+
+            if (previous.FeedbackStrength != Touchpad.FeedbackStrength || previous.DeepPressFeedbackStrength != Touchpad.DeepPressFeedbackStrength)
+            {
+                await SetTouchpadHardwareVibrationAsync(Touchpad.FeedbackStrength, Touchpad.DeepPressFeedbackStrength);
+            }
+        }
+        finally
+        {
+            TouchpadHardwareGate.Release();
+        }
     }
 
     public void RefreshMappingReferences()
@@ -1518,6 +1485,11 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
                 _configuration.Preferences.SwitchToBatteryModeOnDcThresholdPercent);
             SyncWindowsEnergySaver = _configuration.Preferences.SyncWindowsEnergySaver;
             ResetChargeLimitToFullOnStartup = _configuration.Preferences.ResetChargeLimitToFullOnStartup;
+            if (!BatteryControlsEnabled)
+            {
+                CurrentChargeLimitPercent = _configuration.Preferences.PreferredChargeLimitPercent;
+            }
+
             ReloadPerformanceCycleModeItems();
             Touchpad = new TouchpadConfigurationViewModel(_configuration.Touchpad);
             foreach (var editor in Touchpad.AllActionEditors)
@@ -1531,8 +1503,6 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
             TouchpadLongPressDurationMs = Touchpad.LongPressDurationMs;
             TouchpadFeedbackStrength = Touchpad.FeedbackStrength;
             TouchpadDeepPressFeedbackStrength = Touchpad.DeepPressFeedbackStrength;
-            TouchpadDeepPressHapticsEnabled = Touchpad.DeepPressHapticsEnabled;
-            TouchpadEdgeSlideEnabled = Touchpad.EdgeSlideEnabled;
             SyncOsdPreferenceState();
             RefreshMappingReferences();
             SelectedMapping = MappingItems.FirstOrDefault();

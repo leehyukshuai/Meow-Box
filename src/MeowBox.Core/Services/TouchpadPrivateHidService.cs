@@ -107,29 +107,10 @@ public static class TouchpadPrivateHidService
         }
     }
 
-    public static byte[] SetVibration(int mode)
-    {
-        var level = TouchpadHardwareSettings.NormalizeLevel(mode);
-        return SetVibration(
-            TouchpadHardwareSettings.MapFeedbackLevelToStrength(level),
-            TouchpadHardwareSettings.MapFeedbackLevelToDeepPressStrength(level));
-    }
-
     public static byte[] SetVibration(int normalStrength, int deepPressStrength)
     {
         var strengths = TouchpadHardwareSettings.NormalizeFeedbackStrengths(normalStrength, deepPressStrength);
         return SendSequence(PacketCatalog.GetVibration(strengths.Normal, strengths.DeepPress));
-    }
-
-    public static byte[] SetPress(int mode)
-    {
-        var level = TouchpadHardwareSettings.NormalizeLevel(mode);
-        var lightStart = TouchpadHardwareSettings.MapPressSensitivityLevelToThreshold(level);
-        return SetPress(
-            lightStart,
-            TouchpadHardwareSettings.CalculateDefaultLightPressReleaseThreshold(lightStart),
-            RuntimeDefaults.DefaultTouchpadDeepPressThreshold,
-            RuntimeDefaults.DefaultTouchpadDeepPressReleaseThreshold);
     }
 
     public static byte[] SetPress(
