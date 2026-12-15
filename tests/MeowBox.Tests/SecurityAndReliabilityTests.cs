@@ -312,7 +312,7 @@ public sealed class SecurityAndReliabilityTests
                 {
                     workerConfig.Update(cfg =>
                     {
-                        cfg.Preferences.PreferredPerformanceModeKey = BatteryControlCatalog.Silent;
+                        cfg.Preferences.SwitchToBatteryModeOnDcThresholdPercent = 60;
                         cfg.Preferences.PreferredChargeLimitPercent = 80;
                     });
                 }
@@ -324,7 +324,7 @@ public sealed class SecurityAndReliabilityTests
             Assert.Equal(ThemePreference.Dark, finalConfig.Theme);
             Assert.Equal(1800, finalConfig.Preferences.Osd.DurationMs);
             Assert.Equal(HotkeyActionType.OpenCalculator, finalConfig.Mappings[0].Action.Type);
-            Assert.Equal(BatteryControlCatalog.Silent, finalConfig.Preferences.PreferredPerformanceModeKey);
+            Assert.Equal(60, finalConfig.Preferences.SwitchToBatteryModeOnDcThresholdPercent);
             Assert.Equal(80, finalConfig.Preferences.PreferredChargeLimitPercent);
         }
         finally

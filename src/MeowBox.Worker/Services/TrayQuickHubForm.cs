@@ -36,6 +36,7 @@ internal sealed class TrayQuickHubForm : Form
     private const uint MonitorDefaultToNearest = 2;
     private const int MdtEffectiveDpi = 0;
 
+    private static IReadOnlyList<string> PerformanceModes => BatteryControlCatalog.PerformanceModeCycleOptionOrder;
     internal static readonly int[] ChargeLimitPresets = [60, 80, 90, 100];
 
     private readonly Action _openControllerAction;
@@ -44,6 +45,7 @@ internal sealed class TrayQuickHubForm : Form
 
     private readonly HubTileButton _openControllerButton;
     private readonly HubTileButton[] _performanceButtons;
+    private readonly HubTileButton _exitSaverButton;
     private readonly HubTileButton[] _chargeButtons;
 
     private TrayQuickHubState _state = new(true, true, null);
@@ -62,6 +64,7 @@ internal sealed class TrayQuickHubForm : Form
     public TrayQuickHubForm(
         Action openControllerAction,
         Action<string> selectPerformanceModeAction,
+        Action exitEnergySaver,
         Action<int> selectChargeLimitAction)
     {
         _openControllerAction = openControllerAction;
@@ -92,15 +95,17 @@ internal sealed class TrayQuickHubForm : Form
         });
         Controls.Add(_openControllerButton);
 
-        _performanceButtons = new HubTileButton[3];
-        for (var i = 0; i < _performanceButtons.Length; i++)
+        _performanceButtons = new HubTileButton[PerformanceModes.Count];
+        for (var i = 0; i < PerformanceModes.Count; i++)
         {
-            var index = i;
-            var button = CreateTileButton(HubButtonRole.Segment,
-                () => _selectPerformanceModeAction((string)_performanceButtons[index].Tag!));
+            var modeKey = PerformanceModes[i];
+            var button = CreateTileButton(HubButtonRole.Segment, () => _selectPerformanceModeAction(modeKey));
             _performanceButtons[i] = button;
             Controls.Add(button);
         }
+
+        _exitSaverButton = CreateTileButton(HubButtonRole.SubtleHeader, exitEnergySaver);
+        Controls.Add(_exitSaverButton);
 
         _chargeButtons = new HubTileButton[ChargeLimitPresets.Length];
         for (var i = 0; i < ChargeLimitPresets.Length; i++)
@@ -226,18 +231,24 @@ internal sealed class TrayQuickHubForm : Form
         var battery = state.Battery;
         var hardwareSupported = battery is { Supported: true };
         var activeModeKey = battery?.SelectedPerformanceModeKey;
-        var modes = BatteryControlCatalog.GetAvailablePerformanceModes(battery?.IsAcPowered ?? true);
+        var saverActive = battery is { Supported: true, IsBatterySaverEnabled: true };
+        _exitSaverButton.Visible = saverActive;
+        _exitSaverButton.Text = ResourceStringService.GetString("Tray.ExitSaverShort", "Exit");
+        _exitSaverButton.AccessibleName = saverActive
+            ? ResourceStringService.GetString("Battery.EnergySaver.Exit", "Exit Power Saver")
+            : null;
         var activeChargeLimit = hardwareSupported ? battery!.ChargeLimitPercent : -1;
 
-        for (var i = 0; i < modes.Count; i++)
+        for (var i = 0; i < PerformanceModes.Count; i++)
         {
+            var mode = PerformanceModes[i];
             var button = _performanceButtons[i];
-            button.Tag = modes[i];
-            button.Text = BatteryControlCatalog.GetSelectedPerformanceModeLabel(modes[i]);
+            button.Tag = mode;
+            button.Text = BatteryControlCatalog.GetSelectedPerformanceModeLabel(mode);
             button.AccessibleName = button.Text;
-            button.Enabled = hardwareSupported;
+            button.Enabled = hardwareSupported && !saverActive;
             button.IsSelected = hardwareSupported &&
-                string.Equals(activeModeKey, modes[i], StringComparison.OrdinalIgnoreCase);
+                string.Equals(activeModeKey, mode, StringComparison.OrdinalIgnoreCase);
         }
 
         for (var i = 0; i < ChargeLimitPresets.Length; i++)
@@ -395,11 +406,18 @@ internal sealed class TrayQuickHubForm : Form
             }
 
             var saverTitle = ResourceStringService.GetString("BatterySaverCardTitleText.Text", "Auto Power Saver");
-            var saverRow = new RectangleF(pad, _performanceButtons[0].Bottom + S(10), contentWidth, S(28));
+            var saverRow = new RectangleF(pad, _exitSaverButton.Top, contentWidth, _exitSaverButton.Height);
             g.DrawString(saverTitle, _sectionFont, secondaryBrush, saverRow, leftFormat);
             if (_state.Battery is { } battery)
             {
-                var status = BatteryControlCatalog.GetEnergySaverThresholdLabel(battery.EnergySaverThresholdPercent);
+                if (battery.IsBatterySaverEnabled)
+                {
+                    saverRow.Width -= _exitSaverButton.Width + S(8);
+                }
+
+                var status = battery.IsBatterySaverEnabled
+                    ? ResourceStringService.GetString("Battery.EnergySaver.Active", "Power Saver on")
+                    : BatteryControlCatalog.GetEnergySaverThresholdLabel(battery.EnergySaverThresholdPercent);
                 g.DrawString(status, _sectionFont, secondaryBrush, saverRow, rightFormat);
             }
 
@@ -476,8 +494,13 @@ internal sealed class TrayQuickHubForm : Form
         var perfRowHeight = S(36);
         LayoutEqualRow(_performanceButtons, pad, perfRowY, contentWidth, perfRowHeight, S(6), cornerRadius, _buttonFont);
 
+        var exitWidth = S(74);
+        _exitSaverButton.Bounds = new Rectangle(width - pad - exitWidth, perfRowY + perfRowHeight + S(10), exitWidth, S(28));
+        _exitSaverButton.Font = _smallButtonFont;
+        _exitSaverButton.CornerRadius = S(6);
+
         // Charge limit 4-pill row
-        var chargeHeaderY = perfRowY + perfRowHeight + S(48);
+        var chargeHeaderY = _exitSaverButton.Bottom + S(10);
         var chargeRowY = chargeHeaderY + sectionHeaderHeight + S(6);
         var chargeRowHeight = S(34);
         LayoutEqualRow(_chargeButtons, pad, chargeRowY, contentWidth, chargeRowHeight, S(6), cornerRadius, _buttonFont);
@@ -531,6 +554,8 @@ internal sealed class TrayQuickHubForm : Form
         BackColor = _acrylicEnabled ? Color.Black : _palette.SurfaceBackground;
         _openControllerButton.Palette = _palette;
         _openControllerButton.AcrylicBackdrop = _acrylicEnabled;
+        _exitSaverButton.Palette = _palette;
+        _exitSaverButton.AcrylicBackdrop = _acrylicEnabled;
         foreach (var button in _performanceButtons)
         {
             button.Palette = _palette;

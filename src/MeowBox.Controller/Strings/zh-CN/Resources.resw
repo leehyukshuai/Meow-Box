@@ -1180,13 +1180,13 @@
     <value>循环顺序</value>
   </data>
   <data name="PerformanceCycleDescriptionTextBlock.Text" xml:space="preserve">
-    <value>勾选参与循环的模式，用箭头调整顺序。插电时跳过省电，离电时跳过极限。</value>
+    <value>切换性能模式时，会按从上到下的顺序切换被勾选的模式。首条模式会被设为默认的性能模式。</value>
   </data>
   <data name="PerformanceExtremeInfoBar.Title" xml:space="preserve">
     <value>极限模式</value>
   </data>
   <data name="PerformanceExtremeInfoBar.Message" xml:space="preserve">
-    <value>极限模式仅在插电时可用。适合游戏、编译等高负载任务，风扇噪音和温度可能升高。</value>
+    <value>极限模式会根据供电状态切换硬件档位，适合游戏、编译等高负载任务。风扇噪声和温度可能升高。</value>
   </data>
   <data name="PerformanceSilentInfoBar.Title" xml:space="preserve">
     <value>静谧模式</value>
@@ -1340,7 +1340,7 @@
   <data name="Nfc.Action.WebUrl.Description" xml:space="preserve"><value>用手机浏览器打开指定网页。</value></data>
   <data name="Nfc.Action.Wifi.Title" xml:space="preserve"><value>连接 Wi-Fi</value></data>
   <data name="Nfc.Action.Wifi.Description" xml:space="preserve"><value>让手机连接指定的无线网络。</value></data>
-  <data name="Nfc.Action.Empty.Title" xml:space="preserve"><value>空白标签（触发自动化）</value></data>
+  <data name="Nfc.Action.Empty.Title" xml:space="preserve"><value>空白标签</value></data>
   <data name="Nfc.Action.Empty.Description" xml:space="preserve"><value>轻碰标签，触发手机上设置的自动化。</value></data>
   <data name="Nfc.Action.PhoneCall.Title" xml:space="preserve"><value>拨打电话</value></data>
   <data name="Nfc.Action.PhoneCall.Description" xml:space="preserve"><value>打开拨号界面并填入号码。</value></data>
@@ -1403,14 +1403,11 @@
   <data name="TrayQuickHubText.Text" xml:space="preserve"><value>托盘单击快捷面板</value></data>
   <data name="TrayQuickHubDescription.Text" xml:space="preserve"><value>开启后单击托盘图标弹出快捷控制面板，关闭则直接打开主窗口。</value></data>
   <!-- Lane B -->
-  <data name="PerformanceBatteryInfoBar.Message" xml:space="preserve"><value>省电模式降低功耗，延长离电续航。选择静谧或智能模式即可退出。</value></data>
+  <data name="PerformanceBatteryInfoBar.Message" xml:space="preserve"><value>在使用省电模式时，无法调整其他性能模式，退出省电模式后才可以进行调节。</value></data>
   <data name="Battery.Performance.Battery" xml:space="preserve"><value>省电</value></data>
   <data name="SyncWindowsEnergySaverLabel.Text" xml:space="preserve"><value>进入省电模式时同步开启 Windows 节能</value></data>
   <data name="SyncWindowsEnergySaverDescription.Text" xml:space="preserve"><value>退出省电模式时，也会同步关闭 Windows 节能。</value></data>
   <data name="Battery.Error.EnergySaver" xml:space="preserve"><value>无法切换 Windows 节能模式。</value></data>
-  <data name="Battery.Cycle.MoveLeftTooltip" xml:space="preserve"><value>前移一位</value></data>
-  <data name="Battery.Cycle.MoveRightTooltip" xml:space="preserve"><value>后移一位</value></data>
-  <data name="Battery.Cycle.KeepOneTooltip" xml:space="preserve"><value>至少保留一个参与循环的模式</value></data>
   <!-- Lane D -->
   <data name="ShortcutRecorder.Placeholder" xml:space="preserve"><value>点击录制快捷键</value></data>
   <data name="ShortcutRecorder.ClickToRecord" xml:space="preserve"><value>点击录制</value></data>
@@ -1425,4 +1422,7 @@
   <data name="ActionPicker.CountFormat" xml:space="preserve"><value>共 {0} 项</value></data>
   <data name="AppPicker.TotalCountFormat" xml:space="preserve"><value>共 {0} 项</value></data>
   <data name="ActionPicker.FilteredCountFormat" xml:space="preserve"><value>{0} / {1}</value></data>
+  <data name="Battery.EnergySaver.Active" xml:space="preserve"><value>省电模式已开启</value></data>
+  <data name="Battery.EnergySaver.Exit" xml:space="preserve"><value>退出省电模式</value></data>
+  <data name="Tray.ExitSaverShort" xml:space="preserve"><value>退出省电</value></data>
 </root>

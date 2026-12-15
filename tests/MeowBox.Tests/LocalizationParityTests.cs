@@ -72,6 +72,16 @@ public sealed class LocalizationParityTests
             Assert.Equal(chinese ? "自动省电" : "Auto Power Saver", labels["BatterySaverCardTitleText.Text"]);
             Assert.Equal(chinese ? "省电模式" : "Power Saver", labels["Osd.Title.PerformanceBatterySaver"]);
             Assert.Equal(chinese ? "省电" : "Power Saver", labels["Battery.Performance.Battery"]);
+            Assert.Equal(chinese ? "退出省电模式" : "Exit Power Saver", labels["Battery.EnergySaver.Exit"]);
+            Assert.Equal(chinese ? "省电模式已开启" : "Power Saver on", labels["Battery.EnergySaver.Active"]);
+            if (chinese)
+            {
+                Assert.Equal("在使用省电模式时，无法调整其他性能模式，退出省电模式后才可以进行调节。",
+                    labels["PerformanceBatteryInfoBar.Message"]);
+                Assert.Equal("切换性能模式时，会按从上到下的顺序切换被勾选的模式。首条模式会被设为默认的性能模式。",
+                    labels["PerformanceCycleDescriptionTextBlock.Text"]);
+            }
+
             Assert.Equal(chinese ? "循环顺序" : "Cycle order", labels["PerformanceCycleTitleTextBlock.Text"]);
             Assert.Equal(chinese ? "进入省电模式时同步开启 Windows 节能" : "Sync Windows Energy Saver",
                 labels["SyncWindowsEnergySaverLabel.Text"]);

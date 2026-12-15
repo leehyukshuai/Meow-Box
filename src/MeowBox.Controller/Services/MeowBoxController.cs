@@ -824,6 +824,27 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         }
     }
 
+    public async Task ExitBatterySaverAsync()
+    {
+        BatteryControlBusy = true;
+        try
+        {
+            var response = await _workerPipeClient.SendAsync(
+                new WorkerRequest { Command = WorkerCommandType.ExitBatterySaver }, 2500);
+            if (response is not { Success: true, Battery: { } battery })
+            {
+                throw new InvalidOperationException(response?.Error ??
+                    ResourceStringService.GetString("Battery.Status.CouldNotChangePerformance", "Could not change the performance mode."));
+            }
+
+            ApplyBatteryState(battery);
+        }
+        finally
+        {
+            BatteryControlBusy = false;
+        }
+    }
+
     public void SetSyncWindowsEnergySaver(bool enabled)
     {
         _configuration.Preferences.SyncWindowsEnergySaver = enabled;

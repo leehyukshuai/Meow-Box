@@ -13,6 +13,7 @@ internal sealed class TrayIconService : IDisposable
     internal ContextMenuStrip Menu { get; } = new();
     private readonly TrayMenuItem _performance = new();
     private readonly TrayMenuItem _autoSaver = new();
+    private readonly TrayMenuItem _exitSaver = new() { Enabled = false };
     private readonly TrayMenuItem _charging = new();
     private readonly NotifyIcon _notifyIcon = new() { Text = "Meow Box" };
     private readonly Font _menuFont = new("Segoe UI Variable Text", 9.5f);
@@ -25,6 +26,7 @@ internal sealed class TrayIconService : IDisposable
         Func<BatteryControlState?> getCachedBattery,
         Action refreshBattery,
         Action<string> selectPerformanceMode,
+        Action exitEnergySaver,
         Action<int> selectEnergySaverThreshold,
         Action<int> selectChargeLimit,
         Action exitService)
@@ -33,12 +35,13 @@ internal sealed class TrayIconService : IDisposable
         open.Click += (_, _) => openController();
         var exit = new TrayMenuItem();
         exit.Click += (_, _) => exitService();
+        _exitSaver.Click += (_, _) => exitEnergySaver();
         Menu.Items.AddRange([open, new ToolStripSeparator(), _performance, _autoSaver, _charging, new ToolStripSeparator(), exit]);
 
-        foreach (var mode in BatteryControlCatalog.GetAvailablePerformanceModes(true))
+        foreach (var mode in BatteryControlCatalog.PerformanceModeCycleOptionOrder)
         {
             var item = new TrayMenuItem { Tag = mode };
-            item.Click += (_, _) => selectPerformanceMode((string)item.Tag!);
+            item.Click += (_, _) => selectPerformanceMode(mode);
             _performance.DropDownItems.Add(item);
         }
 
@@ -48,6 +51,9 @@ internal sealed class TrayIconService : IDisposable
             item.Click += (_, _) => selectEnergySaverThreshold(percent);
             _autoSaver.DropDownItems.Add(item);
         }
+
+        _autoSaver.DropDownItems.Add(new ToolStripSeparator());
+        _autoSaver.DropDownItems.Add(_exitSaver);
 
         foreach (var percent in TrayQuickHubForm.ChargeLimitPresets)
         {
@@ -141,6 +147,8 @@ internal sealed class TrayIconService : IDisposable
         _performance.Enabled = _charging.Enabled = battery is { Supported: true };
         _performance.Text = ResourceStringService.GetString("QuickHub.PerformanceSection", "Performance");
         _autoSaver.Text = ResourceStringService.GetString("BatterySaverCardTitleText.Text", "Auto Power Saver");
+        _exitSaver.Enabled = battery is { Supported: true, IsBatterySaverEnabled: true };
+        _exitSaver.Text = ResourceStringService.GetString("Battery.EnergySaver.Exit", "Exit Power Saver");
         foreach (var item in _autoSaver.DropDownItems.OfType<TrayMenuItem>())
         {
             if (item.Tag is int percent)
@@ -150,14 +158,12 @@ internal sealed class TrayIconService : IDisposable
             }
         }
 
-        var modes = BatteryControlCatalog.GetAvailablePerformanceModes(battery?.IsAcPowered ?? true);
-        for (var i = 0; i < modes.Count; i++)
+        foreach (ToolStripMenuItem item in _performance.DropDownItems)
         {
-            var item = (ToolStripMenuItem)_performance.DropDownItems[i];
-            var mode = modes[i];
-            item.Tag = mode;
+            var mode = (string)item.Tag!;
             item.Text = BatteryControlCatalog.GetPerformanceModeLabel(mode);
-            item.Checked = _performance.Enabled && mode == battery?.SelectedPerformanceModeKey;
+            item.Enabled = battery is { Supported: true, IsBatterySaverEnabled: false };
+            item.Checked = item.Enabled && mode == battery?.SelectedPerformanceModeKey;
         }
 
         foreach (ToolStripMenuItem item in _charging.DropDownItems)

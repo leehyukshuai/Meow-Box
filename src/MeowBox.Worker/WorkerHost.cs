@@ -75,7 +75,7 @@ internal sealed class WorkerHost : IDisposable
         }
 
         _batterySaver = new BatterySaverCoordinator(
-            _batteryControlService.SetPerformanceMode, SyncWindowsEnergySaver, osd =>
+            _batteryControlService.SetPerformanceModeFast, SyncWindowsEnergySaver, osd =>
             {
                 _stateMessage = osd.Title;
                 ShowOsd(osd.Title, new IconConfiguration { Mode = IconSourceMode.CustomFile, Path = osd.AssetKey });
@@ -278,7 +278,7 @@ internal sealed class WorkerHost : IDisposable
                 Battery = DecorateBatteryState(_batteryControlService.QueryState()),
                 Status = BuildStatus()
             })),
-            WorkerCommandType.SetPerformanceMode => Task.FromResult(new WorkerRequestResult(SetPerformanceMode(request))),
+            WorkerCommandType.SetPerformanceMode or WorkerCommandType.ExitBatterySaver => Task.FromResult(new WorkerRequestResult(SetPerformanceMode(request))),
             WorkerCommandType.SetChargeLimit => Task.FromResult(new WorkerRequestResult(SetChargeLimit(request))),
             WorkerCommandType.PreviewOsd => Task.FromResult(new WorkerRequestResult(PreviewOsd(request))),
             WorkerCommandType.ShowQuickHub => Task.FromResult(new WorkerRequestResult(ShowQuickHubCommand())),
@@ -369,9 +369,11 @@ internal sealed class WorkerHost : IDisposable
 
     private WorkerResponse SetPerformanceMode(WorkerRequest request)
     {
-        var mode = request.PerformanceModeKey;
+        var mode = request.Command == WorkerCommandType.ExitBatterySaver
+            ? WorkerCommandType.ExitBatterySaver
+            : request.PerformanceModeKey;
         if (mode is not (BatteryControlCatalog.Silent or BatteryControlCatalog.Smart or
-            BatteryControlCatalog.Extreme or BatteryControlCatalog.Battery))
+            BatteryControlCatalog.Extreme or WorkerCommandType.ExitBatterySaver))
         {
             return new WorkerResponse
             {
@@ -674,7 +676,7 @@ internal sealed class WorkerHost : IDisposable
     private void SyncWindowsEnergySaver(bool enabled)
     {
         // Configuration can be reloaded while the WMI write settles.
-        if (!_configuration.Preferences.SyncWindowsEnergySaver)
+        if (_shutdown.Running.IsCancellationRequested || !_configuration.Preferences.SyncWindowsEnergySaver)
         {
             return;
         }
@@ -1394,7 +1396,9 @@ internal sealed class WorkerHost : IDisposable
                 _batterySaver.OnAcConnected();
             }
 
-            var state = DecorateBatteryState(_batteryControlService.QueryState());
+            var state = request is null
+                ? DecorateBatteryState(_batteryControlService.QueryState())
+                : GetEffectiveBatteryState();
             if (!state.Supported)
             {
                 if (request is null)
@@ -1406,7 +1410,6 @@ internal sealed class WorkerHost : IDisposable
             }
 
             var preferences = _configuration.Preferences;
-            var previous = state.IsAcPowered ? preferences.PreferredPerformanceModeKey : preferences.PreferredDcPerformanceModeKey;
             BatteryControlState updatedState;
             try
             {
@@ -1418,15 +1421,9 @@ internal sealed class WorkerHost : IDisposable
                 throw;
             }
 
-            var saved = state.IsAcPowered ? preferences.PreferredPerformanceModeKey : preferences.PreferredDcPerformanceModeKey;
-            if (saved != previous && saved is not null)
-            {
-                PersistPreferredPerformanceSelection(saved, state.IsAcPowered);
-            }
-
             var sourceChanged = _lastAcPowered.HasValue && _lastAcPowered != state.IsAcPowered;
             _lastAcPowered = state.IsAcPowered;
-            if (updatedState.PerformanceModeKey != state.PerformanceModeKey)
+            if (!ReferenceEquals(updatedState, state))
             {
                 NotifyControllerAboutBatteryMutation();
             }
@@ -1457,29 +1454,6 @@ internal sealed class WorkerHost : IDisposable
         }
 
         return BatterySaverCoordinator.Describe(state, _configuration.Preferences);
-    }
-
-    private void PersistPreferredPerformanceSelection(string mode, bool isAcPowered)
-    {
-        Interlocked.Exchange(ref _suppressWatcherReloadUntilTicks, DateTime.UtcNow.AddMilliseconds(WatcherReloadSuppressMs).Ticks);
-        try
-        {
-            _configService.Update(config =>
-            {
-                if (isAcPowered)
-                {
-                    config.Preferences.PreferredPerformanceModeKey = mode;
-                }
-                else
-                {
-                    config.Preferences.PreferredDcPerformanceModeKey = mode;
-                }
-            });
-        }
-        catch (Exception exception)
-        {
-            _stateMessage = "Could not persist performance preference: " + exception.Message;
-        }
     }
 
     private void PersistPreferredChargeLimit(int percent)
@@ -1570,6 +1544,7 @@ internal sealed class WorkerHost : IDisposable
             GetCachedTrayBattery,
             RefreshTrayBatteryAsync,
             ApplyPowerRequestFromTray,
+            () => ApplyPowerRequestFromTray(WorkerCommandType.ExitBatterySaver),
             percent => ScheduleBatteryAutomationEvaluation(percent),
             SelectChargeLimitFromTray,
             RequestHardExit);
@@ -1581,6 +1556,7 @@ internal sealed class WorkerHost : IDisposable
         _quickHubForm ??= new TrayQuickHubForm(
             OpenController,
             ApplyPowerRequestFromTray,
+            () => ApplyPowerRequestFromTray(WorkerCommandType.ExitBatterySaver),
             SelectChargeLimitFromTray);
         return _quickHubForm;
     }

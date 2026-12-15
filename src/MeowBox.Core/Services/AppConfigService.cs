@@ -445,17 +445,6 @@ public sealed class AppConfigService
             AppLanguagePreference.Chinese => AppLanguagePreference.Chinese,
             _ => AppLanguagePreference.System
         };
-        var preferences = configuration.Preferences;
-        if (preferences.PreferredPerformanceModeKey is not (BatteryControlCatalog.Silent or BatteryControlCatalog.Smart or BatteryControlCatalog.Extreme))
-        {
-            preferences.PreferredPerformanceModeKey = null;
-        }
-
-        if (preferences.PreferredDcPerformanceModeKey is not (BatteryControlCatalog.Silent or BatteryControlCatalog.Smart))
-        {
-            preferences.PreferredDcPerformanceModeKey = null;
-        }
-
         configuration.Preferences.PerformanceModeCycleKeys = BatteryControlCatalog.NormalizePerformanceModeCycleKeys(
             configuration.Preferences.PerformanceModeCycleKeys);
         configuration.Preferences.PreferredChargeLimitPercent = BatteryControlCatalog.NormalizeChargeLimitPercent(

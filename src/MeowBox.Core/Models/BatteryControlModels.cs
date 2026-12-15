@@ -49,25 +49,7 @@ public static class BatteryControlCatalog
         Beast
     ];
 
-    public static IReadOnlyList<string> PerformanceModeCycleOptionOrder { get; } = [Battery, Silent, Smart, Extreme];
-    private static readonly string[] AcModes = [Silent, Smart, Extreme];
-    private static readonly string[] DcModes = [Battery, Silent, Smart];
-
-    public static IReadOnlyList<string> GetAvailablePerformanceModes(bool isAcPowered) =>
-        isAcPowered ? AcModes : DcModes;
-
-    public static string GetPreferredPerformanceMode(AppPreferences preferences, bool isAcPowered)
-    {
-        var saved = isAcPowered ? preferences.PreferredPerformanceModeKey : preferences.PreferredDcPerformanceModeKey;
-        var modes = GetAvailablePerformanceModes(isAcPowered);
-        if (saved is not null && saved != Battery && modes.Contains(saved))
-        {
-            return saved;
-        }
-
-        return preferences.PerformanceModeCycleKeys.FirstOrDefault(key => key != Battery && modes.Contains(key))
-            ?? (isAcPowered ? Smart : Silent);
-    }
+    public static IReadOnlyList<string> PerformanceModeCycleOptionOrder { get; } = [Silent, Smart, Extreme];
 
     public static IReadOnlyList<int> ChargeLimitOrder { get; } =
     [
@@ -112,11 +94,10 @@ public static class BatteryControlCatalog
         return GetSelectedPerformanceModeLabel(modeKey);
     }
 
-    public static string? GetNextCyclePerformanceModeKey(string currentMode, bool isAcPowered, IEnumerable<string> cycleModeKeys)
+    public static string GetNextCyclePerformanceModeKey(string currentMode, IEnumerable<string> cycleModeKeys)
     {
-        var available = GetAvailablePerformanceModes(isAcPowered);
-        var order = cycleModeKeys.Where(available.Contains).ToList();
-        return order.Count == 0 ? null : order[(order.IndexOf(currentMode) + 1) % order.Count];
+        var order = NormalizePerformanceModeCycleKeys(cycleModeKeys);
+        return order[(order.IndexOf(currentMode) + 1) % order.Count];
     }
 
     public static string? GetPerformanceModeOsdAssetKey(string? modeKey)
@@ -174,12 +155,12 @@ public static class BatteryControlCatalog
 
     public static string ResolveRawPerformanceModeKey(string? selectedModeKey, bool isAcPowered)
     {
-        if (selectedModeKey is null || !GetAvailablePerformanceModes(isAcPowered).Contains(selectedModeKey))
+        if (selectedModeKey is null || !PerformanceModeCycleOptionOrder.Contains(selectedModeKey))
         {
             throw new ArgumentOutOfRangeException(nameof(selectedModeKey));
         }
 
-        return selectedModeKey == Extreme ? Beast : selectedModeKey;
+        return selectedModeKey == Extreme ? (isAcPowered ? Beast : Turbo) : selectedModeKey;
     }
 
     public static string ResolveSelectedPerformanceModeKey(string? rawModeKey, string? fallbackSelectedModeKey = null)

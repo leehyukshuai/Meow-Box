@@ -31,10 +31,6 @@ public sealed class AppPreferences
 
     public bool SyncWindowsEnergySaver { get; set; } = true;
 
-    public string? PreferredPerformanceModeKey { get; set; }
-
-    public string? PreferredDcPerformanceModeKey { get; set; }
-
     public List<string> PerformanceModeCycleKeys { get; set; } = [.. BatteryControlCatalog.PerformanceModeCycleOptionOrder];
 
     public bool ResetChargeLimitToFullOnStartup { get; set; }

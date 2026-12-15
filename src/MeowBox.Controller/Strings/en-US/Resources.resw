@@ -1180,13 +1180,13 @@
     <value>Cycle order</value>
   </data>
   <data name="PerformanceCycleDescriptionTextBlock.Text" xml:space="preserve">
-    <value>Select and order modes. Cycling skips Power Saver when plugged in and Extreme on battery.</value>
+    <value>Cycle through checked modes from top to bottom. The first checked mode is the default.</value>
   </data>
   <data name="PerformanceExtremeInfoBar.Title" xml:space="preserve">
     <value>Extreme mode</value>
   </data>
   <data name="PerformanceExtremeInfoBar.Message" xml:space="preserve">
-    <value>Extreme prioritizes performance when plugged in. Gaming and other demanding tasks may increase fan noise and heat.</value>
+    <value>Extreme adjusts to the power source for demanding tasks such as gaming or compiling. Fan noise and temperature may increase.</value>
   </data>
   <data name="PerformanceSilentInfoBar.Title" xml:space="preserve">
     <value>Silent mode</value>
@@ -1340,7 +1340,7 @@
   <data name="Nfc.Action.WebUrl.Description" xml:space="preserve"><value>Open a page in the phone’s browser.</value></data>
   <data name="Nfc.Action.Wifi.Title" xml:space="preserve"><value>Connect to Wi-Fi</value></data>
   <data name="Nfc.Action.Wifi.Description" xml:space="preserve"><value>Share a network so the phone can join it.</value></data>
-  <data name="Nfc.Action.Empty.Title" xml:space="preserve"><value>Blank tag (automation trigger)</value></data>
+  <data name="Nfc.Action.Empty.Title" xml:space="preserve"><value>Blank tag</value></data>
   <data name="Nfc.Action.Empty.Description" xml:space="preserve"><value>Use a tap to trigger a phone automation.</value></data>
   <data name="Nfc.Action.PhoneCall.Title" xml:space="preserve"><value>Call phone number</value></data>
   <data name="Nfc.Action.PhoneCall.Description" xml:space="preserve"><value>Open the dialer with the number filled in.</value></data>
@@ -1403,14 +1403,11 @@
   <data name="TrayQuickHubText.Text" xml:space="preserve"><value>Quick panel on tray click</value></data>
   <data name="TrayQuickHubDescription.Text" xml:space="preserve"><value>Click the tray icon to open quick controls. Turn this off to open the main window instead.</value></data>
   <!-- Lane B -->
-  <data name="PerformanceBatteryInfoBar.Message" xml:space="preserve"><value>Power Saver reduces power use to extend battery life. Choose Silent or Smart to switch back.</value></data>
+  <data name="PerformanceBatteryInfoBar.Message" xml:space="preserve"><value>Other performance modes are unavailable while Power Saver is on. Exit Power Saver to change modes.</value></data>
   <data name="Battery.Performance.Battery" xml:space="preserve"><value>Power Saver</value></data>
   <data name="SyncWindowsEnergySaverLabel.Text" xml:space="preserve"><value>Sync Windows Energy Saver</value></data>
   <data name="SyncWindowsEnergySaverDescription.Text" xml:space="preserve"><value>Turn Windows Energy Saver on and off with this mode.</value></data>
   <data name="Battery.Error.EnergySaver" xml:space="preserve"><value>Windows could not switch Energy Saver.</value></data>
-  <data name="Battery.Cycle.MoveLeftTooltip" xml:space="preserve"><value>Move earlier</value></data>
-  <data name="Battery.Cycle.MoveRightTooltip" xml:space="preserve"><value>Move later</value></data>
-  <data name="Battery.Cycle.KeepOneTooltip" xml:space="preserve"><value>At least one mode must remain enabled</value></data>
   <!-- Lane D -->
   <data name="ShortcutRecorder.Placeholder" xml:space="preserve"><value>Click to record shortcut</value></data>
   <data name="ShortcutRecorder.ClickToRecord" xml:space="preserve"><value>Click to record</value></data>
@@ -1425,4 +1422,7 @@
   <data name="ActionPicker.CountFormat" xml:space="preserve"><value>{0} actions</value></data>
   <data name="AppPicker.TotalCountFormat" xml:space="preserve"><value>{0} apps</value></data>
   <data name="ActionPicker.FilteredCountFormat" xml:space="preserve"><value>{0} / {1}</value></data>
+  <data name="Battery.EnergySaver.Active" xml:space="preserve"><value>Power Saver on</value></data>
+  <data name="Battery.EnergySaver.Exit" xml:space="preserve"><value>Exit Power Saver</value></data>
+  <data name="Tray.ExitSaverShort" xml:space="preserve"><value>Exit</value></data>
 </root>

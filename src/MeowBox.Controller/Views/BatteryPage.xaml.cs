@@ -1,18 +1,12 @@
-using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Globalization;
-using System.Numerics;
 using Microsoft.UI;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Animation;
 using MeowBox.Controller.Services;
-using MeowBox.Controller.ViewModels;
 using MeowBox.Core.Models;
 using MeowBox.Core.Services;
 
@@ -23,24 +17,21 @@ public sealed partial class BatteryPage : Page
     private static readonly Windows.UI.Color EnergySaverAccent = ColorHelper.FromArgb(255, 68, 178, 134);
     private const double CompactOverviewThresholdDip = 600d;
     private const string PerformanceCatLightFill = "#4F463E";
-    private const string PerformanceCatDarkFill = "#D6DEE9";
-    private const double PerformanceCatLightOpacity = 0.22;
-    private const double PerformanceCatDarkOpacity = 0.28;
+    private const string PerformanceCatDarkFill = "#D8E0EA";
+    private const double PerformanceCatLightOpacity = 0.24;
+    private const double PerformanceCatDarkOpacity = 0.42;
     private const int PowerStatusRefreshIntervalSeconds = 15;
     private const int PowerChangeWorkerSyncDebounceMs = 450;
 
     private bool _isLoading;
     private bool _isActive;
     private bool _isApplyingChargeLimit;
-    private bool _isMutatingCycleItems;
-    private bool _isSyncingCycleCards;
     private int? _requestedChargeLimitPercent;
     private CancellationTokenSource? _pageLifetimeCts;
     private CancellationTokenSource? _powerSyncDebounceCts;
     private IDisposable? _powerStatusSubscription;
     private DispatcherQueueTimer? _powerRefreshTimer;
 
-    private readonly Dictionary<string, CycleModeCardSlot> _cycleCardSlots = new(StringComparer.OrdinalIgnoreCase);
     private Button[] _batterySaverPillButtons = Array.Empty<Button>();
     private Button[] _chargeLimitPillButtons = Array.Empty<Button>();
 
@@ -80,7 +71,6 @@ public sealed partial class BatteryPage : Page
         _pageLifetimeCts = new CancellationTokenSource();
 
         Controller.PropertyChanged += OnControllerPropertyChanged;
-        Controller.PerformanceCycleModeItems.CollectionChanged += OnPerformanceCycleItemsChanged;
         ActualThemeChanged += OnActualThemeChanged;
 
         ApplyStaticLabels();
@@ -97,7 +87,6 @@ public sealed partial class BatteryPage : Page
         _isActive = false;
         StopPowerStatusMonitoring();
         Controller.PropertyChanged -= OnControllerPropertyChanged;
-        Controller.PerformanceCycleModeItems.CollectionChanged -= OnPerformanceCycleItemsChanged;
         ActualThemeChanged -= OnActualThemeChanged;
 
         _pageLifetimeCts?.Cancel();
@@ -191,14 +180,6 @@ public sealed partial class BatteryPage : Page
             {
             }
         });
-    }
-
-    private void OnPerformanceCycleItemsChanged(object? sender, NotifyCollectionChangedEventArgs e)
-    {
-        if (_isActive && !_isMutatingCycleItems)
-        {
-            DispatcherQueue.TryEnqueue(() => SyncPerformanceCycleStripUi(animateChanges: false));
-        }
     }
 
     private void OnPageSizeChanged(object sender, SizeChangedEventArgs e)
@@ -305,9 +286,8 @@ public sealed partial class BatteryPage : Page
         BatterySaverPillNever.Content = BatteryControlCatalog.GetEnergySaverThresholdLabel(BatteryControlCatalog.AutoSwitchNeverThreshold);
         BatterySaverPillAlways.Content = BatteryControlCatalog.GetEnergySaverThresholdLabel(BatteryControlCatalog.AutoSwitchAlwaysThreshold);
 
-        PerformanceBatteryButton.Content = CreatePerformanceModeButtonContent(
-            BatteryControlCatalog.GetPerformanceModeLabel(BatteryControlCatalog.Battery),
-            "\uEBB5");
+        SaverActiveLabel.Text = ResourceStringService.GetString("Battery.EnergySaver.Active", "Power Saver on");
+        ExitBatterySaverButton.Content = ResourceStringService.GetString("Battery.EnergySaver.Exit", "Exit Power Saver");
         PerformanceSilentButton.Content = CreatePerformanceModeButtonContent(
             ResourceStringService.GetString("PerformanceSilentInfoBar.Title", "Silent mode"),
             "\uE708");
@@ -342,20 +322,20 @@ public sealed partial class BatteryPage : Page
 
         // Keep PerformanceCard and ChargeCard visible even when service is stopped so offline config stays accessible.
         var controlsEnabled = Controller.BatteryControlsEnabled;
-        var available = BatteryControlCatalog.GetAvailablePerformanceModes(Controller.IsAcPowered ?? true);
+        var saving = canShowBatteryControls && Controller.CurrentPerformanceSelectionKey == BatteryControlCatalog.Battery;
         foreach (var button in PerformanceModeButtonStackPanel.Children.OfType<Button>())
         {
-            button.Visibility = available.Contains((string)button.Tag) ? Visibility.Visible : Visibility.Collapsed;
-            button.IsEnabled = controlsEnabled;
+            button.IsEnabled = controlsEnabled && !saving;
         }
 
+        SaverActivePanel.Visibility = saving ? Visibility.Visible : Visibility.Collapsed;
+        ExitBatterySaverButton.IsEnabled = controlsEnabled && saving;
         SyncWindowsEnergySaverToggle.IsOn = Controller.SyncWindowsEnergySaver;
         SyncWindowsEnergySaverToggle.IsEnabled = !Controller.BatteryControlBusy;
 
         SyncPerformanceModeSelectionUi(canShowBatteryControls
             ? Controller.CurrentPerformanceSelectionKey
             : BatteryControlCatalog.Smart);
-        SyncPerformanceCycleStripUi(animateChanges: false);
         SyncBatterySaverThresholdPillsUi(Controller.SwitchToBatteryModeOnDcThresholdPercent, !Controller.BatteryControlBusy);
         SyncChargeLimitPillsUi(_requestedChargeLimitPercent ?? Controller.CurrentChargeLimitPercent, controlsEnabled);
         ChargeStartupApplyToggleSwitch.IsOn = Controller.ResetChargeLimitToFullOnStartup;
@@ -494,6 +474,25 @@ public sealed partial class BatteryPage : Page
         }
     }
 
+    private async void OnExitBatterySaverClick(object sender, RoutedEventArgs e)
+    {
+        if (_isLoading || !Controller.BatteryControlsEnabled)
+        {
+            return;
+        }
+
+        try
+        {
+            await Controller.ExitBatterySaverAsync();
+        }
+        catch (Exception exception)
+        {
+            await ShowMessageAsync(
+                ResourceStringService.GetString("Battery.EnergySaver.Exit", "Exit Power Saver"),
+                exception.Message);
+        }
+    }
+
     private void OnSyncWindowsEnergySaverToggled(object sender, RoutedEventArgs e)
     {
         if (!_isLoading && _isActive)
@@ -543,500 +542,34 @@ public sealed partial class BatteryPage : Page
         SyncBatterySaverThresholdPillsUi(threshold, !Controller.BatteryControlBusy);
     }
 
-    private void EnsureCycleCardsCreated(IReadOnlyList<PerformanceCycleModeItemViewModel> items, bool dark)
+    private void OnPerformanceCycleModeIncludeClick(object sender, RoutedEventArgs e)
     {
-        var count = items.Count;
-        var needsBuild = _cycleCardSlots.Count != count;
-        if (!needsBuild)
-        {
-            for (var i = 0; i < count; i++)
-            {
-                if (!_cycleCardSlots.ContainsKey(items[i].Key))
-                {
-                    needsBuild = true;
-                    break;
-                }
-            }
-        }
-
-        if (!needsBuild)
+        if (_isLoading || sender is not CheckBox checkBox || checkBox.Tag is not string modeKey)
         {
             return;
         }
 
-        PerformanceCycleStripGrid.Children.Clear();
-        _cycleCardSlots.Clear();
-
-        for (var i = 0; i < count; i++)
-        {
-            var item = items[i];
-            var slot = CreateCycleModeCardSlot(item, dark);
-            _cycleCardSlots[item.Key] = slot;
-            Grid.SetColumn(slot.Card, i);
-            PerformanceCycleStripGrid.Children.Add(slot.Card);
-        }
+        Controller.SetPerformanceCycleModeIncluded(modeKey, checkBox.IsChecked == true);
     }
 
-    private void SyncPerformanceCycleStripUi(bool animateChanges)
+    private void OnPerformanceCycleMoveUpClick(object sender, RoutedEventArgs e)
     {
-        var items = Controller.PerformanceCycleModeItems;
-        var count = items.Count;
-        if (count == 0)
+        if (_isLoading || sender is not FrameworkElement element || element.Tag is not string modeKey)
         {
             return;
         }
 
-        var dark = ActualTheme == ElementTheme.Dark;
-        EnsureCycleCardsCreated(items, dark);
-
-        _isSyncingCycleCards = true;
-        try
-        {
-            for (var i = 0; i < count; i++)
-            {
-                var item = items[i];
-                if (!_cycleCardSlots.TryGetValue(item.Key, out var slot))
-                {
-                    continue;
-                }
-
-                if (Grid.GetColumn(slot.Card) != i)
-                {
-                    Grid.SetColumn(slot.Card, i);
-                }
-
-                UpdateCycleCardSlot(slot, item, dark, animateChanges);
-            }
-        }
-        finally
-        {
-            _isSyncingCycleCards = false;
-        }
+        Controller.MovePerformanceCycleModeUp(modeKey);
     }
 
-    private CycleModeCardSlot CreateCycleModeCardSlot(PerformanceCycleModeItemViewModel item, bool dark)
+    private void OnPerformanceCycleMoveDownClick(object sender, RoutedEventArgs e)
     {
-        var cardBgBrush = new SolidColorBrush(Colors.Transparent);
-        var cardBorderBrush = new SolidColorBrush(Colors.Transparent);
-        var labelBrush = new SolidColorBrush(dark
-            ? ColorHelper.FromArgb(255, 243, 246, 250)
-            : ColorHelper.FromArgb(255, 34, 38, 45));
-        var moveButtonFgBrush = new SolidColorBrush(dark
-            ? ColorHelper.FromArgb(210, 195, 202, 213)
-            : ColorHelper.FromArgb(210, 96, 104, 115));
-
-        var card = new Border
-        {
-            Tag = item.Key,
-            MinHeight = 42,
-            Padding = new Thickness(4, 5, 4, 5),
-            CornerRadius = new CornerRadius(8),
-            BorderThickness = new Thickness(1),
-            Background = cardBgBrush,
-            BorderBrush = cardBorderBrush,
-            Opacity = item.IsIncluded ? 1.0 : 0.58,
-            HorizontalAlignment = HorizontalAlignment.Stretch
-        };
-        ElementCompositionPreview.SetIsTranslationEnabled(card, true);
-        AutomationProperties.SetAutomationId(card, "PerformanceCycleCard_" + item.Key);
-
-        var layout = new Grid
-        {
-            ColumnSpacing = 3,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        var checkBox = new CheckBox
-        {
-            Tag = item.Key,
-            IsChecked = item.IsIncluded,
-            IsEnabled = item.CanChangeInclusion,
-            MinWidth = 0,
-            MinHeight = 0,
-            Padding = new Thickness(0),
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        AutomationProperties.SetAutomationId(checkBox, "PerformanceCycleCheckBox_" + item.Key);
-        AutomationProperties.SetName(checkBox, item.Label);
-        checkBox.Checked += OnCycleCheckBoxChanged;
-        checkBox.Unchecked += OnCycleCheckBoxChanged;
-        Grid.SetColumn(checkBox, 0);
-        layout.Children.Add(checkBox);
-
-        var modeLabel = new TextBlock
-        {
-            Text = item.Label,
-            FontSize = 13,
-            FontWeight = item.IsIncluded ? FontWeights.SemiBold : FontWeights.Normal,
-            Foreground = labelBrush,
-            MaxLines = 1,
-            TextWrapping = TextWrapping.NoWrap,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        Grid.SetColumn(modeLabel, 1);
-        layout.Children.Add(modeLabel);
-
-        var moveButtonsPanel = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 2,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-
-        var moveLeftButton = CreateCycleMoveButton(
-            item.Key,
-            "\uE76B",
-            ResourceStringService.GetString("Battery.Cycle.MoveLeftTooltip", "Move earlier"),
-            "PerformanceCycleMoveLeft_" + item.Key,
-            moveButtonFgBrush,
-            item.CanMoveUp,
-            OnCycleMoveLeftClick);
-
-        var moveRightButton = CreateCycleMoveButton(
-            item.Key,
-            "\uE76C",
-            ResourceStringService.GetString("Battery.Cycle.MoveRightTooltip", "Move later"),
-            "PerformanceCycleMoveRight_" + item.Key,
-            moveButtonFgBrush,
-            item.CanMoveDown,
-            OnCycleMoveRightClick);
-
-        moveButtonsPanel.Children.Add(moveLeftButton);
-        moveButtonsPanel.Children.Add(moveRightButton);
-
-        Grid.SetColumn(moveButtonsPanel, 2);
-        layout.Children.Add(moveButtonsPanel);
-
-        card.Child = new Viewbox
-        {
-            StretchDirection = StretchDirection.DownOnly,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Child = layout
-        };
-
-        return new CycleModeCardSlot(
-            item.Key,
-            card,
-            cardBgBrush,
-            cardBorderBrush,
-            labelBrush,
-            moveButtonFgBrush,
-            checkBox,
-            modeLabel,
-            moveLeftButton,
-            moveRightButton);
-    }
-
-    private void UpdateCycleCardSlot(
-        CycleModeCardSlot slot,
-        PerformanceCycleModeItemViewModel item,
-        bool dark,
-        bool animate)
-    {
-        var accentColor = GetPerformanceModeAccentColor(item.Key);
-        var primaryTextColor = dark
-            ? ColorHelper.FromArgb(255, 243, 246, 250)
-            : ColorHelper.FromArgb(255, 34, 38, 45);
-        var mutedTextColor = dark
-            ? ColorHelper.FromArgb(185, 195, 202, 213)
-            : ColorHelper.FromArgb(185, 96, 104, 115);
-
-        Windows.UI.Color targetBg;
-        Windows.UI.Color targetBorder;
-        if (item.IsIncluded)
-        {
-            var bgAlpha = dark ? (byte)22 : (byte)16;
-            var borderAlpha = dark ? (byte)105 : (byte)95;
-            targetBg = ColorHelper.FromArgb(bgAlpha, accentColor.R, accentColor.G, accentColor.B);
-            targetBorder = ColorHelper.FromArgb(borderAlpha, accentColor.R, accentColor.G, accentColor.B);
-        }
-        else
-        {
-            targetBg = dark
-                ? ColorHelper.FromArgb(78, 32, 37, 45)
-                : ColorHelper.FromArgb(115, 232, 237, 244);
-            targetBorder = dark
-                ? ColorHelper.FromArgb(85, 92, 102, 118)
-                : ColorHelper.FromArgb(120, 178, 188, 202);
-        }
-
-        var targetOpacity = item.IsIncluded ? 1.0 : 0.58;
-        var targetLabelColor = item.IsIncluded ? primaryTextColor : mutedTextColor;
-
-        // Only mutate properties that actually changed so untouched cards never flicker!
-        if (slot.IncludeCheckBox.IsChecked != item.IsIncluded)
-        {
-            slot.IncludeCheckBox.IsChecked = item.IsIncluded;
-        }
-
-        if (slot.IncludeCheckBox.IsEnabled != item.CanChangeInclusion)
-        {
-            slot.IncludeCheckBox.IsEnabled = item.CanChangeInclusion;
-            ToolTipService.SetToolTip(
-                slot.IncludeCheckBox,
-                item.CanChangeInclusion
-                    ? null
-                    : ResourceStringService.GetString("Battery.Cycle.KeepOneTooltip", "At least one mode must remain enabled"));
-        }
-
-        slot.ModeLabel.Text = item.Label;
-        slot.ModeLabel.FontWeight = item.IsIncluded ? FontWeights.SemiBold : FontWeights.Normal;
-        slot.MoveButtonFgBrush.Color = dark
-            ? ColorHelper.FromArgb(210, 195, 202, 213)
-            : ColorHelper.FromArgb(210, 96, 104, 115);
-
-        slot.MoveLeftButton.IsEnabled = item.CanMoveUp;
-        slot.MoveLeftButton.Opacity = item.CanMoveUp ? 1.0 : 0.28;
-        slot.MoveRightButton.IsEnabled = item.CanMoveDown;
-        slot.MoveRightButton.Opacity = item.CanMoveDown ? 1.0 : 0.28;
-
-        var visualStateChanged = !slot.HasInitializedVisuals ||
-            slot.LastIncluded != item.IsIncluded ||
-            slot.LastDark != dark;
-
-        if (!visualStateChanged)
+        if (_isLoading || sender is not FrameworkElement element || element.Tag is not string modeKey)
         {
             return;
         }
 
-        var shouldAnimate = animate && slot.HasInitializedVisuals && slot.LastDark == dark;
-        slot.HasInitializedVisuals = true;
-        slot.LastIncluded = item.IsIncluded;
-        slot.LastDark = dark;
-
-        slot.ActiveStateStoryboard?.Stop();
-        slot.ActiveStateStoryboard = null;
-
-        if (!shouldAnimate)
-        {
-            slot.Card.Opacity = targetOpacity;
-            slot.CardBackgroundBrush.Color = targetBg;
-            slot.CardBorderBrush.Color = targetBorder;
-            slot.LabelBrush.Color = targetLabelColor;
-            return;
-        }
-
-        // Smooth 200ms CubicEase transition for opacity, tint background, border and label.
-        var duration = new Duration(TimeSpan.FromMilliseconds(200));
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        var storyboard = new Storyboard();
-
-        var opacityAnim = new DoubleAnimation
-        {
-            To = targetOpacity,
-            Duration = duration,
-            EasingFunction = ease
-        };
-        Storyboard.SetTarget(opacityAnim, slot.Card);
-        Storyboard.SetTargetProperty(opacityAnim, nameof(UIElement.Opacity));
-        storyboard.Children.Add(opacityAnim);
-
-        AddColorAnimation(storyboard, slot.CardBackgroundBrush, targetBg, duration, ease);
-        AddColorAnimation(storyboard, slot.CardBorderBrush, targetBorder, duration, ease);
-        AddColorAnimation(storyboard, slot.LabelBrush, targetLabelColor, duration, ease);
-
-        slot.ActiveStateStoryboard = storyboard;
-        storyboard.Begin();
-    }
-
-    private static void AddColorAnimation(
-        Storyboard storyboard,
-        SolidColorBrush targetBrush,
-        Windows.UI.Color toColor,
-        Duration duration,
-        EasingFunctionBase ease)
-    {
-        var anim = new ColorAnimation
-        {
-            To = toColor,
-            Duration = duration,
-            EasingFunction = ease,
-            EnableDependentAnimation = true
-        };
-        Storyboard.SetTarget(anim, targetBrush);
-        Storyboard.SetTargetProperty(anim, nameof(SolidColorBrush.Color));
-        storyboard.Children.Add(anim);
-    }
-
-    private void AnimateCycleCardReorder(string movedKey, Action reorderAction)
-    {
-        var items = Controller.PerformanceCycleModeItems;
-        var count = items.Count;
-        if (count == 0)
-        {
-            return;
-        }
-
-        // FLIP Step 1 (First): capture pure layout column X offsets via ActualOffset.X (never polluted by transforms)
-        // plus any in-flight Composition Translation.X so rapid consecutive clicks glide smoothly from current visual X.
-        var oldIndexByKey = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        var oldVisualXByKey = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
-        var columnXByIndex = new float[count];
-
-        for (var i = 0; i < count; i++)
-        {
-            var key = items[i].Key;
-            oldIndexByKey[key] = i;
-
-            if (_cycleCardSlots.TryGetValue(key, out var slot))
-            {
-                var layoutX = slot.Card.ActualOffset.X;
-                columnXByIndex[i] = layoutX;
-
-                var visual = ElementCompositionPreview.GetElementVisual(slot.Card);
-                var currentTx = 0f;
-                if (visual.Properties.TryGetVector3("Translation", out var currentTranslation) == Microsoft.UI.Composition.CompositionGetValueStatus.Succeeded)
-                {
-                    currentTx = currentTranslation.X;
-                }
-
-                oldVisualXByKey[key] = layoutX + currentTx;
-            }
-        }
-
-        // FLIP Step 2 (Last): mutate order and update Grid.Column & slot visuals in place without racing UpdateLayout().
-        _isMutatingCycleItems = true;
-        try
-        {
-            reorderAction();
-        }
-        finally
-        {
-            _isMutatingCycleItems = false;
-        }
-
-        SyncPerformanceCycleStripUi(animateChanges: true);
-
-        // FLIP Step 3 & 4 (Invert & Play): animate GPU Composition "Translation.X" deterministically for every moved card.
-        var updatedItems = Controller.PerformanceCycleModeItems;
-        var updatedCount = updatedItems.Count;
-        var fallbackStep = PerformanceCycleStripGrid.ActualWidth > 0
-            ? (float)(PerformanceCycleStripGrid.ActualWidth / Math.Max(1, updatedCount))
-            : 220f;
-
-        for (var newIndex = 0; newIndex < updatedCount; newIndex++)
-        {
-            var key = updatedItems[newIndex].Key;
-            if (!_cycleCardSlots.TryGetValue(key, out var slot) ||
-                !oldIndexByKey.TryGetValue(key, out var oldIndex))
-            {
-                continue;
-            }
-
-            if (newIndex == oldIndex)
-            {
-                Canvas.SetZIndex(slot.Card, 0);
-                continue;
-            }
-
-            // All 3 equal '*' columns share deterministic slot X positions; compute exact delta without TransformToVisual drift.
-            var targetX = columnXByIndex[newIndex];
-            var startX = oldVisualXByKey.TryGetValue(key, out var capturedVisualX)
-                ? capturedVisualX
-                : columnXByIndex[oldIndex];
-            var deltaX = startX - targetX;
-            if (Math.Abs(deltaX) < 1f)
-            {
-                deltaX = (oldIndex - newIndex) * fallbackStep;
-            }
-
-            Canvas.SetZIndex(slot.Card, string.Equals(key, movedKey, StringComparison.OrdinalIgnoreCase) ? 2 : 1);
-
-            var visual = ElementCompositionPreview.GetElementVisual(slot.Card);
-            var compositor = visual.Compositor;
-            visual.StopAnimation("Translation.X");
-            visual.Properties.InsertVector3("Translation", new Vector3(deltaX, 0f, 0f));
-
-            var ease = compositor.CreateCubicBezierEasingFunction(new Vector2(0.16f, 1.0f), new Vector2(0.30f, 1.0f));
-            var slideAnimation = compositor.CreateScalarKeyFrameAnimation();
-            slideAnimation.Duration = TimeSpan.FromMilliseconds(240);
-            slideAnimation.InsertKeyFrame(0f, deltaX);
-            slideAnimation.InsertKeyFrame(1f, 0f, ease);
-            visual.StartAnimation("Translation.X", slideAnimation);
-        }
-    }
-
-    private static Button CreateCycleMoveButton(
-        string modeKey,
-        string glyph,
-        string tooltip,
-        string automationId,
-        SolidColorBrush foregroundBrush,
-        bool isEnabled,
-        RoutedEventHandler clickHandler)
-    {
-        var button = new Button
-        {
-            Tag = modeKey,
-            Width = 22,
-            Height = 24,
-            Padding = new Thickness(0),
-            CornerRadius = new CornerRadius(6),
-            BorderThickness = new Thickness(0),
-            Background = new SolidColorBrush(Colors.Transparent),
-            Foreground = foregroundBrush,
-            IsEnabled = isEnabled,
-            Opacity = isEnabled ? 1.0 : 0.28,
-            VerticalAlignment = VerticalAlignment.Center,
-            UseSystemFocusVisuals = false,
-            Content = new FontIcon
-            {
-                FontFamily = new FontFamily("Segoe Fluent Icons"),
-                Glyph = glyph,
-                FontSize = 10
-            }
-        };
-        AutomationProperties.SetAutomationId(button, automationId);
-        AutomationProperties.SetName(button, tooltip);
-        ToolTipService.SetToolTip(button, tooltip);
-        button.Click += clickHandler;
-        return button;
-    }
-
-    private void OnCycleCheckBoxChanged(object sender, RoutedEventArgs e)
-    {
-        if (_isLoading || _isMutatingCycleItems || _isSyncingCycleCards || Controller.BatteryControlBusy ||
-            sender is not CheckBox { Tag: string modeKey } checkBox)
-        {
-            return;
-        }
-
-        _isMutatingCycleItems = true;
-        try
-        {
-            Controller.SetPerformanceCycleModeIncluded(modeKey, checkBox.IsChecked == true);
-        }
-        finally
-        {
-            _isMutatingCycleItems = false;
-        }
-
-        SyncPerformanceCycleStripUi(animateChanges: true);
-    }
-
-    private void OnCycleMoveLeftClick(object sender, RoutedEventArgs e)
-    {
-        if (_isLoading || _isMutatingCycleItems || Controller.BatteryControlBusy ||
-            sender is not FrameworkElement { Tag: string modeKey })
-        {
-            return;
-        }
-
-        AnimateCycleCardReorder(modeKey, () => Controller.MovePerformanceCycleModeUp(modeKey));
-    }
-
-    private void OnCycleMoveRightClick(object sender, RoutedEventArgs e)
-    {
-        if (_isLoading || _isMutatingCycleItems || Controller.BatteryControlBusy ||
-            sender is not FrameworkElement { Tag: string modeKey })
-        {
-            return;
-        }
-
-        AnimateCycleCardReorder(modeKey, () => Controller.MovePerformanceCycleModeDown(modeKey));
+        Controller.MovePerformanceCycleModeDown(modeKey);
     }
 
     private static Windows.UI.Color BlendColor(Windows.UI.Color baseColor, Windows.UI.Color targetColor, double amount)
@@ -1072,13 +605,14 @@ public sealed partial class BatteryPage : Page
         PerformanceSilentCatCanvas.Visibility = Visibility.Collapsed;
         PerformanceSmartCatCanvas.Visibility = Visibility.Collapsed;
         PerformanceExtremeCatCanvas.Visibility = Visibility.Collapsed;
+        PerformanceBatteryCatCanvas.Visibility = Visibility.Collapsed;
 
-        if (!Controller.ShowEasterEggs || string.IsNullOrWhiteSpace(normalizedModeKey))
+        if (!Controller.ShowEasterEggs)
         {
             return;
         }
 
-        if (normalizedModeKey is BatteryControlCatalog.Battery or BatteryControlCatalog.Silent)
+        if (string.Equals(normalizedModeKey, BatteryControlCatalog.Silent, StringComparison.OrdinalIgnoreCase))
         {
             PerformanceSilentCatCanvas.Visibility = Visibility.Visible;
             return;
@@ -1090,7 +624,16 @@ public sealed partial class BatteryPage : Page
             return;
         }
 
-        PerformanceSmartCatCanvas.Visibility = Visibility.Visible;
+        if (string.Equals(normalizedModeKey, BatteryControlCatalog.Battery, StringComparison.OrdinalIgnoreCase))
+        {
+            PerformanceBatteryCatCanvas.Visibility = Visibility.Visible;
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(normalizedModeKey))
+        {
+            PerformanceSmartCatCanvas.Visibility = Visibility.Visible;
+        }
     }
 
     private async void UpdatePerformanceCatArtSources()
@@ -1106,10 +649,12 @@ public sealed partial class BatteryPage : Page
         PerformanceSilentCatCanvas.Opacity = opacity;
         PerformanceSmartCatCanvas.Opacity = opacity;
         PerformanceExtremeCatCanvas.Opacity = opacity;
+        PerformanceBatteryCatCanvas.Opacity = opacity;
 
         var silentSource = await SvgAssetTintService.CreateTintedImageSourceAsync("cat-stand.svg", fillColor);
         var smartSource = await SvgAssetTintService.CreateTintedImageSourceAsync("cat-walk.svg", fillColor);
         var extremeSource = await SvgAssetTintService.CreateTintedImageSourceAsync("cat-run.svg", fillColor);
+        var batterySource = await SvgAssetTintService.CreateTintedImageSourceAsync("cat-sleep.svg", fillColor);
 
         if (!_isActive || ActualTheme != theme)
         {
@@ -1119,6 +664,7 @@ public sealed partial class BatteryPage : Page
         PerformanceSilentCatImage.Source = silentSource;
         PerformanceSmartCatImage.Source = smartSource;
         PerformanceExtremeCatImage.Source = extremeSource;
+        PerformanceBatteryCatImage.Source = batterySource;
     }
 
     private void SyncBatterySaverThresholdPillsUi(int thresholdPercent, bool enabled)
@@ -1340,7 +886,6 @@ public sealed partial class BatteryPage : Page
         var normalized = BatteryControlCatalog.NormalizeSelectedPerformanceModeKey(modeKey);
         return normalized switch
         {
-            BatteryControlCatalog.Battery => EnergySaverAccent,
             var key when string.Equals(key, BatteryControlCatalog.Silent, StringComparison.OrdinalIgnoreCase) => ColorHelper.FromArgb(255, 92, 146, 220),
             var key when string.Equals(key, BatteryControlCatalog.Extreme, StringComparison.OrdinalIgnoreCase) => ColorHelper.FromArgb(255, 217, 146, 78),
             _ => ColorHelper.FromArgb(255, 88, 166, 103)
@@ -1409,33 +954,5 @@ public sealed partial class BatteryPage : Page
         };
 
         await dialog.ShowAsync();
-    }
-
-    private sealed class CycleModeCardSlot(
-        string key,
-        Border card,
-        SolidColorBrush cardBackgroundBrush,
-        SolidColorBrush cardBorderBrush,
-        SolidColorBrush labelBrush,
-        SolidColorBrush moveButtonFgBrush,
-        CheckBox includeCheckBox,
-        TextBlock modeLabel,
-        Button moveLeftButton,
-        Button moveRightButton)
-    {
-        public string Key { get; } = key;
-        public Border Card { get; } = card;
-        public SolidColorBrush CardBackgroundBrush { get; } = cardBackgroundBrush;
-        public SolidColorBrush CardBorderBrush { get; } = cardBorderBrush;
-        public SolidColorBrush LabelBrush { get; } = labelBrush;
-        public SolidColorBrush MoveButtonFgBrush { get; } = moveButtonFgBrush;
-        public CheckBox IncludeCheckBox { get; } = includeCheckBox;
-        public TextBlock ModeLabel { get; } = modeLabel;
-        public Button MoveLeftButton { get; } = moveLeftButton;
-        public Button MoveRightButton { get; } = moveRightButton;
-        public bool HasInitializedVisuals { get; set; }
-        public bool LastIncluded { get; set; }
-        public bool LastDark { get; set; }
-        public Storyboard? ActiveStateStoryboard { get; set; }
     }
 }

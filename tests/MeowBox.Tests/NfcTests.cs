@@ -626,6 +626,7 @@ public sealed class NfcTests
         string[] requiredKeys =
         [
             "Nfc.Status.ServiceStoppedDescription",
+            "Nfc.Action.Empty.Description",
             "Nfc.Status.ReadingDescription",
             "Nfc.Status.Writing",
             "Nfc.Status.WritingDescription",
@@ -655,6 +656,7 @@ public sealed class NfcTests
                     e => e.Element("value")?.Value ?? string.Empty,
                     StringComparer.Ordinal);
 
+            Assert.Equal(culture == "zh-CN" ? "空白标签" : "Blank tag", entries["Nfc.Action.Empty.Title"]);
             foreach (var key in requiredKeys)
             {
                 Assert.True(entries.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value), $"Missing '{key}' for {culture}.");

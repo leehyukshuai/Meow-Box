@@ -14,12 +14,14 @@ public sealed class BatteryControlService
     private readonly object _stateSync = new();
     private readonly WindowsPowerModeService _windowsPowerModeService = new();
     private BatteryControlState? _cachedState;
+    private MiInterfaceTargetInfo? _performanceTarget;
 
     public BatteryControlState QueryState()
     {
         lock (_commandSync)
         {
             var target = ResolveTarget();
+            _performanceTarget = target;
             if (target is null)
             {
                 var unsupportedState = new BatteryControlState
@@ -65,19 +67,31 @@ public sealed class BatteryControlService
         }
     }
 
-    public BatteryControlState SetPerformanceMode(string modeKey)
+    public BatteryControlState SetPerformanceModeFast(string modeKey)
     {
-        var target = ResolveTarget(required: true)!;
-        var rawCode = BatteryControlCatalog.GetPerformanceRawCode(modeKey);
-        _ = Invoke(target, CreateBuffer(fun1: 0xFB00, fun2: 0x0800, fun3: rawCode, fun4: 0));
-        Thread.Sleep(SettleDelayMs);
-        var state = QueryState();
-        if (!state.Supported || !string.Equals(state.PerformanceModeKey, modeKey, StringComparison.OrdinalIgnoreCase))
+        lock (_commandSync)
         {
-            throw new InvalidOperationException("Performance mode verification did not match the requested value.");
-        }
+            // QueryState refreshes this path on the background firmware check.
+            var target = _performanceTarget ?? ResolveTarget(required: true)!;
+            var rawCode = BatteryControlCatalog.GetPerformanceRawCode(modeKey);
+            _ = Invoke(target, CreateBuffer(fun1: 0xFB00, fun2: 0x0800, fun3: rawCode, fun4: 0));
 
-        return state;
+            // Publish the accepted command immediately. The Worker rechecks firmware after it settles.
+            TryGetCachedState(out var state);
+            state.Supported = true;
+            state.InstanceName = target.InstanceName;
+            state.PerformanceModeKey = modeKey;
+            state.SelectedPerformanceModeKey = BatteryControlCatalog.ResolveSelectedPerformanceModeKey(modeKey);
+            state.IsBatterySaverEnabled = modeKey == BatteryControlCatalog.Battery;
+            if (_windowsPowerModeService.TryGetPowerStatus(out var ac, out var percent))
+            {
+                state.IsAcPowered = ac;
+                state.BatteryLevelPercent = percent;
+            }
+
+            UpdateCachedState(state);
+            return state;
+        }
     }
 
     public bool TryGetCachedState(out BatteryControlState state)

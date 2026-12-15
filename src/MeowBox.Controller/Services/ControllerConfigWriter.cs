@@ -77,8 +77,6 @@ internal sealed class ControllerConfigWriter(AppConfigService service)
         var preferences = copy[nameof(AppConfiguration.Preferences)]!.AsObject();
         preferences.Remove(nameof(AppPreferences.SwitchToBatteryModeOnDcThresholdPercent));
         preferences.Remove(nameof(AppPreferences.PreferredChargeLimitPercent));
-        preferences.Remove(nameof(AppPreferences.PreferredPerformanceModeKey));
-        preferences.Remove(nameof(AppPreferences.PreferredDcPerformanceModeKey));
         return copy;
     }
 

@@ -160,16 +160,6 @@
                                 x:Name="PerformanceModeButtonStackPanel"
                                 Spacing="8">
                                 <Button
-                                    x:Name="PerformanceBatteryButton"
-                                    AutomationProperties.AutomationId="PerformanceBatteryButton"
-                                    Click="OnPerformanceModeButtonClick"
-                                    HorizontalContentAlignment="Stretch"
-                                    HorizontalAlignment="Stretch"
-                                    Padding="0"
-                                    Style="{StaticResource SubtleButtonStyle}"
-                                    Visibility="Collapsed"
-                                    Tag="battery" />
-                                <Button
                                     x:Name="PerformanceSilentButton"
                                     AutomationProperties.AutomationId="PerformanceSilentButton"
                                     Click="OnPerformanceModeButtonClick"
@@ -249,12 +239,24 @@
                                         Visibility="Collapsed">
                                         <Image x:Name="PerformanceExtremeCatImage" Width="118" Height="76" />
                                     </Canvas>
+
+                                    <Canvas
+                                        x:Name="PerformanceBatteryCatCanvas"
+                                        Width="118"
+                                        Height="76"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Bottom"
+                                        IsHitTestVisible="False"
+                                        Margin="0,0,0,-12"
+                                        Opacity="0.22"
+                                        Visibility="Collapsed">
+                                        <Image x:Name="PerformanceBatteryCatImage" Width="118" Height="76" />
+                                    </Canvas>
                                 </Grid>
                             </Border>
                         </Grid>
                     </Border>
 
-                    <!-- Cycle Order Section (Pure & Self-Contained) -->
                     <Border Style="{StaticResource FlatPanelStyle}">
                         <StackPanel
                             x:Name="PerformanceCycleSettingsPanel"
@@ -267,21 +269,67 @@
                             <TextBlock
                                 x:Uid="PerformanceCycleDescriptionTextBlock"
                                 Style="{StaticResource CaptionTextBlockStyle}"
-                                Text="Select and order modes. Skip Power Saver on AC and Extreme on battery."
+                                Text="Cycle through checked modes from top to bottom. The first checked mode is the default."
                                 TextWrapping="WrapWholeWords" />
 
-                            <Grid
-                                x:Name="PerformanceCycleStripGrid"
-                                Margin="0,2,0,0"
-                                HorizontalAlignment="Stretch"
-                                ColumnSpacing="4">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                            </Grid>
+                            <ItemsControl
+                                ItemsSource="{x:Bind Controller.PerformanceCycleModeItems}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border
+                                            Margin="0,1,0,1"
+                                            Padding="8,4"
+                                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="8">
+                                            <Grid
+                                                MinHeight="28"
+                                                ColumnSpacing="8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+
+                                                <CheckBox
+                                                    Click="OnPerformanceCycleModeIncludeClick"
+                                                    IsChecked="{Binding IsIncluded, Mode=OneWay}"
+                                                    IsEnabled="{Binding CanChangeInclusion, Mode=OneWay}"
+                                                    Tag="{Binding Key}"
+                                                    Content="{Binding Label}" />
+
+                                                <Button
+                                                    Grid.Column="1"
+                                                    Width="24"
+                                                    Height="24"
+                                                    CornerRadius="12"
+                                                    Margin="6,0,0,0"
+                                                    Padding="0"
+                                                    Click="OnPerformanceCycleMoveUpClick"
+                                                    IsEnabled="{Binding CanMoveUp, Mode=OneWay}"
+                                                    BorderThickness="1"
+                                                    Tag="{Binding Key}">
+                                                    <FontIcon FontSize="11" FontFamily="Segoe MDL2 Assets" Glyph="&#xE70E;" />
+                                                </Button>
+
+                                                <Button
+                                                    Grid.Column="2"
+                                                    Width="24"
+                                                    Height="24"
+                                                    CornerRadius="12"
+                                                    Margin="4,0,0,0"
+                                                    Padding="0"
+                                                    Click="OnPerformanceCycleMoveDownClick"
+                                                    IsEnabled="{Binding CanMoveDown, Mode=OneWay}"
+                                                    BorderThickness="1"
+                                                    Tag="{Binding Key}">
+                                                    <FontIcon FontSize="11" FontFamily="Segoe MDL2 Assets" Glyph="&#xE70D;" />
+                                                </Button>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                         </StackPanel>
                     </Border>
                 </StackPanel>
@@ -292,17 +340,28 @@
                 AutomationProperties.AutomationId="BatterySaverCard"
                 Style="{StaticResource PanelCardStyle}">
                 <StackPanel Spacing="12">
-                    <StackPanel Spacing="3">
-                        <TextBlock
-                            x:Uid="BatterySaverCardTitleText"
-                            Style="{StaticResource SectionTitleTextBlockStyle}"
-                            Text="Auto Power Saver" />
-                        <TextBlock
-                            x:Uid="BatterySaverCardSubtitleText"
-                            Style="{StaticResource CaptionTextBlockStyle}"
-                            Text="Turn on Power Saver at or below this battery level."
-                            TextWrapping="WrapWholeWords" />
-                    </StackPanel>
+                    <Grid ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="3">
+                            <TextBlock x:Uid="BatterySaverCardTitleText"
+                                Style="{StaticResource SectionTitleTextBlockStyle}" Text="Auto Power Saver" />
+                            <TextBlock x:Uid="BatterySaverCardSubtitleText"
+                                Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="WrapWholeWords" />
+                        </StackPanel>
+                        <StackPanel x:Name="SaverActivePanel" Grid.Column="1" Orientation="Horizontal"
+                            Spacing="8" VerticalAlignment="Center" Visibility="Collapsed">
+                            <Border Background="{ThemeResource ControlFillColorDefaultBrush}"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+                                CornerRadius="14" Padding="10,4" VerticalAlignment="Center">
+                                <TextBlock x:Name="SaverActiveLabel" FontSize="12" FontWeight="SemiBold" />
+                            </Border>
+                            <Button x:Name="ExitBatterySaverButton" Click="OnExitBatterySaverClick"
+                                AutomationProperties.AutomationId="ExitBatterySaverButton" Padding="10,4" />
+                        </StackPanel>
+                    </Grid>
 
                     <Border
                         x:Name="BatterySaverSegmentedTrack"
