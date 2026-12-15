@@ -269,50 +269,58 @@
 
                 <Border
                     x:Name="ServiceStatusBadge"
+                    Width="124"
                     Height="30"
-                    Padding="9,0"
+                    Padding="0"
                     VerticalAlignment="Center"
+                    AutomationProperties.AutomationId="ServiceStatusBadge"
                     Background="{ThemeResource ControlFillColorDefaultBrush}"
                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                     BorderThickness="1"
                     CornerRadius="15">
                     <StackPanel
+                        HorizontalAlignment="Center"
                         VerticalAlignment="Center"
                         Orientation="Horizontal"
                         Spacing="6">
                         <Grid
-                            Width="14"
-                            Height="14"
+                            Width="10"
+                            Height="10"
                             VerticalAlignment="Center">
                             <Ellipse
                                 x:Name="ServiceStatusGlow"
-                                Width="14"
-                                Height="14"
+                                Width="10"
+                                Height="10"
                                 Fill="#00000000" />
                             <Ellipse
                                 x:Name="ServiceStatusHalo"
-                                Width="9"
-                                Height="9"
+                                Width="7"
+                                Height="7"
                                 Fill="#FF4A4A4A" />
                             <Ellipse
                                 x:Name="ServiceStatusCore"
-                                Width="5"
-                                Height="5"
+                                Width="4"
+                                Height="4"
                                 Fill="#FF707070" />
                         </Grid>
                         <TextBlock
                             x:Name="ServiceStatusTextBlock"
+                            MaxWidth="94"
                             VerticalAlignment="Center"
                             FontSize="12"
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            Text="Service stopped" />
+                            Text="Service stopped"
+                            TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                 </Border>
 
                 <Button
                     x:Name="QuickServiceButton"
+                    Width="108"
                     Height="30"
-                    Padding="11,0"
+                    Padding="0"
+                    HorizontalContentAlignment="Center"
+                    VerticalContentAlignment="Center"
                     VerticalAlignment="Center"
                     AutomationProperties.AutomationId="QuickServiceButton"
                     Click="OnQuickServiceButtonClick"
@@ -320,6 +328,7 @@
                     Style="{StaticResource AccentButtonStyle}"
                     UseSystemFocusVisuals="True">
                     <StackPanel
+                        HorizontalAlignment="Center"
                         VerticalAlignment="Center"
                         Orientation="Horizontal"
                         Spacing="6">

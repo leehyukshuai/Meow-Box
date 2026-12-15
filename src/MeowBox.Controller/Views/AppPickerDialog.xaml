@@ -5,9 +5,11 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    PrimaryButtonText="Confirm"
     CloseButtonText="Cancel"
+    PrimaryButtonClick="OnPrimaryButtonClick"
     CornerRadius="12"
-    DefaultButton="None"
+    DefaultButton="Primary"
     Background="{ThemeResource DialogFooterBrush}"
     BorderBrush="{ThemeResource DialogBorderBrush}"
     mc:Ignorable="d">
@@ -23,9 +25,10 @@
             <Setter Property="Margin" Value="0,0,0,6" />
             <Setter Property="MinHeight" Value="0" />
             <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="8" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="UseSystemFocusVisuals" Value="True" />
-            <Setter Property="FocusVisualPrimaryThickness" Value="2" />
+            <Setter Property="FocusVisualPrimaryThickness" Value="1.5" />
             <Setter Property="FocusVisualSecondaryThickness" Value="0" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -44,6 +47,25 @@
                                             <DoubleAnimation Storyboard.TargetName="PressedOverlay" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.04" />
                                         </Storyboard>
                                     </VisualState>
+                                    <VisualState x:Name="Selected">
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="SelectedOverlay" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.10" />
+                                            <DoubleAnimation Storyboard.TargetName="SelectedPill" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.10" />
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="PointerOverSelected">
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="SelectedOverlay" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.08" />
+                                            <DoubleAnimation Storyboard.TargetName="SelectedPill" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.08" />
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="PressedSelected">
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="SelectedOverlay" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.04" />
+                                            <DoubleAnimation Storyboard.TargetName="PressedOverlay" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.04" />
+                                            <DoubleAnimation Storyboard.TargetName="SelectedPill" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.04" />
+                                        </Storyboard>
+                                    </VisualState>
                                 </VisualStateGroup>
                             </VisualStateManager.VisualStateGroups>
                             <ContentPresenter
@@ -55,6 +77,25 @@
                                 BorderBrush="{StaticResource ActionPickerSelectedBorderBrush}"
                                 BorderThickness="1"
                                 CornerRadius="8"
+                                IsHitTestVisible="False"
+                                Opacity="0" />
+                            <Border
+                                x:Name="SelectedOverlay"
+                                Background="{StaticResource ActionPickerSelectedBackgroundBrush}"
+                                BorderBrush="{StaticResource ActionPickerSelectedBorderPointerOverBrush}"
+                                BorderThickness="1.5"
+                                CornerRadius="8"
+                                IsHitTestVisible="False"
+                                Opacity="0" />
+                            <Border
+                                x:Name="SelectedPill"
+                                Width="3"
+                                Height="24"
+                                Margin="2,0,0,0"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Center"
+                                Background="{ThemeResource AccentFillColorDefaultBrush}"
+                                CornerRadius="1.5"
                                 IsHitTestVisible="False"
                                 Opacity="0" />
                             <Border
@@ -76,7 +117,6 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
@@ -94,7 +134,7 @@
                 <TextBlock
                     x:Uid="AppPickerDescriptionText"
                     Style="{StaticResource CardBodyTextBlockStyle}"
-                    Text="Search installed apps by name, then click one to apply."
+                    Text="Choose an installed app to launch for this mapping."
                     TextWrapping="WrapWholeWords" />
             </StackPanel>
 
@@ -117,14 +157,14 @@
                 CornerRadius="8"
                 IsSpellCheckEnabled="False"
                 KeyDown="OnSearchKeyDown"
-                PlaceholderText="Type part of the app name"
+                PlaceholderText="Search installed apps..."
                 TextChanged="OnSearchTextChanged"
                 TextCompositionEnded="OnSearchTextCompositionEnded"
                 TextCompositionStarted="OnSearchTextCompositionStarted" />
             <FontIcon
-                Margin="12,0,0,9"
+                Margin="12,0,0,0"
                 HorizontalAlignment="Left"
-                VerticalAlignment="Bottom"
+                VerticalAlignment="Center"
                 FontFamily="Segoe Fluent Icons"
                 FontSize="13"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -132,14 +172,19 @@
                 IsHitTestVisible="False" />
         </Grid>
 
-        <Grid Grid.Row="2">
+        <Grid
+            x:Name="ListViewportContainer"
+            Grid.Row="2"
+            Height="340">
             <ListView
                 x:Name="AppsListView"
-                Height="380"
-                IsItemClickEnabled="True"
-                ItemClick="OnAppItemClick"
+                VerticalAlignment="Stretch"
+                DoubleTapped="OnListDoubleTapped"
+                IsItemClickEnabled="False"
                 ItemContainerStyle="{StaticResource AppPickerCardItemContainerStyle}"
-                SelectionMode="None"
+                KeyDown="OnListKeyDown"
+                SelectionChanged="OnAppSelectionChanged"
+                SelectionMode="Single"
                 SingleSelectionFollowsFocus="False"
                 Style="{StaticResource ListHostStyle}">
                 <ListView.ItemTemplate>
@@ -193,6 +238,8 @@
 
             <StackPanel
                 x:Name="EmptyStatePanel"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
                 Style="{StaticResource EmptyStatePanelStyle}"
                 Visibility="Collapsed">
                 <FontIcon
@@ -204,10 +251,5 @@
                     Style="{StaticResource EmptyStateTitleTextBlockStyle}" />
             </StackPanel>
         </Grid>
-
-        <TextBlock
-            x:Name="SingleClickHintText"
-            Grid.Row="3"
-            Style="{StaticResource CaptionTextBlockStyle}" />
     </Grid>
 </ContentDialog>

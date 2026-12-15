@@ -45,6 +45,9 @@
   <data name="Dialog.Close" xml:space="preserve">
     <value>关闭</value>
   </data>
+  <data name="Dialog.Confirm" xml:space="preserve">
+    <value>确认</value>
+  </data>
   <data name="Dialog.Cancel" xml:space="preserve">
     <value>取消</value>
   </data>
@@ -70,7 +73,7 @@
     <value>无法保存映射</value>
   </data>
   <data name="AppPicker.NoInstalledApps" xml:space="preserve">
-    <value>Get-StartApps 没有返回任何已安装应用。</value>
+    <value>未找到匹配的应用</value>
   </data>
   <data name="AppPicker.FoundInstalledApps" xml:space="preserve">
     <value>找到 {0} 个已安装应用。</value>
@@ -211,7 +214,7 @@
     <value>请先从列表中选择一个硬件按键。</value>
   </data>
   <data name="ActionPickerDialog.PrimaryButtonText" xml:space="preserve">
-    <value>选择动作</value>
+    <value>确认</value>
   </data>
   <data name="ActionPickerDialog.CloseButtonText" xml:space="preserve">
     <value>取消</value>
@@ -232,7 +235,7 @@
     <value>输入动作名称中的部分文字</value>
   </data>
   <data name="AppPickerDialog.PrimaryButtonText" xml:space="preserve">
-    <value>选择应用</value>
+    <value>确认</value>
   </data>
   <data name="AppPickerDialog.CloseButtonText" xml:space="preserve">
     <value>取消</value>
@@ -399,8 +402,8 @@
   <data name="BatteryChargeTitleText.Text" xml:space="preserve">
     <value>智能充电</value>
   </data>
-  <data name="BatteryChargeInfoBar.Message" xml:space="preserve">
-    <value>将充电保持在较低上限，有助于延长电池寿命；在高温环境下，长时间满电会更容易导致电池老化。</value>
+  <data name="BatteryChargeSubtitleText.Text" xml:space="preserve">
+    <value>限制最高充电电量以延缓电池老化</value>
   </data>
   <data name="ChargeLimitLabelTextBlock.Text" xml:space="preserve">
     <value>充电上限</value>
@@ -1203,11 +1206,11 @@
   <data name="PerformanceSmartInfoBar.Message" xml:space="preserve">
     <value>智能模式会将硬件切换为智能模式。适合日常使用，会在性能、温度和噪音之间自动取得平衡。</value>
   </data>
-  <data name="PerformanceBatteryInfoBar.Title" xml:space="preserve">
+  <data name="BatterySaverCardTitleText.Text" xml:space="preserve">
     <value>省电模式</value>
   </data>
-  <data name="PerformanceBatteryInfoBar.Message" xml:space="preserve">
-    <value>省电模式会将硬件切换为省电模式，并开启 Windows 节能模式。适合离电使用或低电量场景，会优先延长续航并降低后台耗电。插电后会自动退出省电模式，并使用默认的性能模式。</value>
+  <data name="BatterySaverCardSubtitleText.Text" xml:space="preserve">
+    <value>离电电量低于设定值时自动开启省电模式，插电后自动恢复</value>
   </data>
   <data name="PerformanceModeDisabledByBatterySaver.Message" xml:space="preserve">
     <value>在使用省电模式时，无法调整其他性能模式，退出省电模式后才可以进行调节。</value>
@@ -1491,9 +1494,7 @@
   <data name="ActionPicker.SearchPlaceholder" xml:space="preserve"><value>搜索动作（如音量、亮度、截图、性能、应用…）</value></data>
   <data name="ActionPicker.EmptyTitle" xml:space="preserve"><value>未找到匹配的动作</value></data>
   <data name="ActionPicker.EmptyBody" xml:space="preserve"><value>试试换个关键词，或切换回「全部」分类。</value></data>
-  <data name="ActionPicker.DoubleClickHint" xml:space="preserve"><value>点击任意动作即可立即生效</value></data>
   <data name="ActionPicker.CountFormat" xml:space="preserve"><value>共 {0} 项</value></data>
   <data name="AppPicker.TotalCountFormat" xml:space="preserve"><value>共 {0} 项</value></data>
-  <data name="AppPicker.SingleClickHint" xml:space="preserve"><value>点击任意应用即可立即生效</value></data>
   <data name="ActionPicker.FilteredCountFormat" xml:space="preserve"><value>{0} / {1}</value></data>
 </root>

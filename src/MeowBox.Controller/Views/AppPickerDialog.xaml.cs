@@ -3,6 +3,7 @@ using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using MeowBox.Core.Services;
 using Windows.System;
 
@@ -11,25 +12,47 @@ namespace MeowBox.Controller.Views;
 public sealed partial class AppPickerDialog : ContentDialog
 {
     private readonly IReadOnlyList<InstalledAppEntry> _allApps;
+    private string? _selectedAppId;
+    private bool _isSyncingSelection;
     private bool _isImeComposing;
 
-    public AppPickerDialog(IReadOnlyList<InstalledAppEntry> apps)
+    public AppPickerDialog(IReadOnlyList<InstalledAppEntry> apps, string? initialTarget = null)
     {
         _allApps = apps;
         InitializeComponent();
-        // Single-click selection closes the dialog immediately, so hide any primary button populated via x:Uid.
-        PrimaryButtonText = string.Empty;
+        PrimaryButtonText = ResourceStringService.GetString("Dialog.Confirm", "Confirm");
+        CloseButtonText = ResourceStringService.GetString("Dialog.Cancel", "Cancel");
         Opened += OnOpened;
 
-        SingleClickHintText.Text = ResourceStringService.GetString(
-            "AppPicker.SingleClickHint",
-            "Click an app to apply immediately");
         EmptyStateTitleText.Text = ResourceStringService.GetString(
             "AppPicker.NoInstalledApps",
             "No matching installed apps");
 
         FilteredApps = new ObservableCollection<InstalledAppEntry>(_allApps);
         AppsListView.ItemsSource = FilteredApps;
+
+        if (!string.IsNullOrWhiteSpace(initialTarget))
+        {
+            var match = _allApps.FirstOrDefault(app =>
+                string.Equals(app.LaunchTarget, initialTarget, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(app.AppId, initialTarget, StringComparison.OrdinalIgnoreCase));
+            if (match is not null)
+            {
+                _selectedAppId = match.AppId;
+                _isSyncingSelection = true;
+                try
+                {
+                    AppsListView.SelectedItem = match;
+                    SelectedApp = match;
+                }
+                finally
+                {
+                    _isSyncingSelection = false;
+                }
+            }
+        }
+
+        IsPrimaryButtonEnabled = SelectedApp is not null;
         UpdateCountAndEmptyState(isFiltered: false);
     }
 
@@ -43,6 +66,12 @@ public sealed partial class AppPickerDialog : ContentDialog
     {
         ApplyDialogChromeStyles();
         ApplyResponsiveSize();
+
+        if (AppsListView.SelectedItem is InstalledAppEntry selected)
+        {
+            AppsListView.ScrollIntoView(selected);
+        }
+
         SearchTextBox.Focus(FocusState.Programmatic);
     }
 
@@ -60,18 +89,39 @@ public sealed partial class AppPickerDialog : ContentDialog
 
         if (XamlRoot.Size.Height > 0)
         {
-            AppsListView.Height = Math.Clamp(XamlRoot.Size.Height - 300d, 170d, 360d);
+            // Keep viewport container height strictly fixed so filtering/empty-state never jumps the dialog height.
+            ListViewportContainer.Height = Math.Clamp(XamlRoot.Size.Height - 280d, 220d, 350d);
         }
     }
 
     private void OnSearchTextChanged(object sender, TextChangedEventArgs e)
     {
         var query = SearchTextBox.Text.Trim();
-        FilteredApps.Clear();
-
-        foreach (var app in _allApps.Where(app => string.IsNullOrWhiteSpace(query) || app.Name.Contains(query, StringComparison.OrdinalIgnoreCase)))
+        _isSyncingSelection = true;
+        try
         {
-            FilteredApps.Add(app);
+            FilteredApps.Clear();
+            foreach (var app in _allApps.Where(app =>
+                         string.IsNullOrWhiteSpace(query) ||
+                         app.Name.Contains(query, StringComparison.OrdinalIgnoreCase)))
+            {
+                FilteredApps.Add(app);
+            }
+
+            InstalledAppEntry? restored = null;
+            if (!string.IsNullOrWhiteSpace(_selectedAppId))
+            {
+                restored = FilteredApps.FirstOrDefault(app =>
+                    string.Equals(app.AppId, _selectedAppId, StringComparison.OrdinalIgnoreCase));
+            }
+
+            AppsListView.SelectedItem = restored;
+            SelectedApp = restored;
+            IsPrimaryButtonEnabled = SelectedApp is not null;
+        }
+        finally
+        {
+            _isSyncingSelection = false;
         }
 
         UpdateCountAndEmptyState(isFiltered: !string.IsNullOrWhiteSpace(query));
@@ -112,19 +162,30 @@ public sealed partial class AppPickerDialog : ContentDialog
             return;
         }
 
-        if (e.Key == VirtualKey.Enter && FilteredApps.Count > 0)
+        if (e.Key == VirtualKey.Enter)
         {
-            e.Handled = true;
-            ConfirmApp(FilteredApps[0]);
-            return;
+            if (SelectedApp is not null)
+            {
+                e.Handled = true;
+                ConfirmApp(SelectedApp);
+                return;
+            }
+
+            if (FilteredApps.Count > 0)
+            {
+                e.Handled = true;
+                ConfirmApp(FilteredApps[0]);
+                return;
+            }
         }
 
         if (e.Key == VirtualKey.Down && FilteredApps.Count > 0)
         {
             e.Handled = true;
-            var firstItem = FilteredApps[0];
-            AppsListView.ScrollIntoView(firstItem);
-            if (AppsListView.ContainerFromItem(firstItem) is Control container)
+            var target = AppsListView.SelectedItem as InstalledAppEntry ?? FilteredApps[0];
+            AppsListView.SelectedItem = target;
+            AppsListView.ScrollIntoView(target);
+            if (AppsListView.ContainerFromItem(target) is Control container)
             {
                 container.Focus(FocusState.Keyboard);
             }
@@ -135,12 +196,74 @@ public sealed partial class AppPickerDialog : ContentDialog
         }
     }
 
-    private void OnAppItemClick(object sender, ItemClickEventArgs e)
+    private void OnListKeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (e.ClickedItem is InstalledAppEntry app)
+        if (e.Key == VirtualKey.Enter && SelectedApp is not null)
         {
+            e.Handled = true;
+            ConfirmApp(SelectedApp);
+        }
+    }
+
+    private void OnAppSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isSyncingSelection)
+        {
+            return;
+        }
+
+        if (AppsListView.SelectedItem is InstalledAppEntry app)
+        {
+            _selectedAppId = app.AppId;
+            SelectedApp = app;
+            IsPrimaryButtonEnabled = true;
+        }
+        else
+        {
+            SelectedApp = null;
+            IsPrimaryButtonEnabled = false;
+        }
+    }
+
+    private void OnListDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+    {
+        if (!IsInsideListViewItem(e.OriginalSource as DependencyObject))
+        {
+            return;
+        }
+
+        if (AppsListView.SelectedItem is InstalledAppEntry app)
+        {
+            e.Handled = true;
             ConfirmApp(app);
         }
+    }
+
+    private static bool IsInsideListViewItem(DependencyObject? source)
+    {
+        var current = source;
+        while (current is not null)
+        {
+            if (current is ListViewItem)
+            {
+                return true;
+            }
+
+            current = VisualTreeHelper.GetParent(current);
+        }
+
+        return false;
+    }
+
+    private void OnPrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
+    {
+        if (SelectedApp is null)
+        {
+            args.Cancel = true;
+            return;
+        }
+
+        WasConfirmed = true;
     }
 
     private void ConfirmApp(InstalledAppEntry app)
@@ -155,6 +278,11 @@ public sealed partial class AppPickerDialog : ContentDialog
         if (GetTemplateChild("BackgroundElement") is Border backgroundElement)
         {
             backgroundElement.CornerRadius = new CornerRadius(12);
+        }
+
+        if (GetTemplateChild("PrimaryButton") is Button primaryButton)
+        {
+            primaryButton.CornerRadius = new CornerRadius(6);
         }
 
         if (Application.Current.Resources["SubtleButtonStyle"] is Style subtleStyle &&

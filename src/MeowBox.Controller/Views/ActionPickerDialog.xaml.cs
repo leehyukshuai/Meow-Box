@@ -27,18 +27,21 @@ public sealed partial class ActionPickerDialog : ContentDialog
     private readonly List<ToggleButton> _categoryChips = new();
     private readonly List<ActionPickerItem> _visibleItems = new();
     private readonly string? _initialActionType;
+    private string? _selectedActionKey;
     private string _selectedCategoryKey = ActionTag.All;
     private bool _isUpdatingChips;
+    private bool _isSyncingSelection;
     private bool _isImeComposing;
 
     public ActionPickerDialog(string? selectedActionType)
     {
         _initialActionType = selectedActionType;
+        _selectedActionKey = selectedActionType;
         _categoryOptions = new List<ActionTagOption>(ActionCatalog.TagOptions);
 
         InitializeComponent();
-        // Single-click selection closes the dialog immediately, so hide any primary button populated via x:Uid.
-        PrimaryButtonText = string.Empty;
+        PrimaryButtonText = ResourceStringService.GetString("Dialog.Confirm", "Confirm");
+        CloseButtonText = ResourceStringService.GetString("Dialog.Cancel", "Cancel");
         Opened += OnOpened;
 
         ApplyLocalizedStaticText();
@@ -61,9 +64,6 @@ public sealed partial class ActionPickerDialog : ContentDialog
         EmptyStateBodyText.Text = ResourceStringService.GetString(
             "ActionPicker.EmptyBody",
             "Try a different keyword or switch back to All categories.");
-        SingleClickHintText.Text = ResourceStringService.GetString(
-            "ActionPicker.DoubleClickHint",
-            "Click an action to apply immediately");
     }
 
     private void BuildCategoryChips()
@@ -92,10 +92,9 @@ public sealed partial class ActionPickerDialog : ContentDialog
         ApplyDialogChromeStyles();
         ApplyResponsiveSize();
 
-        var currentItem = _visibleItems.FirstOrDefault(item => item.IsCurrent);
-        if (currentItem is not null)
+        if (ActionsListView.SelectedItem is ActionPickerItem selectedItem)
         {
-            ActionsListView.ScrollIntoView(currentItem);
+            ActionsListView.ScrollIntoView(selectedItem);
         }
 
         SearchTextBox.Focus(FocusState.Programmatic);
@@ -117,7 +116,8 @@ public sealed partial class ActionPickerDialog : ContentDialog
 
         if (availableHeight > 0)
         {
-            ActionsListView.Height = Math.Clamp(availableHeight - 300d, 170d, 360d);
+            // Keep viewport container height strictly fixed so filtering/empty-state never jumps the dialog height.
+            ListViewportContainer.Height = Math.Clamp(availableHeight - 280d, 220d, 350d);
         }
     }
 
@@ -167,19 +167,30 @@ public sealed partial class ActionPickerDialog : ContentDialog
             return;
         }
 
-        if (e.Key == VirtualKey.Enter && _visibleItems.Count > 0)
+        if (e.Key == VirtualKey.Enter)
         {
-            e.Handled = true;
-            ConfirmAction(_visibleItems[0].Option);
-            return;
+            if (SelectedAction is not null)
+            {
+                e.Handled = true;
+                ConfirmAction(SelectedAction);
+                return;
+            }
+
+            if (_visibleItems.Count > 0)
+            {
+                e.Handled = true;
+                ConfirmAction(_visibleItems[0].Option);
+                return;
+            }
         }
 
         if (e.Key == VirtualKey.Down && _visibleItems.Count > 0)
         {
             e.Handled = true;
-            var firstItem = _visibleItems[0];
-            ActionsListView.ScrollIntoView(firstItem);
-            if (ActionsListView.ContainerFromItem(firstItem) is Control container)
+            var target = ActionsListView.SelectedItem as ActionPickerItem ?? _visibleItems[0];
+            ActionsListView.SelectedItem = target;
+            ActionsListView.ScrollIntoView(target);
+            if (ActionsListView.ContainerFromItem(target) is Control container)
             {
                 container.Focus(FocusState.Keyboard);
             }
@@ -190,12 +201,74 @@ public sealed partial class ActionPickerDialog : ContentDialog
         }
     }
 
-    private void OnActionItemClick(object sender, ItemClickEventArgs e)
+    private void OnListKeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (e.ClickedItem is ActionPickerItem item)
+        if (e.Key == VirtualKey.Enter && SelectedAction is not null)
         {
+            e.Handled = true;
+            ConfirmAction(SelectedAction);
+        }
+    }
+
+    private void OnActionSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isSyncingSelection)
+        {
+            return;
+        }
+
+        if (ActionsListView.SelectedItem is ActionPickerItem item)
+        {
+            _selectedActionKey = item.Option.Key;
+            SelectedAction = item.Option;
+            IsPrimaryButtonEnabled = true;
+        }
+        else
+        {
+            SelectedAction = null;
+            IsPrimaryButtonEnabled = false;
+        }
+    }
+
+    private void OnListDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+    {
+        if (!IsInsideListViewItem(e.OriginalSource as DependencyObject))
+        {
+            return;
+        }
+
+        if (ActionsListView.SelectedItem is ActionPickerItem item)
+        {
+            e.Handled = true;
             ConfirmAction(item.Option);
         }
+    }
+
+    private static bool IsInsideListViewItem(DependencyObject? source)
+    {
+        var current = source;
+        while (current is not null)
+        {
+            if (current is ListViewItem)
+            {
+                return true;
+            }
+
+            current = VisualTreeHelper.GetParent(current);
+        }
+
+        return false;
+    }
+
+    private void OnPrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
+    {
+        if (SelectedAction is null)
+        {
+            args.Cancel = true;
+            return;
+        }
+
+        WasConfirmed = true;
     }
 
     private void ConfirmAction(ActionOption option)
@@ -236,8 +309,8 @@ public sealed partial class ActionPickerDialog : ContentDialog
             ? Microsoft.UI.ColorHelper.FromArgb(255, 214, 224, 236)
             : Microsoft.UI.ColorHelper.FromArgb(255, 50, 65, 86));
         var currentCardBg = new SolidColorBrush(isLight
-            ? Microsoft.UI.ColorHelper.FromArgb(255, 232, 244, 254)
-            : Microsoft.UI.ColorHelper.FromArgb(255, 26, 48, 70));
+            ? Microsoft.UI.ColorHelper.FromArgb(255, 238, 246, 254)
+            : Microsoft.UI.ColorHelper.FromArgb(255, 30, 48, 68));
         var currentCardBorder = ResolveBrush("ActionPickerSelectedBorderBrush") ?? defaultCardBorder;
         var defaultIconBg = ResolveBrush("ShellInfoSoftBrush");
         var currentIconBg = ResolveBrush("ListIconBackgroundBrush") ?? defaultIconBg;
@@ -310,7 +383,26 @@ public sealed partial class ActionPickerDialog : ContentDialog
             groups.Add(new ActionPickerGroup(_selectedCategoryKey, ActionCatalog.GetTagLabel(_selectedCategoryKey), items));
         }
 
-        GroupedActionsSource.Source = groups;
+        _isSyncingSelection = true;
+        try
+        {
+            GroupedActionsSource.Source = groups;
+
+            ActionPickerItem? restoredSelection = null;
+            if (!string.IsNullOrWhiteSpace(_selectedActionKey))
+            {
+                restoredSelection = _visibleItems.FirstOrDefault(item =>
+                    string.Equals(item.Option.Key, _selectedActionKey, StringComparison.OrdinalIgnoreCase));
+            }
+
+            ActionsListView.SelectedItem = restoredSelection;
+            SelectedAction = restoredSelection?.Option;
+            IsPrimaryButtonEnabled = SelectedAction is not null;
+        }
+        finally
+        {
+            _isSyncingSelection = false;
+        }
 
         var hasResults = _visibleItems.Count > 0;
         ActionsListView.Visibility = hasResults ? Visibility.Visible : Visibility.Collapsed;
@@ -415,6 +507,11 @@ public sealed partial class ActionPickerDialog : ContentDialog
         if (GetTemplateChild("BackgroundElement") is Border backgroundElement)
         {
             backgroundElement.CornerRadius = new CornerRadius(12);
+        }
+
+        if (GetTemplateChild("PrimaryButton") is Button primaryButton)
+        {
+            primaryButton.CornerRadius = new CornerRadius(6);
         }
 
         if (Application.Current.Resources["SubtleButtonStyle"] is Style subtleStyle &&

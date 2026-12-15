@@ -45,6 +45,9 @@
   <data name="Dialog.Close" xml:space="preserve">
     <value>Close</value>
   </data>
+  <data name="Dialog.Confirm" xml:space="preserve">
+    <value>Confirm</value>
+  </data>
   <data name="Dialog.Cancel" xml:space="preserve">
     <value>Cancel</value>
   </data>
@@ -70,7 +73,7 @@
     <value>Could not save mapping</value>
   </data>
   <data name="AppPicker.NoInstalledApps" xml:space="preserve">
-    <value>No installed apps were returned by Get-StartApps.</value>
+    <value>No matching apps found.</value>
   </data>
   <data name="AppPicker.FoundInstalledApps" xml:space="preserve">
     <value>Found {0} installed apps.</value>
@@ -211,7 +214,7 @@
     <value>Pick a hardware key from the list.</value>
   </data>
   <data name="ActionPickerDialog.PrimaryButtonText" xml:space="preserve">
-    <value>Choose action</value>
+    <value>Confirm</value>
   </data>
   <data name="ActionPickerDialog.CloseButtonText" xml:space="preserve">
     <value>Cancel</value>
@@ -232,7 +235,7 @@
     <value>Type part of the action name</value>
   </data>
   <data name="AppPickerDialog.PrimaryButtonText" xml:space="preserve">
-    <value>Choose app</value>
+    <value>Confirm</value>
   </data>
   <data name="AppPickerDialog.CloseButtonText" xml:space="preserve">
     <value>Cancel</value>
@@ -399,8 +402,8 @@
   <data name="BatteryChargeTitleText.Text" xml:space="preserve">
     <value>Smart charging</value>
   </data>
-  <data name="BatteryChargeInfoBar.Message" xml:space="preserve">
-    <value>Keeping a lower charge limit can help extend battery lifespan; in hotter conditions, staying fully charged for long periods can accelerate battery aging.</value>
+  <data name="BatteryChargeSubtitleText.Text" xml:space="preserve">
+    <value>Limit maximum charge level to slow battery wear</value>
   </data>
   <data name="ChargeLimitLabelTextBlock.Text" xml:space="preserve">
     <value>Charge limit</value>
@@ -1203,11 +1206,11 @@
   <data name="PerformanceSmartInfoBar.Message" xml:space="preserve">
     <value>Smart sets the hardware to Smart mode. Use it for everyday work; it automatically balances performance, temperature, and noise.</value>
   </data>
-  <data name="PerformanceBatteryInfoBar.Title" xml:space="preserve">
+  <data name="BatterySaverCardTitleText.Text" xml:space="preserve">
     <value>Battery saver</value>
   </data>
-  <data name="PerformanceBatteryInfoBar.Message" xml:space="preserve">
-    <value>Battery saver sets the hardware to Battery saver mode and enables Windows Energy Saver. Use it on battery power or when charge is low; it prioritizes longer runtime and lower background power use. When AC power is connected, Battery saver exits automatically and switches to the default performance mode.</value>
+  <data name="BatterySaverCardSubtitleText.Text" xml:space="preserve">
+    <value>Automatically switch to Battery saver below the selected level on battery; exits when plugged in</value>
   </data>
   <data name="PerformanceModeDisabledByBatterySaver.Message" xml:space="preserve">
     <value>While Battery saver is active, other performance modes cannot be adjusted. You can change them again after exiting Battery saver.</value>
@@ -1491,9 +1494,7 @@
   <data name="ActionPicker.SearchPlaceholder" xml:space="preserve"><value>Search actions (volume, brightness, screenshot, app...)</value></data>
   <data name="ActionPicker.EmptyTitle" xml:space="preserve"><value>No matching actions</value></data>
   <data name="ActionPicker.EmptyBody" xml:space="preserve"><value>Try a different keyword or switch back to All categories.</value></data>
-  <data name="ActionPicker.DoubleClickHint" xml:space="preserve"><value>Click an action to apply immediately</value></data>
   <data name="ActionPicker.CountFormat" xml:space="preserve"><value>{0} actions</value></data>
   <data name="AppPicker.TotalCountFormat" xml:space="preserve"><value>{0} apps</value></data>
-  <data name="AppPicker.SingleClickHint" xml:space="preserve"><value>Click an app to apply immediately</value></data>
   <data name="ActionPicker.FilteredCountFormat" xml:space="preserve"><value>{0} / {1}</value></data>
 </root>

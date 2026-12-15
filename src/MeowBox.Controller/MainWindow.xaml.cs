@@ -27,7 +27,12 @@ public sealed partial class MainWindow : Window
     private const int InitialHeight = 720;
     private const int MinimumWidth = 760;
     private const int MinimumHeight = 560;
-    private const double CompactStatusThresholdDip = 940d;
+    private const double CompactStatusThresholdDip = 900d;
+    private const double CompactButtonThresholdDip = 820d;
+    private const double WideStatusBadgeWidthDip = 124d;
+    private const double CompactStatusBadgeWidthDip = 30d;
+    private const double WideServiceButtonWidthDip = 108d;
+    private const double CompactServiceButtonWidthDip = 34d;
     private const int DwmwaUseImmersiveDarkMode = 20;
     private const int SwRestore = 9;
     private const uint SwpNoMove = 0x0002;
@@ -366,12 +371,21 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        ServiceStatusTextBlock.Visibility = windowWidthDip < CompactStatusThresholdDip
+        var compactStatus = windowWidthDip < CompactStatusThresholdDip;
+        ServiceStatusTextBlock.Visibility = compactStatus
             ? Visibility.Collapsed
             : Visibility.Visible;
-        QuickServiceButtonTextBlock.Visibility = windowWidthDip < 840d
+        ServiceStatusBadge.Width = compactStatus
+            ? CompactStatusBadgeWidthDip
+            : WideStatusBadgeWidthDip;
+
+        var compactButton = windowWidthDip < CompactButtonThresholdDip;
+        QuickServiceButtonTextBlock.Visibility = compactButton
             ? Visibility.Collapsed
             : Visibility.Visible;
+        QuickServiceButton.Width = compactButton
+            ? CompactServiceButtonWidthDip
+            : WideServiceButtonWidthDip;
     }
 
     private void UpdateTitleBarMetricsAndPassthrough()
@@ -472,27 +486,25 @@ public sealed partial class MainWindow : Window
 
         ServiceStatusTextBlock.Text = statusText;
         ToolTipService.SetToolTip(ServiceStatusBadge, statusText);
-
-        ServiceStatusBadge.Background = (Brush)Application.Current.Resources[
-            Controller.ServiceState == WorkerServiceState.Running ? "ShellAccentSoftBrush" : "ControlFillColorDefaultBrush"];
+        AutomationProperties.SetName(ServiceStatusBadge, statusText);
 
         var glowColor = Controller.ServiceState switch
         {
-            WorkerServiceState.Running => ColorHelper.FromArgb(52, 41, 192, 146),
+            WorkerServiceState.Running => ColorHelper.FromArgb(96, 76, 196, 115),
             WorkerServiceState.Starting or WorkerServiceState.Stopping => ColorHelper.FromArgb(96, 255, 192, 82),
             _ => ColorHelper.FromArgb(96, 255, 111, 97)
         };
 
         var haloColor = Controller.ServiceState switch
         {
-            WorkerServiceState.Running => ColorHelper.FromArgb(255, 17, 137, 99),
+            WorkerServiceState.Running => ColorHelper.FromArgb(255, 58, 128, 78),
             WorkerServiceState.Starting or WorkerServiceState.Stopping => ColorHelper.FromArgb(255, 191, 132, 42),
             _ => ColorHelper.FromArgb(255, 144, 54, 48)
         };
 
         var coreColor = Controller.ServiceState switch
         {
-            WorkerServiceState.Running => ColorHelper.FromArgb(255, 99, 236, 183),
+            WorkerServiceState.Running => ColorHelper.FromArgb(255, 118, 232, 145),
             WorkerServiceState.Starting or WorkerServiceState.Stopping => ColorHelper.FromArgb(255, 255, 214, 120),
             _ => ColorHelper.FromArgb(255, 255, 138, 124)
         };

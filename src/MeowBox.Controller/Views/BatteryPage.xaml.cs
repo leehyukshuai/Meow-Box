@@ -1,19 +1,20 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Globalization;
+using System.Numerics;
 using Microsoft.UI;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using MeowBox.Controller.Services;
 using MeowBox.Controller.ViewModels;
 using MeowBox.Core.Models;
 using MeowBox.Core.Services;
-using Windows.Foundation;
 
 namespace MeowBox.Controller.Views;
 
@@ -40,12 +41,31 @@ public sealed partial class BatteryPage : Page
 
     private readonly Dictionary<string, CycleModeCardSlot> _cycleCardSlots = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<FontIcon> _cycleConnectorIcons = new();
+    private Button[] _batterySaverPillButtons = Array.Empty<Button>();
+    private Button[] _chargeLimitPillButtons = Array.Empty<Button>();
 
     public MeowBoxController Controller => App.Controller;
 
     public BatteryPage()
     {
         InitializeComponent();
+        _batterySaverPillButtons = new[]
+        {
+            BatterySaverPillNever,
+            BatterySaverPill20,
+            BatterySaverPill30,
+            BatterySaverPill40,
+            BatterySaverPill50,
+            BatterySaverPillAlways
+        };
+        _chargeLimitPillButtons = new[]
+        {
+            ChargeLimitPill60,
+            ChargeLimitPill70,
+            ChargeLimitPill80,
+            ChargeLimitPill90,
+            ChargeLimitPill100
+        };
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
         SizeChanged += OnPageSizeChanged;
@@ -282,7 +302,12 @@ public sealed partial class BatteryPage : Page
         OverviewBatteryHealthLabel.Text = ResourceStringService.GetString("Battery.Overview.Health", "Battery health");
         OverviewChargeLimitLabel.Text = ResourceStringService.GetString("Battery.Overview.ChargeLimit", "Charge limit");
         StartServiceFromBatteryButton.Content = ResourceStringService.GetString("QuickService.Start", "Start service");
-        BatterySaverActiveBadgeTextBlock.Text = ResourceStringService.GetString("Battery.Performance.BatterySaverActiveBadge", "Battery saver active");
+        var batterySaverBadgeLabel = ResourceStringService.GetString("Battery.Performance.BatterySaverActiveBadge", "Battery saver active");
+        BatterySaverActiveBadgeTextBlock.Text = batterySaverBadgeLabel;
+        BatterySaverCardActiveBadgeTextBlock.Text = batterySaverBadgeLabel;
+
+        BatterySaverPillNever.Content = ResourceStringService.GetString("SwitchToBatteryModeOnDcNeverItem.Content", "Never");
+        BatterySaverPillAlways.Content = ResourceStringService.GetString("SwitchToBatteryModeOnDcAlwaysItem.Content", "Always");
 
         PerformanceSilentButton.Content = CreatePerformanceModeButtonContent(
             ResourceStringService.GetString("PerformanceSilentInfoBar.Title", "Silent mode"),
@@ -328,14 +353,12 @@ public sealed partial class BatteryPage : Page
 
         SyncPerformanceModeSelectionUi(Controller.CurrentPerformanceSelectionKey);
         SyncPerformanceCycleStripUi(animateChanges: false);
-        SetSelectedChargeLimit(_requestedChargeLimitPercent ?? Controller.CurrentChargeLimitPercent);
-        SetSelectedComboBoxTag(SwitchToBatteryModeOnDcComboBox, Controller.SwitchToBatteryModeOnDcThresholdPercent);
+        SyncBatterySaverThresholdPillsUi(Controller.SwitchToBatteryModeOnDcThresholdPercent, !Controller.BatteryControlBusy);
+        SyncChargeLimitPillsUi(_requestedChargeLimitPercent ?? Controller.CurrentChargeLimitPercent, controlsEnabled);
         ChargeStartupApplyToggleSwitch.IsOn = Controller.ResetChargeLimitToFullOnStartup;
 
-        ChargeLimitComboBox.IsEnabled = controlsEnabled;
         PerformanceCycleSettingsPanel.IsHitTestVisible = !Controller.BatteryControlBusy;
         PerformanceCycleSettingsPanel.Opacity = Controller.BatteryControlBusy ? 0.6 : 1;
-        SwitchToBatteryModeOnDcComboBox.IsEnabled = !Controller.BatteryControlBusy;
         ChargeStartupApplyToggleSwitch.IsEnabled = !Controller.BatteryControlBusy;
 
         _isLoading = false;
@@ -347,16 +370,13 @@ public sealed partial class BatteryPage : Page
 
         if (Controller.IsAcPowered.HasValue)
         {
-            var ac = Controller.IsAcPowered.Value;
-            PowerSourceValueTextBlock.Text = ac
+            PowerSourceValueTextBlock.Text = Controller.IsAcPowered.Value
                 ? ResourceStringService.GetString("QuickHub.Power.Ac", "Plugged in")
                 : ResourceStringService.GetString("QuickHub.Power.Battery", "On battery");
-            OverviewPowerSourceIcon.Glyph = ac ? "\uE83E" : "\uE850";
         }
         else
         {
             PowerSourceValueTextBlock.Text = unknown;
-            OverviewPowerSourceIcon.Glyph = "\uE850";
         }
 
         BatteryLevelValueTextBlock.Text = Controller.CurrentBatteryLevelPercent is >= 0 and <= 100
@@ -497,15 +517,17 @@ public sealed partial class BatteryPage : Page
         }
     }
 
-    private void OnChargeLimitSelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void OnChargeLimitPillClick(object sender, RoutedEventArgs e)
     {
-        if (_isLoading || !_isActive || !Controller.BatteryStateKnown || !Controller.BatteryControlSupported ||
-            ChargeLimitComboBox.SelectedItem is not ComboBoxItem item)
+        if (_isLoading || !_isActive || !Controller.BatteryControlsEnabled ||
+            sender is not Button button)
         {
             return;
         }
 
-        _requestedChargeLimitPercent = ParseComboBoxItemTag(item.Tag);
+        var selectedPercent = ParseIntTag(button.Tag, BatteryControlCatalog.DefaultChargeLimitPercent);
+        _requestedChargeLimitPercent = selectedPercent;
+        SyncChargeLimitPillsUi(selectedPercent, Controller.BatteryControlsEnabled);
         _ = ApplyPendingChargeLimitAsync();
     }
 
@@ -519,14 +541,21 @@ public sealed partial class BatteryPage : Page
         Controller.SetResetChargeLimitToFullOnStartup(ChargeStartupApplyToggleSwitch.IsOn);
     }
 
-    private void OnSwitchToBatteryModeOnDcSelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void OnBatterySaverThresholdPillClick(object sender, RoutedEventArgs e)
     {
-        if (_isLoading || SwitchToBatteryModeOnDcComboBox.SelectedItem is not ComboBoxItem item)
+        if (_isLoading || Controller.BatteryControlBusy || sender is not Button button)
         {
             return;
         }
 
-        Controller.SetSwitchToBatteryModeOnDcThresholdPercent(ParseComboBoxItemTag(item.Tag));
+        var threshold = ParseIntTag(button.Tag, BatteryControlCatalog.AutoSwitchNeverThreshold);
+        if (threshold == Controller.SwitchToBatteryModeOnDcThresholdPercent)
+        {
+            return;
+        }
+
+        Controller.SetSwitchToBatteryModeOnDcThresholdPercent(threshold);
+        SyncBatterySaverThresholdPillsUi(threshold, !Controller.BatteryControlBusy);
     }
 
     private void EnsureCycleCardsCreated(IReadOnlyList<PerformanceCycleModeItemViewModel> items, bool dark)
@@ -655,7 +684,6 @@ public sealed partial class BatteryPage : Page
             ? ColorHelper.FromArgb(210, 195, 202, 213)
             : ColorHelper.FromArgb(210, 96, 104, 115));
 
-        var translate = new TranslateTransform();
         var card = new Border
         {
             Tag = item.Key,
@@ -666,9 +694,9 @@ public sealed partial class BatteryPage : Page
             Background = cardBgBrush,
             BorderBrush = cardBorderBrush,
             Opacity = item.IsIncluded ? 1.0 : 0.58,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            RenderTransform = translate
+            HorizontalAlignment = HorizontalAlignment.Stretch
         };
+        ElementCompositionPreview.SetIsTranslationEnabled(card, true);
         AutomationProperties.SetAutomationId(card, "PerformanceCycleCard_" + item.Key);
 
         var layout = new Grid
@@ -787,7 +815,6 @@ public sealed partial class BatteryPage : Page
         return new CycleModeCardSlot(
             item.Key,
             card,
-            translate,
             cardBgBrush,
             cardBorderBrush,
             iconBrush,
@@ -980,26 +1007,43 @@ public sealed partial class BatteryPage : Page
         storyboard.Children.Add(anim);
     }
 
-    private void AnimateCycleCardReorder(Action reorderAction)
+    private void AnimateCycleCardReorder(string movedKey, Action reorderAction)
     {
-        // FLIP Step 1 (First): capture each card's current X position relative to the strip grid.
-        var previousPositions = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
-        foreach (var pair in _cycleCardSlots)
+        var items = Controller.PerformanceCycleModeItems;
+        var count = Math.Min(items.Count, 3);
+        if (count == 0)
         {
-            var slot = pair.Value;
-            slot.ActiveMoveStoryboard?.Stop();
-            slot.ActiveMoveStoryboard = null;
-            try
+            return;
+        }
+
+        // FLIP Step 1 (First): capture pure layout column X offsets via ActualOffset.X (never polluted by transforms)
+        // plus any in-flight Composition Translation.X so rapid consecutive clicks glide smoothly from current visual X.
+        var oldIndexByKey = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var oldVisualXByKey = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
+        var columnXByIndex = new float[count];
+
+        for (var i = 0; i < count; i++)
+        {
+            var key = items[i].Key;
+            oldIndexByKey[key] = i;
+
+            if (_cycleCardSlots.TryGetValue(key, out var slot))
             {
-                var pt = slot.Card.TransformToVisual(PerformanceCycleStripGrid).TransformPoint(new Point(0, 0));
-                previousPositions[pair.Key] = pt.X;
-            }
-            catch
-            {
+                var layoutX = slot.Card.ActualOffset.X;
+                columnXByIndex[i] = layoutX;
+
+                var visual = ElementCompositionPreview.GetElementVisual(slot.Card);
+                var currentTx = 0f;
+                if (visual.Properties.TryGetVector3("Translation", out var currentTranslation) == Microsoft.UI.Composition.CompositionGetValueStatus.Succeeded)
+                {
+                    currentTx = currentTranslation.X;
+                }
+
+                oldVisualXByKey[key] = layoutX + currentTx;
             }
         }
 
-        // FLIP Step 2 (Last): mutate order, reassign Grid.Column & update visuals in-place, measure final layout.
+        // FLIP Step 2 (Last): mutate order and update Grid.Column & slot visuals in place without racing UpdateLayout().
         _isMutatingCycleItems = true;
         try
         {
@@ -1010,56 +1054,54 @@ public sealed partial class BatteryPage : Page
             _isMutatingCycleItems = false;
         }
 
-        foreach (var slot in _cycleCardSlots.Values)
-        {
-            slot.TranslateTransform.X = 0;
-        }
-
         SyncPerformanceCycleStripUi(animateChanges: true);
-        PerformanceCycleStripGrid.UpdateLayout();
 
-        // FLIP Step 3 & 4 (Invert & Play): smoothly slide displaced cards from their old X into their new slot!
-        var duration = new Duration(TimeSpan.FromMilliseconds(220));
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        // FLIP Step 3 & 4 (Invert & Play): animate GPU Composition "Translation.X" deterministically for every moved card.
+        var updatedItems = Controller.PerformanceCycleModeItems;
+        var updatedCount = Math.Min(updatedItems.Count, 3);
+        var fallbackStep = PerformanceCycleStripGrid.ActualWidth > 0
+            ? (float)(PerformanceCycleStripGrid.ActualWidth / Math.Max(1, updatedCount))
+            : 220f;
 
-        foreach (var pair in _cycleCardSlots)
+        for (var newIndex = 0; newIndex < updatedCount; newIndex++)
         {
-            if (!previousPositions.TryGetValue(pair.Key, out var oldX))
+            var key = updatedItems[newIndex].Key;
+            if (!_cycleCardSlots.TryGetValue(key, out var slot) ||
+                !oldIndexByKey.TryGetValue(key, out var oldIndex))
             {
                 continue;
             }
 
-            var slot = pair.Value;
-            double newX;
-            try
+            if (newIndex == oldIndex)
             {
-                newX = slot.Card.TransformToVisual(PerformanceCycleStripGrid).TransformPoint(new Point(0, 0)).X;
-            }
-            catch
-            {
+                Canvas.SetZIndex(slot.Card, 0);
                 continue;
             }
 
-            var deltaX = oldX - newX;
-            if (Math.Abs(deltaX) < 1.0)
+            // All 3 equal '*' columns share deterministic slot X positions; compute exact delta without TransformToVisual drift.
+            var targetX = columnXByIndex[newIndex];
+            var startX = oldVisualXByKey.TryGetValue(key, out var capturedVisualX)
+                ? capturedVisualX
+                : columnXByIndex[oldIndex];
+            var deltaX = startX - targetX;
+            if (Math.Abs(deltaX) < 1f)
             {
-                continue;
+                deltaX = (oldIndex - newIndex) * fallbackStep;
             }
 
-            slot.TranslateTransform.X = deltaX;
-            var slideAnim = new DoubleAnimation
-            {
-                From = deltaX,
-                To = 0,
-                Duration = duration,
-                EasingFunction = ease
-            };
-            var sb = new Storyboard();
-            Storyboard.SetTarget(slideAnim, slot.TranslateTransform);
-            Storyboard.SetTargetProperty(slideAnim, nameof(TranslateTransform.X));
-            sb.Children.Add(slideAnim);
-            slot.ActiveMoveStoryboard = sb;
-            sb.Begin();
+            Canvas.SetZIndex(slot.Card, string.Equals(key, movedKey, StringComparison.OrdinalIgnoreCase) ? 2 : 1);
+
+            var visual = ElementCompositionPreview.GetElementVisual(slot.Card);
+            var compositor = visual.Compositor;
+            visual.StopAnimation("Translation.X");
+            visual.Properties.InsertVector3("Translation", new Vector3(deltaX, 0f, 0f));
+
+            var ease = compositor.CreateCubicBezierEasingFunction(new Vector2(0.16f, 1.0f), new Vector2(0.30f, 1.0f));
+            var slideAnimation = compositor.CreateScalarKeyFrameAnimation();
+            slideAnimation.Duration = TimeSpan.FromMilliseconds(240);
+            slideAnimation.InsertKeyFrame(0f, deltaX);
+            slideAnimation.InsertKeyFrame(1f, 0f, ease);
+            visual.StartAnimation("Translation.X", slideAnimation);
         }
     }
 
@@ -1129,7 +1171,7 @@ public sealed partial class BatteryPage : Page
             return;
         }
 
-        AnimateCycleCardReorder(() => Controller.MovePerformanceCycleModeUp(modeKey));
+        AnimateCycleCardReorder(modeKey, () => Controller.MovePerformanceCycleModeUp(modeKey));
     }
 
     private void OnCycleMoveRightClick(object sender, RoutedEventArgs e)
@@ -1140,7 +1182,7 @@ public sealed partial class BatteryPage : Page
             return;
         }
 
-        AnimateCycleCardReorder(() => Controller.MovePerformanceCycleModeDown(modeKey));
+        AnimateCycleCardReorder(modeKey, () => Controller.MovePerformanceCycleModeDown(modeKey));
     }
 
     private static string GetPerformanceModeGlyph(string? modeKey)
@@ -1176,6 +1218,7 @@ public sealed partial class BatteryPage : Page
 
             ApplyBatterySaverBadgeTheme();
             BatterySaverActiveBadge.Visibility = Visibility.Visible;
+            BatterySaverCardActiveBadge.Visibility = Visibility.Visible;
             PerformanceModeDescriptionTextBlock.Text = ResourceStringService.GetString(
                 "Battery.Performance.BatterySaverActiveHint",
                 "Battery saver is currently active to extend battery life and lower background power use. Select any regular mode on the left to switch back.");
@@ -1184,6 +1227,7 @@ public sealed partial class BatteryPage : Page
         }
 
         BatterySaverActiveBadge.Visibility = Visibility.Collapsed;
+        BatterySaverCardActiveBadge.Visibility = Visibility.Collapsed;
 
         var selectedButton = normalized switch
         {
@@ -1214,11 +1258,18 @@ public sealed partial class BatteryPage : Page
         var foreground = new SolidColorBrush(dark
             ? BlendColor(accent, Colors.White, 0.32)
             : BlendColor(accent, Colors.Black, 0.28));
+        var background = new SolidColorBrush(ColorHelper.FromArgb(dark ? (byte)42 : (byte)28, accent.R, accent.G, accent.B));
+        var border = new SolidColorBrush(ColorHelper.FromArgb(dark ? (byte)135 : (byte)115, accent.R, accent.G, accent.B));
 
-        BatterySaverActiveBadge.Background = new SolidColorBrush(ColorHelper.FromArgb(dark ? (byte)42 : (byte)28, accent.R, accent.G, accent.B));
-        BatterySaverActiveBadge.BorderBrush = new SolidColorBrush(ColorHelper.FromArgb(dark ? (byte)135 : (byte)115, accent.R, accent.G, accent.B));
+        BatterySaverActiveBadge.Background = background;
+        BatterySaverActiveBadge.BorderBrush = border;
         BatterySaverActiveBadgeIcon.Foreground = foreground;
         BatterySaverActiveBadgeTextBlock.Foreground = foreground;
+
+        BatterySaverCardActiveBadge.Background = background;
+        BatterySaverCardActiveBadge.BorderBrush = border;
+        BatterySaverCardActiveBadgeIcon.Foreground = foreground;
+        BatterySaverCardActiveBadgeTextBlock.Foreground = foreground;
     }
 
     private void SetPerformanceCatArt(string? normalizedModeKey)
@@ -1285,32 +1336,103 @@ public sealed partial class BatteryPage : Page
         PerformanceBatteryCatImage.Source = batterySource;
     }
 
-    private void SetSelectedChargeLimit(int percent)
+    private void SyncBatterySaverThresholdPillsUi(int thresholdPercent, bool enabled)
     {
-        SetSelectedComboBoxTag(ChargeLimitComboBox, Math.Max(60, BatteryControlCatalog.NormalizeChargeLimitPercent(percent)));
+        var accent = GetPerformanceModeAccentColor(BatteryControlCatalog.Battery);
+        var matchedPreset = false;
+
+        foreach (var button in _batterySaverPillButtons)
+        {
+            var value = ParseIntTag(button.Tag, BatteryControlCatalog.AutoSwitchNeverThreshold);
+            var selected = value == thresholdPercent;
+            if (selected)
+            {
+                matchedPreset = true;
+            }
+
+            button.IsEnabled = enabled;
+            var pillAccent = value == BatteryControlCatalog.AutoSwitchNeverThreshold
+                ? ColorHelper.FromArgb(255, 92, 146, 220)
+                : accent;
+            ApplySegmentedPillVisualState(button, selected, enabled, pillAccent);
+        }
+
+        if (!matchedPreset && thresholdPercent > 0)
+        {
+            BatterySaverCustomValueTextBlock.Text = thresholdPercent.ToString(CultureInfo.CurrentCulture) + "%";
+            BatterySaverCustomValuePill.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            BatterySaverCustomValuePill.Visibility = Visibility.Collapsed;
+        }
+
+        BatterySaverSegmentedTrack.Opacity = enabled ? 1.0 : 0.65;
     }
 
-    private static int ParseComboBoxItemTag(object? tag)
+    private void SyncChargeLimitPillsUi(int chargeLimitPercent, bool enabled)
+    {
+        var normalized = BatteryControlCatalog.NormalizeChargeLimitPercent(chargeLimitPercent);
+        var accent = ColorHelper.FromArgb(255, 72, 148, 232);
+        var matchedPreset = false;
+
+        foreach (var button in _chargeLimitPillButtons)
+        {
+            var value = ParseIntTag(button.Tag, BatteryControlCatalog.DefaultChargeLimitPercent);
+            var selected = value == normalized;
+            if (selected)
+            {
+                matchedPreset = true;
+            }
+
+            button.IsEnabled = enabled;
+            ApplySegmentedPillVisualState(button, selected, enabled, accent);
+        }
+
+        if (!matchedPreset)
+        {
+            ChargeLimitCustomValueTextBlock.Text = normalized.ToString(CultureInfo.CurrentCulture) + "%";
+            ChargeLimitCustomValuePill.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            ChargeLimitCustomValuePill.Visibility = Visibility.Collapsed;
+        }
+
+        ChargeLimitSegmentedTrack.Opacity = enabled ? 1.0 : 0.65;
+    }
+
+    private void ApplySegmentedPillVisualState(Button button, bool selected, bool enabled, Windows.UI.Color accentColor)
+    {
+        var dark = ActualTheme == ElementTheme.Dark;
+
+        if (selected)
+        {
+            button.Background = new SolidColorBrush(ColorHelper.FromArgb(dark ? (byte)54 : (byte)30, accentColor.R, accentColor.G, accentColor.B));
+            button.BorderBrush = new SolidColorBrush(ColorHelper.FromArgb(dark ? (byte)175 : (byte)145, accentColor.R, accentColor.G, accentColor.B));
+            button.Foreground = new SolidColorBrush(dark
+                ? BlendColor(accentColor, Colors.White, 0.55)
+                : BlendColor(accentColor, Colors.Black, 0.36));
+            button.FontWeight = FontWeights.SemiBold;
+        }
+        else
+        {
+            button.Background = new SolidColorBrush(Colors.Transparent);
+            button.BorderBrush = new SolidColorBrush(Colors.Transparent);
+            button.Foreground = new SolidColorBrush(dark
+                ? ColorHelper.FromArgb(215, 204, 212, 224)
+                : ColorHelper.FromArgb(220, 74, 82, 94));
+            button.FontWeight = FontWeights.Normal;
+        }
+
+        button.Opacity = enabled ? 1.0 : 0.65;
+    }
+
+    private static int ParseIntTag(object? tag, int fallback)
     {
         return tag is string value && int.TryParse(value, out var parsed)
             ? parsed
-            : BatteryControlCatalog.AutoSwitchNeverThreshold;
-    }
-
-    private static void SetSelectedComboBoxTag(ComboBox comboBox, int selectedTag)
-    {
-        foreach (var item in comboBox.Items.OfType<ComboBoxItem>())
-        {
-            if (ParseComboBoxItemTag(item.Tag) != selectedTag)
-            {
-                continue;
-            }
-
-            comboBox.SelectedItem = item;
-            return;
-        }
-
-        comboBox.SelectedIndex = 0;
+            : fallback;
     }
 
     private async Task ApplyPendingChargeLimitAsync()
@@ -1524,7 +1646,6 @@ public sealed partial class BatteryPage : Page
     private sealed class CycleModeCardSlot(
         string key,
         Border card,
-        TranslateTransform translateTransform,
         SolidColorBrush cardBackgroundBrush,
         SolidColorBrush cardBorderBrush,
         SolidColorBrush iconBrush,
@@ -1541,7 +1662,6 @@ public sealed partial class BatteryPage : Page
     {
         public string Key { get; } = key;
         public Border Card { get; } = card;
-        public TranslateTransform TranslateTransform { get; } = translateTransform;
         public SolidColorBrush CardBackgroundBrush { get; } = cardBackgroundBrush;
         public SolidColorBrush CardBorderBrush { get; } = cardBorderBrush;
         public SolidColorBrush IconBrush { get; } = iconBrush;
@@ -1560,6 +1680,5 @@ public sealed partial class BatteryPage : Page
         public bool LastDefault { get; set; }
         public bool LastDark { get; set; }
         public Storyboard? ActiveStateStoryboard { get; set; }
-        public Storyboard? ActiveMoveStoryboard { get; set; }
     }
 }

@@ -53,20 +53,13 @@
                             x:Name="OverviewPowerSourceLabel"
                             HorizontalAlignment="Center"
                             Style="{StaticResource CaptionTextBlockStyle}" />
-                        <StackPanel HorizontalAlignment="Center" Orientation="Horizontal" Spacing="6">
-                            <FontIcon
-                                x:Name="OverviewPowerSourceIcon"
-                                FontFamily="Segoe Fluent Icons"
-                                FontSize="14"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                Glyph="&#xE83E;" />
-                            <TextBlock
-                                x:Name="PowerSourceValueTextBlock"
-                                AutomationProperties.AutomationId="PowerSourceValueTextBlock"
-                                FontSize="15"
-                                FontWeight="SemiBold"
-                                TextTrimming="CharacterEllipsis" />
-                        </StackPanel>
+                        <TextBlock
+                            x:Name="PowerSourceValueTextBlock"
+                            AutomationProperties.AutomationId="PowerSourceValueTextBlock"
+                            HorizontalAlignment="Center"
+                            FontSize="15"
+                            FontWeight="SemiBold"
+                            TextTrimming="CharacterEllipsis" />
                     </StackPanel>
 
                     <Border
@@ -327,103 +320,332 @@
                             </Grid>
                         </StackPanel>
                     </Border>
+                </StackPanel>
+            </Border>
 
-                    <!-- Battery Saver Settings + Notice Grouped Together -->
-                    <Border
-                        Style="{StaticResource FlatPanelStyle}"
-                        Padding="0,12,0,0">
-                        <StackPanel Spacing="12">
-                            <Grid ColumnSpacing="12">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
+            <!-- Card 2: Independent Battery Saver Card -->
+            <Border
+                x:Name="BatterySaverCard"
+                AutomationProperties.AutomationId="BatterySaverCard"
+                Style="{StaticResource PanelCardStyle}">
+                <StackPanel Spacing="12">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
 
-                                <TextBlock
-                                    x:Uid="SwitchToBatteryModeOnDcLabelTextBlock"
-                                    x:Name="SwitchToBatteryModeOnDcLabelTextBlock"
-                                    Style="{StaticResource CardTitleTextBlockStyle}"
-                                    Text="Enable Battery saver automatically while on battery"
-                                    TextWrapping="WrapWholeWords"
-                                    VerticalAlignment="Center" />
-                                <ComboBox
-                                    x:Name="SwitchToBatteryModeOnDcComboBox"
-                                    Grid.Column="1"
-                                    MinWidth="112"
-                                    SelectionChanged="OnSwitchToBatteryModeOnDcSelectionChanged"
-                                    VerticalAlignment="Center">
-                                    <ComboBoxItem
-                                        x:Uid="SwitchToBatteryModeOnDcNeverItem"
-                                        Content="Never"
-                                        Tag="0" />
-                                    <ComboBoxItem Content="10%" Tag="10" />
-                                    <ComboBoxItem Content="20%" Tag="20" />
-                                    <ComboBoxItem Content="30%" Tag="30" />
-                                    <ComboBoxItem Content="40%" Tag="40" />
-                                    <ComboBoxItem Content="50%" Tag="50" />
-                                    <ComboBoxItem Content="60%" Tag="60" />
-                                    <ComboBoxItem Content="70%" Tag="70" />
-                                    <ComboBoxItem Content="80%" Tag="80" />
-                                    <ComboBoxItem Content="90%" Tag="90" />
-                                    <ComboBoxItem
-                                        x:Uid="SwitchToBatteryModeOnDcAlwaysItem"
-                                        Content="Always"
-                                        Tag="-1" />
-                                </ComboBox>
-                            </Grid>
-
-                            <InfoBar
-                                x:Name="PerformanceBatteryInfoBar"
-                                x:Uid="PerformanceBatteryInfoBar"
-                                IsClosable="False"
-                                IsOpen="True"
-                                Severity="Informational" />
+                        <StackPanel Spacing="3">
+                            <TextBlock
+                                x:Uid="BatterySaverCardTitleText"
+                                Style="{StaticResource SectionTitleTextBlockStyle}"
+                                Text="Battery saver" />
+                            <TextBlock
+                                x:Uid="BatterySaverCardSubtitleText"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Text="Automatically switch to Battery saver below the selected level on battery"
+                                TextWrapping="WrapWholeWords" />
                         </StackPanel>
+
+                        <StackPanel
+                            Grid.Column="1"
+                            Orientation="Horizontal"
+                            Spacing="8"
+                            VerticalAlignment="Center">
+                            <Border
+                                x:Name="BatterySaverCustomValuePill"
+                                Padding="8,3"
+                                Background="{ThemeResource ControlFillColorDefaultBrush}"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Visibility="Collapsed">
+                                <TextBlock
+                                    x:Name="BatterySaverCustomValueTextBlock"
+                                    FontSize="12"
+                                    FontWeight="SemiBold"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </Border>
+
+                            <Border
+                                x:Name="BatterySaverCardActiveBadge"
+                                Padding="8,3"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Visibility="Collapsed">
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                    <FontIcon
+                                        x:Name="BatterySaverCardActiveBadgeIcon"
+                                        FontFamily="Segoe Fluent Icons"
+                                        FontSize="11"
+                                        Glyph="&#xEBB5;"
+                                        VerticalAlignment="Center" />
+                                    <TextBlock
+                                        x:Name="BatterySaverCardActiveBadgeTextBlock"
+                                        FontSize="12"
+                                        FontWeight="SemiBold"
+                                        VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+
+                    <Border
+                        x:Name="BatterySaverSegmentedTrack"
+                        Padding="4"
+                        Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10">
+                        <Grid ColumnSpacing="4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <Button
+                                x:Name="BatterySaverPillNever"
+                                Grid.Column="0"
+                                Height="34"
+                                Padding="6,0"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"
+                                VerticalContentAlignment="Center"
+                                AutomationProperties.AutomationId="BatterySaverPill_0"
+                                BorderThickness="1"
+                                Click="OnBatterySaverThresholdPillClick"
+                                CornerRadius="7"
+                                FontSize="13"
+                                Style="{StaticResource SubtleButtonStyle}"
+                                Tag="0"
+                                Content="Never" />
+                            <Button
+                                x:Name="BatterySaverPill20"
+                                Grid.Column="1"
+                                Height="34"
+                                Padding="6,0"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"
+                                VerticalContentAlignment="Center"
+                                AutomationProperties.AutomationId="BatterySaverPill_20"
+                                BorderThickness="1"
+                                Click="OnBatterySaverThresholdPillClick"
+                                CornerRadius="7"
+                                FontSize="13"
+                                Style="{StaticResource SubtleButtonStyle}"
+                                Tag="20"
+                                Content="20%" />
+                            <Button
+                                x:Name="BatterySaverPill30"
+                                Grid.Column="2"
+                                Height="34"
+                                Padding="6,0"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"
+                                VerticalContentAlignment="Center"
+                                AutomationProperties.AutomationId="BatterySaverPill_30"
+                                BorderThickness="1"
+                                Click="OnBatterySaverThresholdPillClick"
+                                CornerRadius="7"
+                                FontSize="13"
+                                Style="{StaticResource SubtleButtonStyle}"
+                                Tag="30"
+                                Content="30%" />
+                            <Button
+                                x:Name="BatterySaverPill40"
+                                Grid.Column="3"
+                                Height="34"
+                                Padding="6,0"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"
+                                VerticalContentAlignment="Center"
+                                AutomationProperties.AutomationId="BatterySaverPill_40"
+                                BorderThickness="1"
+                                Click="OnBatterySaverThresholdPillClick"
+                                CornerRadius="7"
+                                FontSize="13"
+                                Style="{StaticResource SubtleButtonStyle}"
+                                Tag="40"
+                                Content="40%" />
+                            <Button
+                                x:Name="BatterySaverPill50"
+                                Grid.Column="4"
+                                Height="34"
+                                Padding="6,0"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"
+                                VerticalContentAlignment="Center"
+                                AutomationProperties.AutomationId="BatterySaverPill_50"
+                                BorderThickness="1"
+                                Click="OnBatterySaverThresholdPillClick"
+                                CornerRadius="7"
+                                FontSize="13"
+                                Style="{StaticResource SubtleButtonStyle}"
+                                Tag="50"
+                                Content="50%" />
+                            <Button
+                                x:Name="BatterySaverPillAlways"
+                                Grid.Column="5"
+                                Height="34"
+                                Padding="6,0"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"
+                                VerticalContentAlignment="Center"
+                                AutomationProperties.AutomationId="BatterySaverPill_-1"
+                                BorderThickness="1"
+                                Click="OnBatterySaverThresholdPillClick"
+                                CornerRadius="7"
+                                FontSize="13"
+                                Style="{StaticResource SubtleButtonStyle}"
+                                Tag="-1"
+                                Content="Always" />
+                        </Grid>
                     </Border>
                 </StackPanel>
             </Border>
 
+            <!-- Card 3: Independent Smart Charging Card -->
             <Border
                 x:Name="ChargeCard"
+                AutomationProperties.AutomationId="ChargeCard"
                 Style="{StaticResource PanelCardStyle}">
                 <StackPanel Spacing="12">
-                    <TextBlock
-                        x:Uid="BatteryChargeTitleText"
-                        Style="{StaticResource SectionTitleTextBlockStyle}"
-                        Text="Smart charging" />
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
 
-                    <InfoBar
-                        x:Uid="BatteryChargeInfoBar"
-                        IsClosable="False"
-                        IsOpen="True"
-                        Severity="Informational" />
+                        <StackPanel Spacing="3">
+                            <TextBlock
+                                x:Uid="BatteryChargeTitleText"
+                                Style="{StaticResource SectionTitleTextBlockStyle}"
+                                Text="Smart charging" />
+                            <TextBlock
+                                x:Uid="BatteryChargeSubtitleText"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Text="Limit maximum charge level to slow battery wear"
+                                TextWrapping="WrapWholeWords" />
+                        </StackPanel>
+
+                        <Border
+                            x:Name="ChargeLimitCustomValuePill"
+                            Grid.Column="1"
+                            Padding="8,3"
+                            VerticalAlignment="Center"
+                            Background="{ThemeResource ControlFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Visibility="Collapsed">
+                            <TextBlock
+                                x:Name="ChargeLimitCustomValueTextBlock"
+                                FontSize="12"
+                                FontWeight="SemiBold"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </Border>
+                    </Grid>
 
                     <Border
-                        Style="{StaticResource FlatPanelStyle}"
-                        Padding="0,12,0,0">
-                        <Grid ColumnSpacing="16" MinHeight="32">
+                        x:Name="ChargeLimitSegmentedTrack"
+                        Padding="4"
+                        Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10">
+                        <Grid ColumnSpacing="4">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock
-                                x:Uid="ChargeLimitLabelTextBlock"
-                                x:Name="ChargeLimitLabelTextBlock"
-                                Style="{StaticResource CardTitleTextBlockStyle}"
-                                Text="Charge limit"
-                                VerticalAlignment="Center" />
-                            <ComboBox
-                                x:Name="ChargeLimitComboBox"
+
+                            <Button
+                                x:Name="ChargeLimitPill60"
+                                Grid.Column="0"
+                                Height="34"
+                                Padding="6,0"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"
+                                VerticalContentAlignment="Center"
+                                AutomationProperties.AutomationId="ChargeLimitPill_60"
+                                BorderThickness="1"
+                                Click="OnChargeLimitPillClick"
+                                CornerRadius="7"
+                                FontSize="13"
+                                Style="{StaticResource SubtleButtonStyle}"
+                                Tag="60"
+                                Content="60%" />
+                            <Button
+                                x:Name="ChargeLimitPill70"
                                 Grid.Column="1"
-                                Style="{StaticResource SettingComboBoxStyle}"
-                                AutomationProperties.LabeledBy="{Binding ElementName=ChargeLimitLabelTextBlock}"
-                                SelectionChanged="OnChargeLimitSelectionChanged">
-                                <ComboBoxItem Content="60%" Tag="60" />
-                                <ComboBoxItem Content="70%" Tag="70" />
-                                <ComboBoxItem Content="80%" Tag="80" />
-                                <ComboBoxItem Content="90%" Tag="90" />
-                                <ComboBoxItem Content="100%" Tag="100" />
-                            </ComboBox>
+                                Height="34"
+                                Padding="6,0"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"
+                                VerticalContentAlignment="Center"
+                                AutomationProperties.AutomationId="ChargeLimitPill_70"
+                                BorderThickness="1"
+                                Click="OnChargeLimitPillClick"
+                                CornerRadius="7"
+                                FontSize="13"
+                                Style="{StaticResource SubtleButtonStyle}"
+                                Tag="70"
+                                Content="70%" />
+                            <Button
+                                x:Name="ChargeLimitPill80"
+                                Grid.Column="2"
+                                Height="34"
+                                Padding="6,0"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"
+                                VerticalContentAlignment="Center"
+                                AutomationProperties.AutomationId="ChargeLimitPill_80"
+                                BorderThickness="1"
+                                Click="OnChargeLimitPillClick"
+                                CornerRadius="7"
+                                FontSize="13"
+                                Style="{StaticResource SubtleButtonStyle}"
+                                Tag="80"
+                                Content="80%" />
+                            <Button
+                                x:Name="ChargeLimitPill90"
+                                Grid.Column="3"
+                                Height="34"
+                                Padding="6,0"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"
+                                VerticalContentAlignment="Center"
+                                AutomationProperties.AutomationId="ChargeLimitPill_90"
+                                BorderThickness="1"
+                                Click="OnChargeLimitPillClick"
+                                CornerRadius="7"
+                                FontSize="13"
+                                Style="{StaticResource SubtleButtonStyle}"
+                                Tag="90"
+                                Content="90%" />
+                            <Button
+                                x:Name="ChargeLimitPill100"
+                                Grid.Column="4"
+                                Height="34"
+                                Padding="6,0"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"
+                                VerticalContentAlignment="Center"
+                                AutomationProperties.AutomationId="ChargeLimitPill_100"
+                                BorderThickness="1"
+                                Click="OnChargeLimitPillClick"
+                                CornerRadius="7"
+                                FontSize="13"
+                                Style="{StaticResource SubtleButtonStyle}"
+                                Tag="100"
+                                Content="100%" />
                         </Grid>
                     </Border>
 
