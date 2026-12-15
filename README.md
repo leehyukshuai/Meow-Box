@@ -2,11 +2,13 @@
 
 [中文说明](#中文说明) | [English](#english)
 
-![screenshot 1](screenshots/keyboard.png)
+| 键盘与屏幕提示 / Keyboard & OSD | 触控板 / Touchpad |
+| :---: | :---: |
+| ![键盘页与磨砂屏幕提示 / Keyboard & Frosted Acrylic OSD](screenshots/keyboard.jpg) | ![触控板页 / Touchpad](screenshots/touchpad.jpg) |
 
-![screenshot 2](screenshots/touchpad.png)
-
-![screenshot 3](screenshots/battery.png)
+| 电池与性能模式 / Battery & Performance | 内置 NFC / Built-in NFC |
+| :---: | :---: |
+| ![电池页 / Battery & Performance](screenshots/battery.jpg) | ![NFC 页 / Built-in NFC](screenshots/nfc.jpg) |
 
 ## 中文说明
 
