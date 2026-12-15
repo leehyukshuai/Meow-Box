@@ -51,6 +51,45 @@ public sealed class BatterySaverTests
     }
 
     [Fact]
+    public void PerformanceSelectorRequiresConfirmedDcOnlyForPowerSaver()
+    {
+        Assert.True(CanSelectPerformanceMode(Battery, false));
+        Assert.False(CanSelectPerformanceMode(Battery, true));
+        Assert.False(CanSelectPerformanceMode(Battery, null));
+        foreach (var mode in new[] { Silent, Smart, Extreme })
+        {
+            Assert.True(CanSelectPerformanceMode(mode, false));
+            Assert.True(CanSelectPerformanceMode(mode, true));
+        }
+    }
+
+    [Theory]
+    [InlineData(Silent, Silent)]
+    [InlineData(Smart, Smart)]
+    [InlineData(Extreme, Turbo)]
+    public async Task DashboardEntersSaverAndSwitchesDirectlyToChosenMode(string mode, string raw)
+    {
+        var enter = WorkerRequest.ForPerformanceMode(Battery);
+        Assert.Equal(WorkerCommandType.EnterBatterySaver, enter.Command);
+        Apply(enter.Command);
+        Apply();
+        await _coordinator.WindowsSync;
+        Assert.Equal(Battery, _state.SelectedPerformanceModeKey);
+
+        _state.BatteryLevelPercent = 10;
+        var select = WorkerRequest.ForPerformanceMode(mode);
+        Assert.Equal(WorkerCommandType.SetPerformanceMode, select.Command);
+        Apply(select.PerformanceModeKey);
+        Apply();
+        await _coordinator.WindowsSync;
+        Assert.Equal(mode, _state.SelectedPerformanceModeKey);
+        Assert.Equal([Battery, raw], _writes);
+        Assert.Equal([true, false], _windowsWrites);
+        Assert.Equal([BuiltInOsdAsset.PerformanceBattery, GetPerformanceModeOsdAssetKey(raw)],
+            _osds.Select(osd => osd.AssetKey));
+    }
+
+    [Fact]
     public void CycleKeepsOnlyEnabledRegularModesInOrder()
     {
         Assert.Equal([Silent, Smart, Extreme], PerformanceModeCycleOptionOrder);

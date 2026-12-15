@@ -62,6 +62,22 @@ public sealed class LocalizationParityTests
     }
 
     [Fact]
+    public void BatteryPageListsAllFourModesAndKeepsOnlyThresholdButtonsInAutoSaver()
+    {
+        var page = XDocument.Load(Path.Combine(FindRepoRoot(), "src", "MeowBox.Controller", "Views", "BatteryPage.xaml"));
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        XNamespace ui = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        var modes = page.Descendants().Single(e => (string?)e.Attribute(x + "Name") == "PerformanceModeButtonStackPanel")
+            .Elements(ui + "Button").ToArray();
+        Assert.Equal(["battery", "silent", "smart", "extreme"], modes.Select(b => (string?)b.Attribute("Tag")));
+        Assert.All(modes, b => Assert.Equal("OnPerformanceModeButtonClick", (string?)b.Attribute("Click")));
+        var thresholds = page.Descendants().Single(e => (string?)e.Attribute(x + "Name") == "BatterySaverCard")
+            .Descendants(ui + "Button").ToArray();
+        Assert.Equal(7, thresholds.Length);
+        Assert.All(thresholds, b => Assert.Equal("OnBatterySaverThresholdPillClick", (string?)b.Attribute("Click")));
+    }
+
+    [Fact]
     public void PowerModeLabelsAreLocalizedAndShortcutIndependent()
     {
         var root = FindRepoRoot();
@@ -72,12 +88,14 @@ public sealed class LocalizationParityTests
             Assert.Equal(chinese ? "自动省电" : "Auto Power Saver", labels["BatterySaverCardTitleText.Text"]);
             Assert.Equal(chinese ? "省电模式" : "Power Saver", labels["Osd.Title.PerformanceBatterySaver"]);
             Assert.Equal(chinese ? "省电" : "Power Saver", labels["Battery.Performance.Battery"]);
-            Assert.Equal(chinese ? "退出省电模式" : "Exit Power Saver", labels["Battery.EnergySaver.Exit"]);
+            Assert.DoesNotContain("Battery.EnergySaver.Exit", labels.Keys);
+            Assert.DoesNotContain("Battery.EnergySaver.Enter", labels.Keys);
             Assert.DoesNotContain("Battery.EnergySaver.Active", labels.Keys);
+            Assert.Equal(chinese ? "省电模式可降低功耗，延长电池续航。选择其他性能模式即可退出省电模式。" :
+                "Power Saver reduces power use to extend battery life. Select another performance mode to exit Power Saver.",
+                labels["PerformanceBatteryInfoBar.Message"]);
             if (chinese)
             {
-                Assert.Equal("在使用省电模式时，无法调整其他性能模式，退出省电模式后才可以进行调节。",
-                    labels["PerformanceBatteryInfoBar.Message"]);
                 Assert.Equal("切换性能模式时，会按从左到右的顺序切换被勾选的模式。首条模式会被设为默认的性能模式。",
                     labels["PerformanceCycleDescriptionTextBlock.Text"]);
             }
@@ -86,12 +104,14 @@ public sealed class LocalizationParityTests
                 Assert.Contains("left to right", labels["PerformanceCycleDescriptionTextBlock.Text"]);
             }
 
-            Assert.Equal(chinese ? "进入省电模式" : "Enter Power Saver", labels["Battery.EnergySaver.Enter"]);
             Assert.Equal(chinese ? "仪表盘" : "Dashboard", labels["Tray.Menu.Dashboard"]);
             Assert.Equal(chinese ? "性能模式" : "Performance Mode", labels["Tray.Menu.Performance"]);
             Assert.Equal(chinese ? "静谧模式" : "Quiet Mode", labels["Tray.Menu.Quiet"]);
             Assert.Equal(chinese ? "智能模式" : "Smart Mode", labels["Tray.Menu.Smart"]);
             Assert.Equal(chinese ? "极限模式" : "Extreme Mode", labels["Tray.Menu.Extreme"]);
+            Assert.Equal(labels["Tray.Menu.Quiet"], labels["PerformanceSilentInfoBar.Title"]);
+            Assert.Equal(labels["Tray.Menu.Smart"], labels["PerformanceSmartInfoBar.Title"]);
+            Assert.Equal(labels["Tray.Menu.Extreme"], labels["PerformanceExtremeInfoBar.Title"]);
             Assert.Equal(chinese ? "智能充电" : "Smart Charging", labels["Tray.Menu.Charging"]);
             Assert.Equal(chinese ? "退出服务" : "Exit Service", labels["Tray.Menu.ExitService"]);
             Assert.Equal(chinese ? "循环顺序" : "Cycle order", labels["PerformanceCycleTitleTextBlock.Text"]);

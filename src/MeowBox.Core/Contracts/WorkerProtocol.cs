@@ -43,6 +43,11 @@ public static class WorkerNotificationType
 
 public sealed class WorkerRequest
 {
+    public static WorkerRequest ForPerformanceMode(string modeKey) =>
+        modeKey == BatteryControlCatalog.Battery
+            ? new WorkerRequest { Command = WorkerCommandType.EnterBatterySaver }
+            : new WorkerRequest { Command = WorkerCommandType.SetPerformanceMode, PerformanceModeKey = modeKey };
+
     public string Command { get; set; } = WorkerCommandType.GetStatus;
 
     public string? PerformanceModeKey { get; set; }

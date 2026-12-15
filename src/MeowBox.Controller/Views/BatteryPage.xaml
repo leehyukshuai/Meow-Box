@@ -160,6 +160,15 @@
                                 x:Name="PerformanceModeButtonStackPanel"
                                 Spacing="8">
                                 <Button
+                                    x:Name="PerformanceBatteryButton"
+                                    AutomationProperties.AutomationId="PerformanceBatteryButton"
+                                    Click="OnPerformanceModeButtonClick"
+                                    HorizontalContentAlignment="Stretch"
+                                    HorizontalAlignment="Stretch"
+                                    Padding="0"
+                                    Style="{StaticResource SubtleButtonStyle}"
+                                    Tag="battery" />
+                                <Button
                                     x:Name="PerformanceSilentButton"
                                     AutomationProperties.AutomationId="PerformanceSilentButton"
                                     Click="OnPerformanceModeButtonClick"
@@ -295,20 +304,12 @@
                 AutomationProperties.AutomationId="BatterySaverCard"
                 Style="{StaticResource PanelCardStyle}">
                 <StackPanel Spacing="12">
-                    <Grid ColumnSpacing="10">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Spacing="3">
-                            <TextBlock x:Uid="BatterySaverCardTitleText"
-                                Style="{StaticResource SectionTitleTextBlockStyle}" Text="Auto Power Saver" />
-                            <TextBlock x:Uid="BatterySaverCardSubtitleText"
-                                Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="WrapWholeWords" />
-                        </StackPanel>
-                        <Button x:Name="BatterySaverButton" Grid.Column="1" VerticalAlignment="Center"
-                            Click="OnBatterySaverClick" AutomationProperties.AutomationId="BatterySaverButton" Padding="10,4" />
-                    </Grid>
+                    <StackPanel Spacing="3">
+                        <TextBlock x:Uid="BatterySaverCardTitleText"
+                            Style="{StaticResource SectionTitleTextBlockStyle}" Text="Auto Power Saver" />
+                        <TextBlock x:Uid="BatterySaverCardSubtitleText"
+                            Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="WrapWholeWords" />
+                    </StackPanel>
 
                     <Border
                         x:Name="BatterySaverSegmentedTrack"

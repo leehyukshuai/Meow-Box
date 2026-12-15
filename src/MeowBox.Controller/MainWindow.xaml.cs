@@ -32,7 +32,9 @@ public sealed partial class MainWindow : Window
     private const double CompactStatusBadgeWidthDip = 30d;
     private const double WideServiceButtonWidthDip = 108d;
     private const double CompactServiceButtonWidthDip = 34d;
-    private const int DwmwaCloak = 13;
+    private const uint WmEraseBackground = 0x0014;
+    private const int DcBrush = 18;
+    private static readonly SubclassProc BackgroundProc = PaintWindowBackground;
     private const int DwmwaUseImmersiveDarkMode = 20;
     private const int SwRestore = 9;
     private const uint SwpNoMove = 0x0002;
@@ -57,7 +59,6 @@ public sealed partial class MainWindow : Window
     private IntPtr _windowHandle;
     private string _currentNavKey = "keyboard";
     private bool _micaSupported;
-    private DispatcherTimer? _firstFrameTimeout;
 
     public MainWindow()
     {
@@ -87,44 +88,22 @@ public sealed partial class MainWindow : Window
         ServiceControlsPanel.SizeChanged += OnTitleBarLayoutChanged;
         SizeChanged += OnWindowSizeChanged;
         Closed += OnWindowClosed;
+    }
 
-        var cloak = 1;
-        if (DwmSetWindowAttribute(_windowHandle, DwmwaCloak, ref cloak, sizeof(int)) == 0)
+    private static IntPtr PaintWindowBackground(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam, nuint id, nuint color)
+    {
+        if (message == WmEraseBackground && GetClientRect(hwnd, out var rect))
         {
-            RootGrid.Loaded += OnFirstLoad;
-            _firstFrameTimeout = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
-            _firstFrameTimeout.Tick += RevealWindow;
-            _firstFrameTimeout.Start();
-        }
-    }
-
-    private void OnFirstLoad(object sender, RoutedEventArgs args)
-    {
-        RootGrid.Loaded -= OnFirstLoad;
-        CompositionTarget.Rendering += OnFirstRendering;
-    }
-
-    private void OnFirstRendering(object? sender, object args)
-    {
-        CompositionTarget.Rendering -= OnFirstRendering;
-        // Rendering fires before the frame is submitted. Reveal on the next dispatcher turn.
-        DispatcherQueue.TryEnqueue(() => RevealWindow(null, EventArgs.Empty));
-    }
-
-    private void RevealWindow(object? sender, object args)
-    {
-        if (_firstFrameTimeout is null)
-        {
-            return;
+            var previous = SetDCBrushColor(wParam, (uint)color);
+            var painted = FillRect(wParam, ref rect, GetStockObject(DcBrush));
+            SetDCBrushColor(wParam, previous);
+            if (painted != 0)
+            {
+                return 1;
+            }
         }
 
-        _firstFrameTimeout.Stop();
-        _firstFrameTimeout.Tick -= RevealWindow;
-        _firstFrameTimeout = null;
-        RootGrid.Loaded -= OnFirstLoad;
-        CompositionTarget.Rendering -= OnFirstRendering;
-        var cloak = 0;
-        _ = DwmSetWindowAttribute(_windowHandle, DwmwaCloak, ref cloak, sizeof(int));
+        return DefSubclassProc(hwnd, message, wParam, lParam);
     }
 
     public void PresentToFront()
@@ -178,16 +157,16 @@ public sealed partial class MainWindow : Window
     {
         try
         {
-            if (DesktopAcrylicController.IsSupported())
+            if (MicaController.IsSupported())
             {
-                SystemBackdrop = new DesktopAcrylicBackdrop();
+                SystemBackdrop = new MicaBackdrop();
                 _micaSupported = true;
                 return;
             }
 
-            if (MicaController.IsSupported())
+            if (DesktopAcrylicController.IsSupported())
             {
-                SystemBackdrop = new MicaBackdrop();
+                SystemBackdrop = new DesktopAcrylicBackdrop();
                 _micaSupported = true;
                 return;
             }
@@ -250,7 +229,7 @@ public sealed partial class MainWindow : Window
 
         _appWindow.Resize(GetWindowSizePixels(InitialWidth, InitialHeight));
 
-        ApplyTitleBarTheme(RootGrid.ActualTheme);
+        ApplyTitleBarTheme(RootGrid.RequestedTheme == ElementTheme.Default ? RootGrid.ActualTheme : RootGrid.RequestedTheme);
         UpdateServiceIndicator();
         UpdateQuickServiceButton();
         UpdateServiceStoppedBannerVisibility();
@@ -304,10 +283,10 @@ public sealed partial class MainWindow : Window
         var isDark = RootGrid.ActualTheme == ElementTheme.Dark;
         var activeBg = new SolidColorBrush(isDark
             ? Color.FromArgb(36, 152, 206, 255)
-            : Color.FromArgb(224, 252, 249, 242));
+            : Color.FromArgb(230, 249, 246, 238));
         var activeBorder = new SolidColorBrush(isDark
             ? Color.FromArgb(46, 224, 242, 255)
-            : Color.FromArgb(255, 220, 207, 184));
+            : Color.FromArgb(255, 227, 220, 203));
         var activeFg = new SolidColorBrush(isDark
             ? Color.FromArgb(255, 245, 248, 255)
             : Color.FromArgb(255, 38, 32, 25));
@@ -339,10 +318,12 @@ public sealed partial class MainWindow : Window
     private void ApplyTitleBarTheme(ElementTheme theme)
     {
         var isDark = theme == ElementTheme.Dark;
+        // Match the HWND erase color to the XAML surface before DWM presents its first frame (COLORREF).
+        _ = SetWindowSubclass(_windowHandle, BackgroundProc, 1, isDark ? 0x00221710u : 0x00FFFFFFu);
 
         if (_micaSupported)
         {
-            RootGrid.Background = new SolidColorBrush(isDark ? Colors.Transparent : Color.FromArgb(138, 245, 235, 215));
+            RootGrid.Background = new SolidColorBrush(isDark ? Colors.Transparent : Color.FromArgb(176, 255, 255, 255));
         }
         else
         {
@@ -627,7 +608,7 @@ public sealed partial class MainWindow : Window
 
     private void OnWindowClosed(object sender, WindowEventArgs args)
     {
-        RevealWindow(sender, args);
+        _ = RemoveWindowSubclass(_windowHandle, BackgroundProc, 1);
         Controller.PropertyChanged -= OnControllerPropertyChanged;
         App.ThemeService.ResolvedThemeChanged -= OnResolvedThemeChanged;
         RootGrid.ActualThemeChanged -= OnRootActualThemeChanged;
@@ -662,6 +643,35 @@ public sealed partial class MainWindow : Window
 
     [DllImport("kernel32.dll")]
     private static extern int MulDiv(int number, int numerator, int denominator);
+
+    private delegate IntPtr SubclassProc(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam, nuint id, nuint data);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeRect
+    {
+        public int Left, Top, Right, Bottom;
+    }
+
+    [DllImport("comctl32.dll")]
+    private static extern bool SetWindowSubclass(IntPtr hwnd, SubclassProc callback, nuint id, nuint data);
+
+    [DllImport("comctl32.dll")]
+    private static extern bool RemoveWindowSubclass(IntPtr hwnd, SubclassProc callback, nuint id);
+
+    [DllImport("comctl32.dll")]
+    private static extern IntPtr DefSubclassProc(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetClientRect(IntPtr hwnd, out NativeRect rect);
+
+    [DllImport("user32.dll")]
+    private static extern int FillRect(IntPtr hdc, ref NativeRect rect, IntPtr brush);
+
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr GetStockObject(int index);
+
+    [DllImport("gdi32.dll")]
+    private static extern uint SetDCBrushColor(IntPtr hdc, uint color);
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int valueSize);

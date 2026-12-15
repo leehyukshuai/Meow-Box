@@ -1293,7 +1293,6 @@
   <data name="Tray.Menu.ExitService" xml:space="preserve"><value>退出服务</value></data>
   <data name="Battery.Overview.Ac" xml:space="preserve"><value>已接通电源</value></data>
   <data name="Battery.Overview.Battery" xml:space="preserve"><value>使用电池</value></data>
-  <data name="Battery.EnergySaver.Enter" xml:space="preserve"><value>进入省电模式</value></data>
   <data name="Battery.EnergySaver.RequiresBattery" xml:space="preserve"><value>仅在使用电池时可进入省电模式。</value></data>
   <data name="Tray.Status.Running" xml:space="preserve"><value>运行中</value></data>
   <data name="Tray.Status.Paused" xml:space="preserve"><value>已暂停</value></data>
@@ -1409,7 +1408,7 @@
   <data name="Nfc.Badge.RestoreFailed" xml:space="preserve"><value>恢复失败</value></data>
   <data name="Nfc.Badge.ReadFailed" xml:space="preserve"><value>读取失败</value></data>
   <!-- Lane B -->
-  <data name="PerformanceBatteryInfoBar.Message" xml:space="preserve"><value>在使用省电模式时，无法调整其他性能模式，退出省电模式后才可以进行调节。</value></data>
+  <data name="PerformanceBatteryInfoBar.Message" xml:space="preserve"><value>省电模式可降低功耗，延长电池续航。选择其他性能模式即可退出省电模式。</value></data>
   <data name="Battery.Performance.Battery" xml:space="preserve"><value>省电</value></data>
   <data name="SyncWindowsEnergySaverLabel.Text" xml:space="preserve"><value>同步 Windows 节能模式</value></data>
   <data name="SyncWindowsEnergySaverDescription.Text" xml:space="preserve"><value>进入或退出省电模式时，同步开启或关闭 Windows 节能模式。</value></data>
@@ -1428,5 +1427,4 @@
   <data name="ActionPicker.CountFormat" xml:space="preserve"><value>共 {0} 项</value></data>
   <data name="AppPicker.TotalCountFormat" xml:space="preserve"><value>共 {0} 项</value></data>
   <data name="ActionPicker.FilteredCountFormat" xml:space="preserve"><value>{0} / {1}</value></data>
-  <data name="Battery.EnergySaver.Exit" xml:space="preserve"><value>退出省电模式</value></data>
 </root>

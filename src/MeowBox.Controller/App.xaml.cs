@@ -114,7 +114,7 @@ public partial class App : Application
         }
 
         MainWindow = new MainWindow();
-        MainWindow.PresentToFront();
+        MainWindow.Activate();
         MainWindow.DispatcherQueue.TryEnqueue(static () =>
         {
             if (App.MainWindow is null)

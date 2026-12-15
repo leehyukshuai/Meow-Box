@@ -1190,19 +1190,19 @@
   <data name="Battery.Cycle.MoveRightTooltip" xml:space="preserve"><value>Move later</value></data>
   <data name="Battery.Cycle.KeepOneTooltip" xml:space="preserve"><value>At least one mode must remain enabled</value></data>
   <data name="PerformanceExtremeInfoBar.Title" xml:space="preserve">
-    <value>Extreme mode</value>
+    <value>Extreme Mode</value>
   </data>
   <data name="PerformanceExtremeInfoBar.Message" xml:space="preserve">
     <value>Extreme adjusts to the power source for demanding tasks such as gaming or compiling. Fan noise and temperature may increase.</value>
   </data>
   <data name="PerformanceSilentInfoBar.Title" xml:space="preserve">
-    <value>Silent mode</value>
+    <value>Quiet Mode</value>
   </data>
   <data name="PerformanceSilentInfoBar.Message" xml:space="preserve">
-    <value>Silent sets the hardware to Silent mode. Use it for light office work, web browsing, or nighttime use; it prioritizes lower fan noise and heat.</value>
+    <value>Quiet Mode reduces fan noise and heat for light office work, web browsing, or nighttime use.</value>
   </data>
   <data name="PerformanceSmartInfoBar.Title" xml:space="preserve">
-    <value>Smart mode</value>
+    <value>Smart Mode</value>
   </data>
   <data name="PerformanceSmartInfoBar.Message" xml:space="preserve">
     <value>Smart sets the hardware to Smart mode. Use it for everyday work; it automatically balances performance, temperature, and noise.</value>
@@ -1293,7 +1293,6 @@
   <data name="Tray.Menu.ExitService" xml:space="preserve"><value>Exit Service</value></data>
   <data name="Battery.Overview.Ac" xml:space="preserve"><value>Plugged in</value></data>
   <data name="Battery.Overview.Battery" xml:space="preserve"><value>On battery</value></data>
-  <data name="Battery.EnergySaver.Enter" xml:space="preserve"><value>Enter Power Saver</value></data>
   <data name="Battery.EnergySaver.RequiresBattery" xml:space="preserve"><value>Power Saver is only available on battery.</value></data>
   <data name="Tray.Status.Running" xml:space="preserve"><value>Running</value></data>
   <data name="Tray.Status.Paused" xml:space="preserve"><value>Paused</value></data>
@@ -1409,7 +1408,7 @@
   <data name="Nfc.Badge.RestoreFailed" xml:space="preserve"><value>Restore failed</value></data>
   <data name="Nfc.Badge.ReadFailed" xml:space="preserve"><value>Read failed</value></data>
   <!-- Lane B -->
-  <data name="PerformanceBatteryInfoBar.Message" xml:space="preserve"><value>Other performance modes are unavailable while Power Saver is on. Exit Power Saver to change modes.</value></data>
+  <data name="PerformanceBatteryInfoBar.Message" xml:space="preserve"><value>Power Saver reduces power use to extend battery life. Select another performance mode to exit Power Saver.</value></data>
   <data name="Battery.Performance.Battery" xml:space="preserve"><value>Power Saver</value></data>
   <data name="SyncWindowsEnergySaverLabel.Text" xml:space="preserve"><value>Sync Windows Energy Saver</value></data>
   <data name="SyncWindowsEnergySaverDescription.Text" xml:space="preserve"><value>Turn Windows Energy Saver on or off together with Power Saver.</value></data>
@@ -1428,5 +1427,4 @@
   <data name="ActionPicker.CountFormat" xml:space="preserve"><value>{0} actions</value></data>
   <data name="AppPicker.TotalCountFormat" xml:space="preserve"><value>{0} apps</value></data>
   <data name="ActionPicker.FilteredCountFormat" xml:space="preserve"><value>{0} / {1}</value></data>
-  <data name="Battery.EnergySaver.Exit" xml:space="preserve"><value>Exit Power Saver</value></data>
 </root>

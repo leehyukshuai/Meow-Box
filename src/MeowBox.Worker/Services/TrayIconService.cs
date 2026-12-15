@@ -169,7 +169,7 @@ internal sealed class TrayMenu : IDisposable
 
         var modes = AddSubmenu(GetString("Tray.Menu.Performance", "Performance Mode"));
         AddItem(modes, GetPerformanceModeLabel(Battery), () => selectMode(WorkerCommandType.EnterBatterySaver),
-            state.SelectedPerformanceModeKey == Battery, !state.IsAcPowered);
+            state.SelectedPerformanceModeKey == Battery, CanSelectPerformanceMode(Battery, state.IsAcPowered));
         AddItem(modes, GetString("Tray.Menu.Quiet", "Quiet Mode"), () => selectMode(Silent),
             state.SelectedPerformanceModeKey == Silent);
         AddItem(modes, GetString("Tray.Menu.Smart", "Smart Mode"), () => selectMode(Smart),

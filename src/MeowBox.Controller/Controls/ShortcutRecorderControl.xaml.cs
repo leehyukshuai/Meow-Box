@@ -623,22 +623,22 @@ public sealed partial class ShortcutRecorderControl : UserControl
 
         return isLight
             ? new KeycapPalette(
-                CapFace: ColorHelper.FromArgb(255, 252, 249, 242),
-                CapLip: ColorHelper.FromArgb(255, 234, 224, 204),
-                CapBorder: ColorHelper.FromArgb(255, 207, 192, 166),
+                CapFace: ColorHelper.FromArgb(255, 246, 242, 232),
+                CapLip: ColorHelper.FromArgb(255, 237, 231, 217),
+                CapBorder: ColorHelper.FromArgb(255, 216, 208, 190),
                 CapText: ColorHelper.FromArgb(255, 38, 32, 25),
                 ActiveCapFace: ColorHelper.FromArgb(255, 255, 238, 217),
                 ActiveCapLip: ColorHelper.FromArgb(255, 239, 198, 148),
                 ActiveCapBorder: ColorHelper.FromArgb(255, 172, 92, 42),
-                PlaceholderCapFace: ColorHelper.FromArgb(255, 241, 233, 216),
-                PlaceholderCapLip: ColorHelper.FromArgb(255, 224, 211, 188),
-                PlaceholderCapBorder: ColorHelper.FromArgb(255, 202, 185, 158),
+                PlaceholderCapFace: ColorHelper.FromArgb(255, 241, 236, 224),
+                PlaceholderCapLip: ColorHelper.FromArgb(255, 227, 220, 203),
+                PlaceholderCapBorder: ColorHelper.FromArgb(255, 200, 190, 169),
                 PlusColor: ColorHelper.FromArgb(255, 102, 91, 77),
                 SubtleText: ColorHelper.FromArgb(255, 102, 91, 77),
                 AccentText: ColorHelper.FromArgb(255, 118, 66, 36),
                 AccentDot: ColorHelper.FromArgb(255, 147, 91, 50),
-                StatusPillBackground: ColorHelper.FromArgb(140, 241, 233, 216),
-                StatusPillBorder: ColorHelper.FromArgb(255, 220, 207, 184),
+                StatusPillBackground: ColorHelper.FromArgb(140, 241, 236, 224),
+                StatusPillBorder: ColorHelper.FromArgb(255, 227, 220, 203),
                 StatusPillActiveBackground: ColorHelper.FromArgb(40, 147, 91, 50),
                 StatusPillActiveBorder: ColorHelper.FromArgb(120, 147, 91, 50))
             : new KeycapPalette(

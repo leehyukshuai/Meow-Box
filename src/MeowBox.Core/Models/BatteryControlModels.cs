@@ -51,6 +51,9 @@ public static class BatteryControlCatalog
 
     public static IReadOnlyList<string> PerformanceModeCycleOptionOrder { get; } = [Silent, Smart, Extreme];
 
+    public static bool CanSelectPerformanceMode(string modeKey, bool? isAcPowered) =>
+        modeKey == Battery ? isAcPowered == false : PerformanceModeCycleOptionOrder.Contains(modeKey);
+
     public static IReadOnlyList<int> ChargeLimitOrder { get; } =
     [
         40,

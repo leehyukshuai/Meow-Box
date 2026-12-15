@@ -798,11 +798,7 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         BatteryControlBusy = true;
         try
         {
-            var response = await _workerPipeClient.SendAsync(new WorkerRequest
-            {
-                Command = WorkerCommandType.SetPerformanceMode,
-                PerformanceModeKey = normalizedModeKey
-            }, 2500);
+            var response = await _workerPipeClient.SendAsync(WorkerRequest.ForPerformanceMode(normalizedModeKey), 2500);
             if (response?.Success != true)
             {
                 throw new InvalidOperationException(response?.Error ?? ResourceStringService.GetString("Battery.Status.CouldNotChangePerformance", "Could not change the performance mode."));
@@ -815,27 +811,6 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         {
             CurrentPerformanceSelectionKey = previousSelectionKey;
             throw;
-        }
-        finally
-        {
-            BatteryControlBusy = false;
-        }
-    }
-
-    public async Task SetBatterySaverEnabledAsync(bool enabled)
-    {
-        BatteryControlBusy = true;
-        try
-        {
-            var response = await _workerPipeClient.SendAsync(
-                new WorkerRequest { Command = enabled ? WorkerCommandType.EnterBatterySaver : WorkerCommandType.ExitBatterySaver }, 2500);
-            if (response is not { Success: true, Battery: { } battery })
-            {
-                throw new InvalidOperationException(response?.Error ??
-                    ResourceStringService.GetString("Battery.Status.CouldNotChangePerformance", "Could not change the performance mode."));
-            }
-
-            ApplyBatteryState(battery);
         }
         finally
         {
