@@ -13,7 +13,7 @@ public sealed class CoreAndProtocolTests
     private static readonly JsonSerializerOptions ProtocolOptions = new(JsonSerializerDefaults.Web);
 
     [Fact]
-    public void WorkerProtocol_RoundTripsPreviewAndQuickHubCommands()
+    public void WorkerProtocol_RoundTripsPreviewAndSaverCommands()
     {
         var preview = new WorkerRequest
         {
@@ -33,9 +33,9 @@ public sealed class CoreAndProtocolTests
         Assert.Equal(900, parsed.OsdDurationMs);
         Assert.Equal(120, parsed.OsdSizePercent);
 
-        var hubJson = JsonSerializer.Serialize(new WorkerRequest { Command = WorkerCommandType.ShowQuickHub }, ProtocolOptions);
-        var hubParsed = JsonSerializer.Deserialize<WorkerRequest>(hubJson, ProtocolOptions);
-        Assert.Equal(WorkerCommandType.ShowQuickHub, hubParsed?.Command);
+        var saverJson = JsonSerializer.Serialize(new WorkerRequest { Command = WorkerCommandType.EnterBatterySaver }, ProtocolOptions);
+        var saverParsed = JsonSerializer.Deserialize<WorkerRequest>(saverJson, ProtocolOptions);
+        Assert.Equal(WorkerCommandType.EnterBatterySaver, saverParsed?.Command);
     }
 
     [Fact]

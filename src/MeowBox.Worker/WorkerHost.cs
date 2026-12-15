@@ -43,7 +43,6 @@ internal sealed class WorkerHost : IDisposable
     private FileSystemWatcher? _configWatcher;
     private WmiEventMonitor? _wmiMonitor;
     private TrayIconService? _trayIconService;
-    private TrayQuickHubForm? _quickHubForm;
     private WorkerOsdService? _osdService;
     private AppConfiguration _configuration = AppConfiguration.CreateDefault();
     private IReadOnlyList<KeyDefinitionConfiguration> _runtimeKeys = [];
@@ -251,7 +250,6 @@ internal sealed class WorkerHost : IDisposable
         _touchpadInputService.StateChanged -= OnTouchpadStateChanged;
         _touchpadStreamServer.Dispose();
         _touchpadInputService.Dispose();
-        _quickHubForm?.Dispose();
         _trayIconService?.Dispose();
         _osdService?.Dispose();
         _shellReadyCancellation.Dispose();
@@ -278,11 +276,10 @@ internal sealed class WorkerHost : IDisposable
                 Battery = DecorateBatteryState(_batteryControlService.QueryState()),
                 Status = BuildStatus()
             })),
-            WorkerCommandType.SetPerformanceMode or WorkerCommandType.ExitBatterySaver => Task.FromResult(new WorkerRequestResult(SetPerformanceMode(request))),
+            WorkerCommandType.SetPerformanceMode or WorkerCommandType.EnterBatterySaver or WorkerCommandType.ExitBatterySaver
+                => Task.FromResult(new WorkerRequestResult(SetPerformanceMode(request))),
             WorkerCommandType.SetChargeLimit => Task.FromResult(new WorkerRequestResult(SetChargeLimit(request))),
             WorkerCommandType.PreviewOsd => Task.FromResult(new WorkerRequestResult(PreviewOsd(request))),
-            WorkerCommandType.ShowQuickHub => Task.FromResult(new WorkerRequestResult(ShowQuickHubCommand())),
-            WorkerCommandType.HideQuickHub => Task.FromResult(new WorkerRequestResult(HideQuickHubCommand())),
             WorkerCommandType.GetNfcStatus => Task.Run(() => new WorkerRequestResult(GetNfcStatusCommand())),
             WorkerCommandType.ReadNfcTag => Task.Run(() => new WorkerRequestResult(ReadNfcTagCommand())),
             WorkerCommandType.WriteNfcNdef => Task.Run(() => new WorkerRequestResult(WriteNfcNdefCommand(request))),
@@ -312,7 +309,7 @@ internal sealed class WorkerHost : IDisposable
         }
 
         ScheduleBatteryAutomationEvaluation();
-        RefreshTrayAndQuickHubUi();
+        RefreshTrayTooltip();
     }
 
     private void OnNativeSystemResumed()
@@ -369,11 +366,9 @@ internal sealed class WorkerHost : IDisposable
 
     private WorkerResponse SetPerformanceMode(WorkerRequest request)
     {
-        var mode = request.Command == WorkerCommandType.ExitBatterySaver
-            ? WorkerCommandType.ExitBatterySaver
-            : request.PerformanceModeKey;
+        var mode = request.Command == WorkerCommandType.SetPerformanceMode ? request.PerformanceModeKey : request.Command;
         if (mode is not (BatteryControlCatalog.Silent or BatteryControlCatalog.Smart or
-            BatteryControlCatalog.Extreme or WorkerCommandType.ExitBatterySaver))
+            BatteryControlCatalog.Extreme or WorkerCommandType.EnterBatterySaver or WorkerCommandType.ExitBatterySaver))
         {
             return new WorkerResponse
             {
@@ -447,34 +442,6 @@ internal sealed class WorkerHost : IDisposable
         return new WorkerResponse
         {
             Success = true
-        };
-    }
-
-    private WorkerResponse ShowQuickHubCommand()
-    {
-        if (Volatile.Read(ref _disposed) == 0)
-        {
-            _syncContext.Post(_ => ShowQuickHub(), null);
-        }
-
-        return new WorkerResponse
-        {
-            Success = true,
-            Status = BuildStatus()
-        };
-    }
-
-    private WorkerResponse HideQuickHubCommand()
-    {
-        if (Volatile.Read(ref _disposed) == 0)
-        {
-            _syncContext.Post(_ => _quickHubForm?.HideHub(recordDeactivate: false), null);
-        }
-
-        return new WorkerResponse
-        {
-            Success = true,
-            Status = BuildStatus()
         };
     }
 
@@ -935,7 +902,7 @@ internal sealed class WorkerHost : IDisposable
         // A saved threshold must reach the UI even if the hardware mode did not change.
         if (trayThreshold.HasValue)
         {
-            RefreshTrayAndQuickHubUi();
+            RefreshTrayTooltip();
             _ = NotifyControllerAsync(WorkerNotificationType.Started);
         }
     }
@@ -1194,7 +1161,7 @@ internal sealed class WorkerHost : IDisposable
                 }
             }
 
-            RefreshTrayAndQuickHubUi();
+            RefreshTrayTooltip();
             await NotifyControllerAsync(WorkerNotificationType.Started);
         }
         catch (OperationCanceledException)
@@ -1481,12 +1448,12 @@ internal sealed class WorkerHost : IDisposable
             _stateMessage = "Could not persist charge limit preference: " + exception.Message;
         }
 
-        RefreshTrayAndQuickHubUi();
+        RefreshTrayTooltip();
     }
 
     private void NotifyControllerAboutBatteryMutation()
     {
-        RefreshTrayAndQuickHubUi();
+        RefreshTrayTooltip();
         _ = NotifyControllerAsync(WorkerNotificationType.Started);
         _ = RefreshBatteryStateAfterMutationAsync();
     }
@@ -1546,38 +1513,20 @@ internal sealed class WorkerHost : IDisposable
     {
         _trayIconService ??= new TrayIconService(
             OpenController,
-            ToggleQuickHub,
             () => GetOsdService().ResolveDarkTheme(_configuration.Theme),
             GetCachedTrayBattery,
             RefreshTrayBatteryAsync,
             ApplyPowerRequestFromTray,
-            () => ApplyPowerRequestFromTray(WorkerCommandType.ExitBatterySaver),
             percent => ScheduleBatteryAutomationEvaluation(percent),
             SelectChargeLimitFromTray,
             RequestHardExit);
         return _trayIconService;
     }
 
-    private TrayQuickHubForm GetQuickHubForm()
-    {
-        _quickHubForm ??= new TrayQuickHubForm(
-            OpenController,
-            ApplyPowerRequestFromTray,
-            () => ApplyPowerRequestFromTray(WorkerCommandType.ExitBatterySaver),
-            SelectChargeLimitFromTray);
-        return _quickHubForm;
-    }
-
     private BatteryControlState GetCachedTrayBattery()
     {
         _batteryControlService.TryGetCachedState(out var cached);
         return DecorateBatteryState(cached);
-    }
-
-    private TrayQuickHubState BuildQuickHubState()
-    {
-        var darkTheme = GetOsdService().ResolveDarkTheme(_configuration.Theme);
-        return new TrayQuickHubState(_configuration.Preferences.IsListening, darkTheme, GetCachedTrayBattery());
     }
 
     private void RefreshTrayBatteryAsync()
@@ -1587,60 +1536,12 @@ internal sealed class WorkerHost : IDisposable
             try
             {
                 _ = DecorateBatteryState(_batteryControlService.QueryState());
-                RefreshTrayAndQuickHubUi();
+                RefreshTrayTooltip();
             }
             catch
             {
             }
         });
-    }
-
-    private void ToggleQuickHub()
-    {
-        if (Volatile.Read(ref _disposed) != 0)
-        {
-            return;
-        }
-
-        try
-        {
-            if (!_configuration.Preferences.EnableTrayQuickHub)
-            {
-                OpenController();
-                return;
-            }
-
-            var hub = GetQuickHubForm();
-            var wasVisible = hub.Visible;
-            hub.ToggleFromTray(BuildQuickHubState());
-            if (!wasVisible && hub.Visible)
-            {
-                RefreshTrayBatteryAsync();
-            }
-        }
-        catch (Exception exception)
-        {
-            _stateMessage = exception.Message;
-        }
-    }
-
-    private void ShowQuickHub()
-    {
-        if (Volatile.Read(ref _disposed) != 0)
-        {
-            return;
-        }
-
-        try
-        {
-            var hub = GetQuickHubForm();
-            hub.ShowAtWorkingAreaCorner(BuildQuickHubState());
-            RefreshTrayBatteryAsync();
-        }
-        catch (Exception exception)
-        {
-            _stateMessage = exception.Message;
-        }
     }
 
     private void ApplyPowerRequestFromTray(string request)
@@ -1684,7 +1585,7 @@ internal sealed class WorkerHost : IDisposable
         });
     }
 
-    private void RefreshTrayAndQuickHubUi()
+    private void RefreshTrayTooltip()
     {
         if (Volatile.Read(ref _disposed) != 0)
         {
@@ -1708,13 +1609,7 @@ internal sealed class WorkerHost : IDisposable
                     modeLabel = BatteryControlCatalog.GetSelectedPerformanceModeLabel(battery.SelectedPerformanceModeKey);
                 }
 
-                _trayIconService?.UpdateMenuState(battery);
                 _trayIconService?.UpdateTooltip(isListening, modeLabel);
-                if (_quickHubForm is { IsDisposed: false, Visible: true })
-                {
-                    var darkTheme = GetOsdService().ResolveDarkTheme(_configuration.Theme);
-                    _quickHubForm.ApplyState(new TrayQuickHubState(isListening, darkTheme, battery));
-                }
             }
             catch
             {
@@ -1734,11 +1629,10 @@ internal sealed class WorkerHost : IDisposable
         {
             var tray = GetTrayIconService();
             tray.SetVisible(true);
-            RefreshTrayAndQuickHubUi();
+            RefreshTrayTooltip();
             return;
         }
 
-        _quickHubForm?.HideHub(recordDeactivate: false);
         _trayIconService?.SetVisible(false);
     }
 

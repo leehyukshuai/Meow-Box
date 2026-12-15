@@ -1,5 +1,6 @@
 using MeowBox.Core.Contracts;
 using MeowBox.Core.Models;
+using MeowBox.Core.Services;
 using static MeowBox.Core.Models.BatteryControlCatalog;
 
 namespace MeowBox.Worker.Services;
@@ -12,7 +13,7 @@ internal sealed class BatterySaverCoordinator(
 {
     private int? _threshold;
     private string? _mode;
-    private bool _exitedOnDc;
+    private bool? _manualSaverOnDc;
     private bool _windowsSaverRequested;
     private bool _releasePending;
     private int _syncVersion;
@@ -21,7 +22,7 @@ internal sealed class BatterySaverCoordinator(
 
     public void OnAcConnected()
     {
-        _exitedOnDc = false;
+        _manualSaverOnDc = null;
         ReleaseWindowsSaver();
     }
 
@@ -63,7 +64,7 @@ internal sealed class BatterySaverCoordinator(
         var threshold = state.EnergySaverThresholdPercent;
         if (ac || _threshold != threshold)
         {
-            _exitedOnDc = false;
+            _manualSaverOnDc = null;
             _threshold = threshold;
         }
 
@@ -75,18 +76,26 @@ internal sealed class BatterySaverCoordinator(
             ReleaseWindowsSaver();
         }
 
+        var enter = request == WorkerCommandType.EnterBatterySaver;
         var exit = request == WorkerCommandType.ExitBatterySaver;
-        if (request == Battery || (exit && !saving) || (saving && request is not null && !exit))
+        if (enter && ac)
+        {
+            throw new InvalidOperationException(ResourceStringService.GetString(
+                "Battery.EnergySaver.RequiresBattery", "Power Saver is only available on battery."));
+        }
+
+        if (request == Battery || (exit && !saving) || (saving && request == HotkeyActionType.CyclePerformanceMode))
         {
             return state;
         }
 
-        var shouldSave = !ac && !exit && !_exitedOnDc && (threshold == AutoSwitchAlwaysThreshold ||
-            (threshold > 0 && (state.BatteryLevelPercent < 0 ? saving : state.BatteryLevelPercent <= threshold)));
+        var automatic = threshold == AutoSwitchAlwaysThreshold ||
+            (threshold > 0 && (state.BatteryLevelPercent < 0 ? saving : state.BatteryLevelPercent <= threshold));
         var target = request switch
         {
+            WorkerCommandType.EnterBatterySaver => Battery,
             HotkeyActionType.CyclePerformanceMode => GetNextCyclePerformanceModeKey(current, preferences.PerformanceModeCycleKeys),
-            null when shouldSave => Battery,
+            null when !ac && (_manualSaverOnDc ?? automatic) => Battery,
             null or WorkerCommandType.ExitBatterySaver when saving => NormalizePerformanceModeCycleKeys(preferences.PerformanceModeCycleKeys)[0],
             _ => request ?? current
         };
@@ -105,9 +114,9 @@ internal sealed class BatterySaverCoordinator(
         }
 
         _mode = target;
-        if (exit && !ac)
+        if (!ac && (enter || (saving && request is not null)))
         {
-            _exitedOnDc = true;
+            _manualSaverOnDc = enteringSaver;
         }
 
         if (!ac && preferences.SyncWindowsEnergySaver)

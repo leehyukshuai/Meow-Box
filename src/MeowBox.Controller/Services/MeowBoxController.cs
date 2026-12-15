@@ -163,8 +163,6 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         private set => SetProperty(ref _languagePreference, value);
     }
 
-    public bool TrayQuickHubEnabled => _configuration.Preferences.EnableTrayQuickHub;
-
     public bool TrayIconEnabled
     {
         get => _trayIconEnabled;
@@ -824,13 +822,13 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         }
     }
 
-    public async Task ExitBatterySaverAsync()
+    public async Task SetBatterySaverEnabledAsync(bool enabled)
     {
         BatteryControlBusy = true;
         try
         {
             var response = await _workerPipeClient.SendAsync(
-                new WorkerRequest { Command = WorkerCommandType.ExitBatterySaver }, 2500);
+                new WorkerRequest { Command = enabled ? WorkerCommandType.EnterBatterySaver : WorkerCommandType.ExitBatterySaver }, 2500);
             if (response is not { Success: true, Battery: { } battery })
             {
                 throw new InvalidOperationException(response?.Error ??
@@ -1018,14 +1016,6 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
     {
         _configuration.Preferences.ShowTrayIcon = enabled;
         TrayIconEnabled = enabled;
-        SaveConfiguration();
-        _ = ReloadWorkerAsync();
-    }
-
-    public void SetTrayQuickHubEnabled(bool enabled)
-    {
-        _configuration.Preferences.EnableTrayQuickHub = enabled;
-        OnPropertyChanged(nameof(TrayQuickHubEnabled));
         SaveConfiguration();
         _ = ReloadWorkerAsync();
     }
@@ -1527,7 +1517,6 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
             SelectedActionTag = ActionTags.FirstOrDefault();
             LanguagePreference = _configuration.Preferences.Language;
             TrayIconEnabled = _configuration.Preferences.ShowTrayIcon;
-            OnPropertyChanged(nameof(TrayQuickHubEnabled));
             ShowEasterEggs = _configuration.Preferences.ShowEasterEggs;
             SwitchToBatteryModeOnDcThresholdPercent = BatteryControlCatalog.NormalizeBatteryModeOnDcThresholdPercent(
                 _configuration.Preferences.SwitchToBatteryModeOnDcThresholdPercent);

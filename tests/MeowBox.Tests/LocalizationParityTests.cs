@@ -78,10 +78,22 @@ public sealed class LocalizationParityTests
             {
                 Assert.Equal("在使用省电模式时，无法调整其他性能模式，退出省电模式后才可以进行调节。",
                     labels["PerformanceBatteryInfoBar.Message"]);
-                Assert.Equal("切换性能模式时，会按从上到下的顺序切换被勾选的模式。首条模式会被设为默认的性能模式。",
+                Assert.Equal("切换性能模式时，会按从左到右的顺序切换被勾选的模式。首条模式会被设为默认的性能模式。",
                     labels["PerformanceCycleDescriptionTextBlock.Text"]);
             }
+            else
+            {
+                Assert.Contains("left to right", labels["PerformanceCycleDescriptionTextBlock.Text"]);
+            }
 
+            Assert.Equal(chinese ? "进入省电模式" : "Enter Power Saver", labels["Battery.EnergySaver.Enter"]);
+            Assert.Equal(chinese ? "仪表盘" : "Dashboard", labels["Tray.Menu.Dashboard"]);
+            Assert.Equal(chinese ? "性能模式" : "Performance Mode", labels["Tray.Menu.Performance"]);
+            Assert.Equal(chinese ? "静谧模式" : "Quiet Mode", labels["Tray.Menu.Quiet"]);
+            Assert.Equal(chinese ? "智能模式" : "Smart Mode", labels["Tray.Menu.Smart"]);
+            Assert.Equal(chinese ? "极限模式" : "Extreme Mode", labels["Tray.Menu.Extreme"]);
+            Assert.Equal(chinese ? "智能充电" : "Smart Charging", labels["Tray.Menu.Charging"]);
+            Assert.Equal(chinese ? "退出服务" : "Exit Service", labels["Tray.Menu.ExitService"]);
             Assert.Equal(chinese ? "循环顺序" : "Cycle order", labels["PerformanceCycleTitleTextBlock.Text"]);
             Assert.Equal(chinese ? "进入省电模式时同步开启 Windows 节能" : "Sync Windows Energy Saver",
                 labels["SyncWindowsEnergySaverLabel.Text"]);

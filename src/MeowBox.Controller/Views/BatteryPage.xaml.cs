@@ -308,7 +308,6 @@ public sealed partial class BatteryPage : Page
         BatterySaverPillAlways.Content = BatteryControlCatalog.GetEnergySaverThresholdLabel(BatteryControlCatalog.AutoSwitchAlwaysThreshold);
 
         SaverActiveLabel.Text = ResourceStringService.GetString("Battery.EnergySaver.Active", "Power Saver on");
-        ExitBatterySaverButton.Content = ResourceStringService.GetString("Battery.EnergySaver.Exit", "Exit Power Saver");
         PerformanceSilentButton.Content = CreatePerformanceModeButtonContent(
             ResourceStringService.GetString("PerformanceSilentInfoBar.Title", "Silent mode"),
             "\uE708");
@@ -349,8 +348,11 @@ public sealed partial class BatteryPage : Page
             button.IsEnabled = controlsEnabled && !saving;
         }
 
-        SaverActivePanel.Visibility = saving ? Visibility.Visible : Visibility.Collapsed;
-        ExitBatterySaverButton.IsEnabled = controlsEnabled && saving;
+        SaverActiveBadge.Visibility = saving ? Visibility.Visible : Visibility.Collapsed;
+        BatterySaverButton.Content = saving
+            ? ResourceStringService.GetString("Battery.EnergySaver.Exit", "Exit Power Saver")
+            : ResourceStringService.GetString("Battery.EnergySaver.Enter", "Enter Power Saver");
+        BatterySaverButton.IsEnabled = controlsEnabled && Controller.IsAcPowered == false;
         SyncWindowsEnergySaverToggle.IsOn = Controller.SyncWindowsEnergySaver;
         SyncWindowsEnergySaverToggle.IsEnabled = !Controller.BatteryControlBusy;
 
@@ -376,8 +378,8 @@ public sealed partial class BatteryPage : Page
         if (Controller.IsAcPowered.HasValue)
         {
             PowerSourceValueTextBlock.Text = Controller.IsAcPowered.Value
-                ? ResourceStringService.GetString("QuickHub.Power.Ac", "Plugged in")
-                : ResourceStringService.GetString("QuickHub.Power.Battery", "On battery");
+                ? ResourceStringService.GetString("Battery.Overview.Ac", "Plugged in")
+                : ResourceStringService.GetString("Battery.Overview.Battery", "On battery");
         }
         else
         {
@@ -496,21 +498,21 @@ public sealed partial class BatteryPage : Page
         }
     }
 
-    private async void OnExitBatterySaverClick(object sender, RoutedEventArgs e)
+    private async void OnBatterySaverClick(object sender, RoutedEventArgs e)
     {
-        if (_isLoading || !Controller.BatteryControlsEnabled)
+        if (_isLoading || !Controller.BatteryControlsEnabled || Controller.IsAcPowered != false)
         {
             return;
         }
 
         try
         {
-            await Controller.ExitBatterySaverAsync();
+            await Controller.SetBatterySaverEnabledAsync(Controller.CurrentPerformanceSelectionKey != BatteryControlCatalog.Battery);
         }
         catch (Exception exception)
         {
             await ShowMessageAsync(
-                ResourceStringService.GetString("Battery.EnergySaver.Exit", "Exit Power Saver"),
+                BatterySaverButton.Content.ToString()!,
                 exception.Message);
         }
     }

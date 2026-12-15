@@ -88,7 +88,7 @@
                                     Grid.Column="1"
                                     Toggled="OnAutostartChanged" />
                             </Grid>
-                            <Grid Style="{StaticResource SettingRowStyle}">
+                            <Grid Style="{StaticResource SettingRowStyle}" BorderThickness="0">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
@@ -102,23 +102,6 @@
                                     Grid.Column="1"
                                     Toggled="OnTrayIconChanged"
                                     AutomationProperties.LabeledBy="{Binding ElementName=TrayIconText}" />
-                            </Grid>
-                            <Grid Style="{StaticResource SettingRowStyle}" BorderThickness="0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center" Spacing="4">
-                                    <TextBlock x:Uid="TrayQuickHubText" x:Name="TrayQuickHubText" Style="{StaticResource SettingLabelStyle}" Text="Quick panel on tray click" />
-                                    <TextBlock x:Uid="TrayQuickHubDescription" Style="{StaticResource CaptionTextBlockStyle}" Text="Click the tray icon to open quick controls. Turn this off to open the main window instead." TextWrapping="Wrap" />
-                                </StackPanel>
-                                <ToggleSwitch
-                                    x:Name="TrayQuickHubToggleSwitch"
-                                    AutomationProperties.AutomationId="TrayQuickHubToggleSwitch"
-                                    Style="{StaticResource AlignedToggleSwitchStyle}"
-                                    Grid.Column="1"
-                                    Toggled="OnTrayQuickHubChanged"
-                                    AutomationProperties.LabeledBy="{Binding ElementName=TrayQuickHubText}" />
                             </Grid>
                         </StackPanel>
                     </Border>

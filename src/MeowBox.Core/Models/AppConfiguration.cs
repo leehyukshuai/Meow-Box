@@ -41,8 +41,6 @@ public sealed class AppPreferences
 
     public bool ShowTrayIcon { get; set; } = true;
 
-    public bool EnableTrayQuickHub { get; set; } = true;
-
     public bool ShowEasterEggs { get; set; } = true;
 
     public OsdPreferences Osd { get; set; } = new();

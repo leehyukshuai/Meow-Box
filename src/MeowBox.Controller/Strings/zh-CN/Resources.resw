@@ -1180,7 +1180,7 @@
     <value>循环顺序</value>
   </data>
   <data name="PerformanceCycleDescriptionTextBlock.Text" xml:space="preserve">
-    <value>切换性能模式时，会按从上到下的顺序切换被勾选的模式。首条模式会被设为默认的性能模式。</value>
+    <value>切换性能模式时，会按从左到右的顺序切换被勾选的模式。首条模式会被设为默认的性能模式。</value>
   </data>
   <data name="Battery.Cycle.DefaultBadge" xml:space="preserve"><value>默认</value></data>
   <data name="Battery.Cycle.MoveLeftTooltip" xml:space="preserve"><value>前移一位</value></data>
@@ -1281,17 +1281,19 @@
   </data>
   <data name="DecreaseValueButton.AutomationProperties.Name" xml:space="preserve"><value>减少数值</value></data>
   <data name="IncreaseValueButton.AutomationProperties.Name" xml:space="preserve"><value>增加数值</value></data>
-  <data name="Tray.Menu.OpenController" xml:space="preserve"><value>打开主窗口</value></data>
+  <data name="Tray.Menu.Dashboard" xml:space="preserve"><value>仪表盘</value></data>
+  <data name="Tray.Menu.Performance" xml:space="preserve"><value>性能模式</value></data>
+  <data name="Tray.Menu.Quiet" xml:space="preserve"><value>静谧模式</value></data>
+  <data name="Tray.Menu.Smart" xml:space="preserve"><value>智能模式</value></data>
+  <data name="Tray.Menu.Extreme" xml:space="preserve"><value>极限模式</value></data>
+  <data name="Tray.Menu.Charging" xml:space="preserve"><value>智能充电</value></data>
   <data name="Tray.Menu.ExitService" xml:space="preserve"><value>退出服务</value></data>
+  <data name="Battery.Overview.Ac" xml:space="preserve"><value>已接通电源</value></data>
+  <data name="Battery.Overview.Battery" xml:space="preserve"><value>使用电池</value></data>
+  <data name="Battery.EnergySaver.Enter" xml:space="preserve"><value>进入省电模式</value></data>
+  <data name="Battery.EnergySaver.RequiresBattery" xml:space="preserve"><value>仅在使用电池时可进入省电模式。</value></data>
   <data name="Tray.Status.Running" xml:space="preserve"><value>运行中</value></data>
   <data name="Tray.Status.Paused" xml:space="preserve"><value>已暂停</value></data>
-  <data name="QuickHub.OpenController" xml:space="preserve"><value>打开主窗口 ↗</value></data>
-  <data name="QuickHub.PerformanceSection" xml:space="preserve"><value>性能模式</value></data>
-  <data name="QuickHub.ChargingSection" xml:space="preserve"><value>智能充电</value></data>
-  <data name="QuickHub.Power.Ac" xml:space="preserve"><value>已接通电源</value></data>
-  <data name="QuickHub.Power.Battery" xml:space="preserve"><value>使用电池</value></data>
-  <data name="QuickHub.HardwareUnavailable" xml:space="preserve"><value>硬件不支持</value></data>
-  <data name="QuickHub.ChargeLimitFormat" xml:space="preserve"><value>上限 {0}%</value></data>
   <data name="Mapping.Summary.DisabledShort" xml:space="preserve"><value>已禁用</value></data>
   <data name="Mapping.Summary.OpenAppFormat" xml:space="preserve"><value>打开 {0}</value></data>
   <data name="Mapping.EnabledHint.Active" xml:space="preserve"><value>按下该按键时将执行下方自定义动作。</value></data>
@@ -1403,9 +1405,6 @@
   <data name="Nfc.Badge.Failed" xml:space="preserve"><value>写入失败</value></data>
   <data name="Nfc.Badge.RestoreFailed" xml:space="preserve"><value>恢复失败</value></data>
   <data name="Nfc.Badge.ReadFailed" xml:space="preserve"><value>读取失败</value></data>
-  <!-- Lane A -->
-  <data name="TrayQuickHubText.Text" xml:space="preserve"><value>托盘单击快捷面板</value></data>
-  <data name="TrayQuickHubDescription.Text" xml:space="preserve"><value>开启后单击托盘图标弹出快捷控制面板，关闭则直接打开主窗口。</value></data>
   <!-- Lane B -->
   <data name="PerformanceBatteryInfoBar.Message" xml:space="preserve"><value>在使用省电模式时，无法调整其他性能模式，退出省电模式后才可以进行调节。</value></data>
   <data name="Battery.Performance.Battery" xml:space="preserve"><value>省电</value></data>
@@ -1428,5 +1427,4 @@
   <data name="ActionPicker.FilteredCountFormat" xml:space="preserve"><value>{0} / {1}</value></data>
   <data name="Battery.EnergySaver.Active" xml:space="preserve"><value>省电模式已开启</value></data>
   <data name="Battery.EnergySaver.Exit" xml:space="preserve"><value>退出省电模式</value></data>
-  <data name="Tray.ExitSaverShort" xml:space="preserve"><value>退出省电</value></data>
 </root>

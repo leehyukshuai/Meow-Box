@@ -51,7 +51,6 @@ public sealed partial class SettingsPage : Page
             nameof(MeowBoxController.AutostartEnabled) or
             nameof(MeowBoxController.AutostartBusy) or
             nameof(MeowBoxController.TrayIconEnabled) or
-            nameof(MeowBoxController.TrayQuickHubEnabled) or
             nameof(MeowBoxController.ShowEasterEggs) or
             nameof(MeowBoxController.OsdDurationMs) or
             nameof(MeowBoxController.OsdDisplayMode) or
@@ -73,8 +72,6 @@ public sealed partial class SettingsPage : Page
             AutostartToggleSwitch.IsOn = Controller.AutostartEnabled;
             AutostartToggleSwitch.IsEnabled = !Controller.AutostartBusy;
             TrayIconToggleSwitch.IsOn = Controller.TrayIconEnabled;
-            TrayQuickHubToggleSwitch.IsEnabled = Controller.TrayIconEnabled;
-            TrayQuickHubToggleSwitch.IsOn = Controller.TrayQuickHubEnabled;
             ShowEasterEggsToggleSwitch.IsOn = Controller.ShowEasterEggs;
             OsdDurationSlider.Value = Controller.OsdDurationMs;
             OsdSizeSlider.Value = Controller.OsdSizePercent;
@@ -264,14 +261,6 @@ public sealed partial class SettingsPage : Page
         }
 
         Controller.SetCapsLockOsdEnabled(CapsLockOsdToggleSwitch.IsOn);
-    }
-
-    private void OnTrayQuickHubChanged(object sender, RoutedEventArgs e)
-    {
-        if (!_isLoading && TrayQuickHubToggleSwitch.IsOn != Controller.TrayQuickHubEnabled)
-        {
-            Controller.SetTrayQuickHubEnabled(TrayQuickHubToggleSwitch.IsOn);
-        }
     }
 
     private void OnTrayIconChanged(object sender, RoutedEventArgs e)

@@ -1,174 +1,83 @@
-using System.Drawing.Drawing2D;
-using System.Drawing.Text;
 using System.Runtime.InteropServices;
+using MeowBox.Core.Contracts;
 using MeowBox.Core.Models;
 using MeowBox.Core.Services;
+using static MeowBox.Core.Models.BatteryControlCatalog;
+using static MeowBox.Core.Services.ResourceStringService;
 
 namespace MeowBox.Worker.Services;
 
-internal sealed class TrayIconService : IDisposable
+internal sealed class TrayIconService : NativeWindow, IDisposable
 {
     private const int MaxTooltipLength = 63;
-
-    internal ContextMenuStrip Menu { get; } = new();
-    private readonly TrayMenuItem _performance = new();
-    private readonly TrayMenuItem _autoSaver = new();
-    private readonly TrayMenuItem _exitSaver = new() { Enabled = false };
-    private readonly TrayMenuItem _charging = new();
+    private const uint TpmRightButton = 0x0002;
+    private const uint TpmNoNotify = 0x0080;
+    private const uint TpmReturnCmd = 0x0100;
+    private const uint WmNull = 0;
     private readonly NotifyIcon _notifyIcon = new() { Text = "Meow Box" };
-    private readonly Font _menuFont = new("Segoe UI Variable Text", 9.5f);
     private readonly Icon _currentIcon = LoadApplicationIcon();
 
     public TrayIconService(
         Action openController,
-        Action onLeftClick,
         Func<bool> isDarkTheme,
-        Func<BatteryControlState?> getCachedBattery,
+        Func<BatteryControlState> getCachedBattery,
         Action refreshBattery,
         Action<string> selectPerformanceMode,
-        Action exitEnergySaver,
         Action<int> selectEnergySaverThreshold,
         Action<int> selectChargeLimit,
         Action exitService)
     {
-        var open = new TrayMenuItem();
-        open.Click += (_, _) => openController();
-        var exit = new TrayMenuItem();
-        exit.Click += (_, _) => exitService();
-        _exitSaver.Click += (_, _) => exitEnergySaver();
-        Menu.Items.AddRange([open, new ToolStripSeparator(), _performance, _autoSaver, _charging, new ToolStripSeparator(), exit]);
-
-        foreach (var mode in BatteryControlCatalog.PerformanceModeCycleOptionOrder)
-        {
-            var item = new TrayMenuItem { Tag = mode };
-            item.Click += (_, _) => selectPerformanceMode(mode);
-            _performance.DropDownItems.Add(item);
-        }
-
-        foreach (var percent in BatteryControlCatalog.BatteryModeOnDcThresholdOrder)
-        {
-            var item = new TrayMenuItem { Tag = percent };
-            item.Click += (_, _) => selectEnergySaverThreshold(percent);
-            _autoSaver.DropDownItems.Add(item);
-        }
-
-        _autoSaver.DropDownItems.Add(new ToolStripSeparator());
-        _autoSaver.DropDownItems.Add(_exitSaver);
-
-        foreach (var percent in TrayQuickHubForm.ChargeLimitPresets)
-        {
-            var item = new TrayMenuItem { Text = $"{percent}%", Tag = percent };
-            item.Click += (_, _) => selectChargeLimit(percent);
-            _charging.DropDownItems.Add(item);
-        }
-
-        foreach (var menu in new[] { Menu, _performance.DropDown, _autoSaver.DropDown, _charging.DropDown })
-        {
-            var renderer = new TrayMenuRenderer();
-            menu.Renderer = renderer;
-            menu.Font = _menuFont;
-            if (menu is ToolStripDropDownMenu dropDownMenu)
-            {
-                dropDownMenu.ShowImageMargin = false;
-                dropDownMenu.ShowCheckMargin = false;
-            }
-            menu.DropShadowEnabled = true;
-            LayoutMenu(menu);
-            menu.Opening += (_, _) =>
-            {
-                LayoutMenu(menu);
-                renderer.Dark = isDarkTheme();
-                ApplyNativeMenuWindowStyle(menu.Handle, renderer.Dark);
-            };
-        }
-
-        void UpdateLabels()
-        {
-            open.Text = ResourceStringService.GetString("Tray.Menu.OpenController", "Open Meow Box");
-            _charging.Text = ResourceStringService.GetString("QuickHub.ChargingSection", "Smart charging");
-            exit.Text = ResourceStringService.GetString("Tray.Menu.ExitService", "Exit service");
-        }
-
-        // NotifyIcon positions the popup using its size before Opening fires.
-        UpdateLabels();
-        UpdateMenuState(getCachedBattery());
-        Menu.Opening += (_, _) =>
-        {
-            UpdateLabels();
-            UpdateMenuState(getCachedBattery());
-            refreshBattery();
-        };
-
-        _notifyIcon.ContextMenuStrip = Menu;
-        _notifyIcon.DoubleClick += (_, _) => openController();
+        // TrackPopupMenuEx needs a top-level owner on the tray message loop.
+        CreateHandle(new CreateParams { Caption = "MeowBoxTrayMenu" });
+        _notifyIcon.Icon = _currentIcon;
         _notifyIcon.MouseClick += (_, e) =>
         {
             if (e.Button == MouseButtons.Left)
             {
-                onLeftClick();
+                openController();
+            }
+            else if (e.Button == MouseButtons.Right)
+            {
+                var position = Cursor.Position;
+                ApplyMenuTheme(isDarkTheme());
+                using var menu = new TrayMenu(getCachedBattery(), openController, selectPerformanceMode,
+                    selectEnergySaverThreshold, selectChargeLimit, exitService);
+                refreshBattery();
+                SetForegroundWindow(Handle);
+                var command = TrackPopupMenuEx(menu.Handle, TpmReturnCmd | TpmNoNotify | TpmRightButton,
+                    position.X, position.Y, Handle, IntPtr.Zero);
+                PostMessageW(Handle, WmNull, IntPtr.Zero, IntPtr.Zero);
+                menu.Execute(command);
             }
         };
-        _notifyIcon.Icon = _currentIcon;
     }
 
-    public bool IsVisible => _notifyIcon.Visible;
+    public void SetVisible(bool visible) => _notifyIcon.Visible = visible;
 
-    public void SetVisible(bool visible)
+    private static void ApplyMenuTheme(bool dark)
     {
-        if (_notifyIcon.Visible == visible)
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17763))
         {
             return;
         }
 
-        _notifyIcon.Visible = visible;
-    }
-
-    private void LayoutMenu(ToolStripDropDown menu)
-    {
-        var scale = menu.DeviceDpi / 96f;
-        var width = (int)Math.Round((menu == Menu || menu == _autoSaver.DropDown ? 180 : 138) * scale);
-        if (menu.MinimumSize.Width == width)
+        try
         {
-            return;
-        }
-
-        menu.MinimumSize = new Size(width, 0);
-        var inset = (int)Math.Round(4 * scale);
-        var padding = (int)Math.Round(6 * scale);
-        menu.Padding = new Padding(0, inset, 0, inset);
-        foreach (var item in menu.Items.OfType<TrayMenuItem>())
-        {
-            item.Padding = new Padding(0, padding, 0, padding);
-        }
-    }
-
-    public void UpdateMenuState(BatteryControlState? battery)
-    {
-        _performance.Enabled = _charging.Enabled = battery is { Supported: true };
-        _performance.Text = ResourceStringService.GetString("QuickHub.PerformanceSection", "Performance");
-        _autoSaver.Text = ResourceStringService.GetString("BatterySaverCardTitleText.Text", "Auto Power Saver");
-        _exitSaver.Enabled = battery is { Supported: true, IsBatterySaverEnabled: true };
-        _exitSaver.Text = ResourceStringService.GetString("Battery.EnergySaver.Exit", "Exit Power Saver");
-        foreach (var item in _autoSaver.DropDownItems.OfType<TrayMenuItem>())
-        {
-            if (item.Tag is int percent)
+            // Ordinal 135 was AllowDarkModeForApp(BOOL) until Windows 10 1903.
+            if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 18362))
             {
-                item.Text = BatteryControlCatalog.GetEnergySaverThresholdLabel(percent);
-                item.Checked = percent == battery?.EnergySaverThresholdPercent;
+                SetPreferredAppMode(dark ? PreferredAppMode.ForceDark : PreferredAppMode.ForceLight);
             }
-        }
+            else
+            {
+                AllowDarkModeForApp(dark);
+            }
 
-        foreach (ToolStripMenuItem item in _performance.DropDownItems)
-        {
-            var mode = (string)item.Tag!;
-            item.Text = BatteryControlCatalog.GetPerformanceModeLabel(mode);
-            item.Enabled = battery is { Supported: true, IsBatterySaverEnabled: false };
-            item.Checked = item.Enabled && mode == battery?.SelectedPerformanceModeKey;
+            FlushMenuThemes();
         }
-
-        foreach (ToolStripMenuItem item in _charging.DropDownItems)
+        catch (EntryPointNotFoundException)
         {
-            item.Checked = _charging.Enabled && (int)item.Tag! == battery?.ChargeLimitPercent;
+            // These optional theme exports are undocumented. Keep the system menu.
         }
     }
 
@@ -197,142 +106,29 @@ internal sealed class TrayIconService : IDisposable
     {
         _notifyIcon.Visible = false;
         _notifyIcon.Dispose();
-        Menu.Dispose();
-        _menuFont.Dispose();
         _currentIcon.Dispose();
+        DestroyHandle();
     }
 
-    private static void ApplyNativeMenuWindowStyle(IntPtr handle, bool dark)
-    {
-        if (handle == IntPtr.Zero)
-        {
-            return;
-        }
+    private enum PreferredAppMode { ForceDark = 2, ForceLight = 3 }
 
-        // Native Win11 rounded solid popup with subtle hairline border (no acrylic/blur bloat).
-        var cornerPreference = 2; // DWMWCP_ROUND
-        _ = DwmSetWindowAttribute(handle, 33, ref cornerPreference, sizeof(int));
+    [DllImport("uxtheme.dll", EntryPoint = "#135")]
+    private static extern PreferredAppMode SetPreferredAppMode(PreferredAppMode mode);
 
-        var darkMode = dark ? 1 : 0;
-        _ = DwmSetWindowAttribute(handle, 20, ref darkMode, sizeof(int));
+    [DllImport("uxtheme.dll", EntryPoint = "#135")]
+    private static extern bool AllowDarkModeForApp(bool dark);
 
-        // COLORREF = 0x00BBGGRR: subtle soft border (#404040 dark / #D6D6D6 light)
-        var borderColor = dark ? 0x00404040 : 0x00D6D6D6;
-        _ = DwmSetWindowAttribute(handle, 34, ref borderColor, sizeof(int));
-    }
+    [DllImport("uxtheme.dll", EntryPoint = "#136")]
+    private static extern void FlushMenuThemes();
 
-    [DllImport("dwmapi.dll")]
-    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int dwAttribute, ref int pvAttribute, int cbAttribute);
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr window);
 
-    private sealed class TrayMenuItem : ToolStripMenuItem
-    {
-        protected override void SetBounds(Rectangle bounds)
-        {
-            // WinForms anchors submenus to the item, even when the popup has a larger minimum width.
-            if (Owner is { } menu)
-            {
-                bounds.Width = Math.Max(bounds.Width, menu.MinimumSize.Width);
-            }
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern bool PostMessageW(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
 
-            base.SetBounds(bounds);
-        }
-    }
-
-    private sealed class TrayMenuRenderer : ToolStripRenderer
-    {
-        public bool Dark { get; set; }
-
-        protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
-        {
-            e.Graphics.Clear(Dark ? Color.FromArgb(44, 44, 44) : Color.FromArgb(249, 249, 249));
-        }
-
-        protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
-        {
-            // Native DWM border handles rounded outer chrome cleanly without square WinForms corners.
-        }
-
-        protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)
-        {
-            var scale = e.Graphics.DpiX / 96f;
-            var inset = (int)Math.Round(10 * scale);
-            var y = e.Item.Height / 2;
-            using var pen = new Pen(Dark ? Color.FromArgb(28, 255, 255, 255) : Color.FromArgb(22, 0, 0, 0), 1f);
-            e.Graphics.DrawLine(pen, inset, y, e.Item.Width - inset, y);
-        }
-
-        protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
-        {
-            if (!e.Item.Enabled || (!e.Item.Selected && !e.Item.Pressed))
-            {
-                return;
-            }
-
-            var g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            var scale = g.DpiX / 96f;
-            var marginX = 4 * scale;
-            var rect = new RectangleF(marginX, 1 * scale, e.Item.Width - (marginX * 2f), e.Item.Height - (2 * scale));
-            using var path = TrayQuickHubForm.CreateRoundedPath(rect, 4f * scale);
-            using var fill = new SolidBrush(Dark ? Color.FromArgb(58, 58, 58) : Color.FromArgb(234, 234, 234));
-            g.FillPath(fill, path);
-        }
-
-        protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
-        {
-            var g = e.Graphics;
-            var item = (TrayMenuItem)e.Item;
-            var scale = g.DpiX / 96f;
-            var centerY = item.Height / 2f;
-            var textColor = Dark ? Color.FromArgb(242, 242, 242) : Color.FromArgb(28, 28, 28);
-            var drawColor = item.Enabled ? textColor : Color.FromArgb(115, textColor);
-
-            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-            using var textBrush = new SolidBrush(drawColor);
-            using var format = new StringFormat(StringFormat.GenericTypographic) { LineAlignment = StringAlignment.Center };
-            g.DrawString(item.Text, item.Font, textBrush, 34 * scale, centerY, format);
-
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-
-            if (item.Checked)
-            {
-                // Minimalist crisp vector checkmark matching native Win11 context menus.
-                var cx = 17 * scale;
-                using var checkPen = new Pen(drawColor, 1.35f * scale)
-                {
-                    StartCap = LineCap.Round,
-                    EndCap = LineCap.Round,
-                    LineJoin = LineJoin.Round
-                };
-                var p1 = new PointF(cx - 4.2f * scale, centerY + 0.2f * scale);
-                var p2 = new PointF(cx - 1.2f * scale, centerY + 3.2f * scale);
-                var p3 = new PointF(cx + 4.4f * scale, centerY - 3.0f * scale);
-                g.DrawLines(checkPen, [p1, p2, p3]);
-            }
-
-            if (item.HasDropDownItems)
-            {
-                // Minimalist crisp right chevron '>'.
-                var rx = item.Width - (16 * scale);
-                var chevronColor = item.Enabled
-                    ? (Dark ? Color.FromArgb(190, 190, 190) : Color.FromArgb(96, 96, 96))
-                    : Color.FromArgb(95, textColor);
-                using var chevronPen = new Pen(chevronColor, 1.25f * scale)
-                {
-                    StartCap = LineCap.Round,
-                    EndCap = LineCap.Round,
-                    LineJoin = LineJoin.Round
-                };
-                var a = new PointF(rx - 2.0f * scale, centerY - 3.6f * scale);
-                var b = new PointF(rx + 2.0f * scale, centerY);
-                var c = new PointF(rx - 2.0f * scale, centerY + 3.6f * scale);
-                g.DrawLines(chevronPen, [a, b, c]);
-            }
-        }
-
-        protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e) { }
-        protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e) { }
-    }
+    [DllImport("user32.dll")]
+    private static extern uint TrackPopupMenuEx(IntPtr menu, uint flags, int x, int y, IntPtr owner, IntPtr parameters);
 
     private static Icon LoadApplicationIcon()
     {
@@ -352,4 +148,88 @@ internal sealed class TrayIconService : IDisposable
             throw new InvalidOperationException($"Failed to load application icon from '{iconPath}'.", exception);
         }
     }
+}
+
+internal sealed class TrayMenu : IDisposable
+{
+    private const uint MfGrayed = 0x0001;
+    private const uint MfChecked = 0x0008;
+    private const uint MfPopup = 0x0010;
+    private const uint MfSeparator = 0x0800;
+    private static readonly int[] ChargeLimits = [60, 80, 90, 100];
+    private readonly List<Action> _commands = [];
+
+    internal IntPtr Handle { get; } = CreatePopupMenu();
+
+    public TrayMenu(BatteryControlState state, Action openController, Action<string> selectMode,
+        Action<int> selectThreshold, Action<int> selectChargeLimit, Action exitService)
+    {
+        AddItem(Handle, GetString("Tray.Menu.Dashboard", "Dashboard"), openController);
+        AppendMenuW(Handle, MfSeparator, IntPtr.Zero, null);
+
+        var modes = AddSubmenu(GetString("Tray.Menu.Performance", "Performance Mode"));
+        AddItem(modes, GetPerformanceModeLabel(Battery), () => selectMode(WorkerCommandType.EnterBatterySaver),
+            state.SelectedPerformanceModeKey == Battery, !state.IsAcPowered);
+        AddItem(modes, GetString("Tray.Menu.Quiet", "Quiet Mode"), () => selectMode(Silent),
+            state.SelectedPerformanceModeKey == Silent);
+        AddItem(modes, GetString("Tray.Menu.Smart", "Smart Mode"), () => selectMode(Smart),
+            state.SelectedPerformanceModeKey == Smart);
+        AddItem(modes, GetString("Tray.Menu.Extreme", "Extreme Mode"), () => selectMode(Extreme),
+            state.SelectedPerformanceModeKey == Extreme);
+
+        var thresholds = AddSubmenu(GetString("BatterySaverCardTitleText.Text", "Auto Power Saver"));
+        foreach (var percent in BatteryModeOnDcThresholdOrder)
+        {
+            AddItem(thresholds, GetEnergySaverThresholdLabel(percent), () => selectThreshold(percent),
+                percent == state.EnergySaverThresholdPercent);
+        }
+
+        var charging = AddSubmenu(GetString("Tray.Menu.Charging", "Smart Charging"));
+        foreach (var percent in ChargeLimits)
+        {
+            AddItem(charging, $"{percent}%", () => selectChargeLimit(percent), percent == state.ChargeLimitPercent);
+        }
+
+        AppendMenuW(Handle, MfSeparator, IntPtr.Zero, null);
+        AddItem(Handle, GetString("Tray.Menu.ExitService", "Exit Service"), exitService);
+    }
+
+    private IntPtr AddSubmenu(string title)
+    {
+        var submenu = CreatePopupMenu();
+        if (!AppendMenuW(Handle, MfPopup, submenu, title))
+        {
+            DestroyMenu(submenu);
+            return IntPtr.Zero;
+        }
+
+        return submenu;
+    }
+
+    private void AddItem(IntPtr menu, string text, Action action, bool selected = false, bool enabled = true)
+    {
+        var flags = (selected ? MfChecked : 0) | (enabled ? 0 : MfGrayed);
+        _commands.Add(action);
+        AppendMenuW(menu, flags, _commands.Count, text);
+    }
+
+    public void Execute(uint command)
+    {
+        // Zero means dismissal. Command IDs are one-based and local to this popup.
+        if (command > 0 && command <= _commands.Count)
+        {
+            _commands[(int)command - 1]();
+        }
+    }
+
+    public void Dispose() => DestroyMenu(Handle);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr CreatePopupMenu();
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern bool AppendMenuW(IntPtr menu, uint flags, IntPtr idOrSubmenu, string? text);
+
+    [DllImport("user32.dll")]
+    private static extern bool DestroyMenu(IntPtr menu);
 }

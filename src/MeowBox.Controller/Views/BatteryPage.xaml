@@ -269,7 +269,7 @@
                             <TextBlock
                                 x:Uid="PerformanceCycleDescriptionTextBlock"
                                 Style="{StaticResource CaptionTextBlockStyle}"
-                                Text="Cycle through checked modes from top to bottom. The first checked mode is the default."
+                                Text="Cycle through checked modes from left to right. The first checked mode is the default."
                                 TextWrapping="WrapWholeWords" />
 
                             <Grid
@@ -306,15 +306,15 @@
                             <TextBlock x:Uid="BatterySaverCardSubtitleText"
                                 Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="WrapWholeWords" />
                         </StackPanel>
-                        <StackPanel x:Name="SaverActivePanel" Grid.Column="1" Orientation="Horizontal"
-                            Spacing="8" VerticalAlignment="Center" Visibility="Collapsed">
-                            <Border Background="{ThemeResource ControlFillColorDefaultBrush}"
+                        <StackPanel Grid.Column="1" Orientation="Horizontal"
+                            Spacing="8" VerticalAlignment="Center">
+                            <Border x:Name="SaverActiveBadge" Visibility="Collapsed" Background="{ThemeResource ControlFillColorDefaultBrush}"
                                 BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
                                 CornerRadius="14" Padding="10,4" VerticalAlignment="Center">
                                 <TextBlock x:Name="SaverActiveLabel" FontSize="12" FontWeight="SemiBold" />
                             </Border>
-                            <Button x:Name="ExitBatterySaverButton" Click="OnExitBatterySaverClick"
-                                AutomationProperties.AutomationId="ExitBatterySaverButton" Padding="10,4" />
+                            <Button x:Name="BatterySaverButton" Click="OnBatterySaverClick"
+                                AutomationProperties.AutomationId="BatterySaverButton" Padding="10,4" />
                         </StackPanel>
                     </Grid>
 
