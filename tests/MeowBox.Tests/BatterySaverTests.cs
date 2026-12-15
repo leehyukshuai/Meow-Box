@@ -51,16 +51,12 @@ public sealed class BatterySaverTests
     }
 
     [Fact]
-    public void PerformanceSelectorRequiresConfirmedDcOnlyForPowerSaver()
+    public void DefaultCyclesHaveIndependentFourModeLists()
     {
-        Assert.True(CanSelectPerformanceMode(Battery, false));
-        Assert.False(CanSelectPerformanceMode(Battery, true));
-        Assert.False(CanSelectPerformanceMode(Battery, null));
-        foreach (var mode in new[] { Silent, Smart, Extreme })
-        {
-            Assert.True(CanSelectPerformanceMode(mode, false));
-            Assert.True(CanSelectPerformanceMode(mode, true));
-        }
+        Assert.Equal([Silent, Smart, Extreme, Battery], _preferences.AcPerformanceCycle.Select(item => item.Key));
+        Assert.Equal([true, true, true, false], _preferences.AcPerformanceCycle.Select(item => item.Enabled));
+        Assert.Equal([Silent, Smart, Extreme, Battery], _preferences.DcPerformanceCycle.Select(item => item.Key));
+        Assert.All(_preferences.DcPerformanceCycle, item => Assert.True(item.Enabled));
     }
 
     [Theory]
@@ -95,12 +91,13 @@ public sealed class BatterySaverTests
         Assert.Equal([Silent, Smart, Extreme], PerformanceModeCycleOptionOrder);
         Assert.Equal([Smart, Extreme, Silent], NormalizePerformanceModeCycleKeys([Smart, Extreme, Battery, Silent, Smart]));
         Assert.Equal(PerformanceModeCycleOptionOrder, NormalizePerformanceModeCycleKeys([Battery]));
-        _preferences.PerformanceModeCycleKeys = [Smart, Extreme];
+        _preferences.AcPerformanceCycle = CreateCycle(false, enabled: [Smart, Extreme]);
+        _preferences.DcPerformanceCycle = CreateCycle(true, enabled: [Smart, Extreme]);
         Assert.Equal(Smart, GetNextCyclePerformanceModeKey(Silent, _preferences, true));
         Assert.Equal(Extreme, GetNextCyclePerformanceModeKey(Smart, _preferences, false));
         Assert.Equal(Smart, GetNextCyclePerformanceModeKey(Extreme, _preferences, true));
         Assert.Equal(Battery, GetNextCyclePerformanceModeKey(Extreme, _preferences, false));
-        _preferences.IncludePowerSaverInCycle = false;
+        _preferences.DcPerformanceCycle[^1] = new(Battery, false);
         Assert.Equal(Smart, GetNextCyclePerformanceModeKey(Extreme, _preferences, false));
         Apply(Battery);
         Assert.Empty(_writes);
@@ -111,8 +108,7 @@ public sealed class BatterySaverTests
     [InlineData(false)]
     public async Task CycleAlwaysExitsAutomaticSaverToFirstCheckedRegularMode(bool includeSaver)
     {
-        _preferences.PerformanceModeCycleKeys = [Smart, Silent];
-        _preferences.IncludePowerSaverInCycle = includeSaver;
+        _preferences.DcPerformanceCycle = CreateCycle(includeSaver, enabled: [Smart, Silent]);
         _state.BatteryLevelPercent = 60;
         Apply();
         await _coordinator.Synchronization;
@@ -148,7 +144,7 @@ public sealed class BatterySaverTests
     public async Task ManualEntryHoldsAboveThresholdUntilExit(bool sync)
     {
         _preferences.SyncWindowsEnergySaver = sync;
-        _preferences.PerformanceModeCycleKeys = [Extreme, Smart];
+        _preferences.DcPerformanceCycle = CreateCycle(true, enabled: [Extreme, Smart]);
         Apply(WorkerCommandType.EnterBatterySaver);
         Assert.Equal(BuiltInOsdAsset.PerformanceBattery, Assert.Single(_osds).AssetKey);
         Apply();
@@ -162,6 +158,97 @@ public sealed class BatterySaverTests
         Assert.Equal([Battery, Turbo], _writes);
         Assert.Equal(BuiltInOsdAsset.PerformanceTurbo, _osds.Last().AssetKey);
         Assert.Equal(sync ? [true, false] : Array.Empty<bool>(), _windowsWrites);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AcCycleKeepsHardwareSaverWhenWindowsDeclinesAndReleasesOnWrap(bool throws)
+    {
+        var errors = new List<string>();
+        _preferences.AcPerformanceCycle = CreateCycle(true, [Silent, Extreme, Smart], [Extreme, Smart]);
+        _state.IsAcPowered = true;
+        var coordinator = new BatterySaverCoordinator(mode =>
+        {
+            _writes.Add(mode);
+            return _state;
+        }, enabled =>
+        {
+            _windowsWrites.Add(enabled);
+            if (enabled && throws)
+            {
+                throw new InvalidOperationException("AC unsupported");
+            }
+            return !enabled;
+        }, _osds.Add, reportError: errors.Add);
+        _state = coordinator.Apply(_state, _preferences, HotkeyActionType.CyclePerformanceMode);
+        Assert.Equal(Battery, _state.SelectedPerformanceModeKey);
+        await coordinator.Synchronization;
+        coordinator.OnAcConnected();
+        coordinator.Apply(_state, _preferences);
+        Assert.Equal(Battery, coordinator.DescribeSnapshot(new(), _preferences).PerformanceModeKey);
+        coordinator.Apply(_state, _preferences, HotkeyActionType.CyclePerformanceMode);
+        await coordinator.Synchronization;
+        Assert.Equal([Battery, Beast], _writes);
+        Assert.Equal([true, false], _windowsWrites);
+        Assert.Empty(errors);
+        Assert.Equal(2, _osds.Count);
+    }
+
+    [Fact]
+    public async Task UnplugAtLowChargeRetriesWindowsAfterAcDeclineWithoutAnotherOsd()
+    {
+        _state.IsAcPowered = true;
+        _state.BatteryLevelPercent = 20;
+        var coordinator = new BatterySaverCoordinator(mode =>
+        {
+            _writes.Add(mode);
+            return _state;
+        }, enabled =>
+        {
+            _windowsWrites.Add(enabled);
+            return !_state.IsAcPowered;
+        }, _osds.Add);
+        coordinator.Apply(_state, _preferences, WorkerCommandType.EnterBatterySaver);
+        await coordinator.Synchronization;
+        _state.IsAcPowered = false;
+        coordinator.Apply(_state, _preferences);
+        await coordinator.Synchronization;
+        Assert.Equal([Battery], _writes);
+        Assert.Equal([true, true], _windowsWrites);
+        Assert.Single(_osds);
+    }
+
+    [Theory]
+    [InlineData(61, 60, Silent)]
+    [InlineData(60, 60, Battery)]
+    [InlineData(10, 60, Battery)]
+    [InlineData(100, AutoSwitchAlwaysThreshold, Battery)]
+    public async Task PowerEdgesChooseFirstCheckedModeUnlessDcThresholdWins(int level, int threshold, string dc)
+    {
+        _preferences.AcPerformanceCycle = CreateCycle(false, [Silent, Extreme, Smart], [Smart, Extreme]);
+        _preferences.DcPerformanceCycle = CreateCycle(false, [Smart, Silent, Extreme], [Silent, Extreme]);
+        _preferences.SwitchToBatteryModeOnDcThresholdPercent = threshold;
+        Apply(Smart);
+        await _coordinator.Synchronization;
+        _state.IsAcPowered = true;
+        Apply();
+        Apply();
+        await _coordinator.Synchronization;
+        Assert.Equal(Beast, _state.PerformanceModeKey);
+        _state.IsAcPowered = false;
+        _state.BatteryLevelPercent = level;
+        Apply();
+        Apply();
+        await _coordinator.Synchronization;
+        Assert.Equal(dc, _state.PerformanceModeKey);
+        Assert.Equal([Beast, dc], _writes);
+        Assert.Equal([BuiltInOsdAsset.PerformanceBeast, GetPerformanceModeOsdAssetKey(dc)], _osds.Select(osd => osd.AssetKey));
+        _state.IsAcPowered = true;
+        Apply();
+        await _coordinator.Synchronization;
+        Assert.Equal(Beast, _state.PerformanceModeKey);
+        Assert.Equal(dc == Battery ? [true, false] : Array.Empty<bool>(), _windowsWrites);
     }
 
     [Fact]
@@ -180,15 +267,22 @@ public sealed class BatterySaverTests
         Assert.Equal([true, false], _windowsWrites);
     }
 
-    [Fact]
-    public async Task ManualEntryOnAcIsRejectedWithoutSideEffects()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ManualEntryOnAcSurvivesPowerNotificationsUntilExit(bool sync)
     {
+        _preferences.SyncWindowsEnergySaver = sync;
         _state.IsAcPowered = true;
-        Assert.Throws<InvalidOperationException>(() => Apply(WorkerCommandType.EnterBatterySaver));
+        Apply(WorkerCommandType.EnterBatterySaver);
+        Apply();
         await _coordinator.Synchronization;
-        Assert.Empty(_writes);
-        Assert.Empty(_osds);
-        Assert.Empty(_windowsWrites);
+        Assert.Equal(Battery, _state.PerformanceModeKey);
+        Apply(WorkerCommandType.ExitBatterySaver);
+        await _coordinator.Synchronization;
+        Assert.Equal([Battery, Silent], _writes);
+        Assert.Equal(2, _osds.Count);
+        Assert.Equal(sync ? [true, false] : Array.Empty<bool>(), _windowsWrites);
     }
 
     [Theory]
@@ -243,7 +337,8 @@ public sealed class BatterySaverTests
     public async Task AllExitsUseFirstCheckedModeAndSyncOnlyTransitions(string source, string first, string raw)
     {
         _state.BatteryLevelPercent = 90;
-        _preferences.PerformanceModeCycleKeys = [first, first == Silent ? Smart : Silent];
+        _preferences.AcPerformanceCycle = CreateCycle(false, enabled: [first]);
+        _preferences.DcPerformanceCycle = CreateCycle(true, enabled: [first]);
         _preferences.SwitchToBatteryModeOnDcThresholdPercent = AutoSwitchAlwaysThreshold;
         Apply();
         await _coordinator.Synchronization;
@@ -384,7 +479,7 @@ public sealed class BatterySaverTests
     public async Task UnplugAtFullChargeSilentlyCorrectsFirmwareDrift(bool sync, string firmwareMode)
     {
         _preferences.SyncWindowsEnergySaver = sync;
-        _preferences.PerformanceModeCycleKeys = [Extreme, Smart];
+        _preferences.AcPerformanceCycle = CreateCycle(false, enabled: [Extreme, Smart]);
         _state.BatteryLevelPercent = 100;
         _state.IsAcPowered = true;
         _state.PerformanceModeKey = Silent;
@@ -418,7 +513,7 @@ public sealed class BatterySaverTests
             return Hardware(raw);
         }, verificationDelayMs: 0);
 
-        var accepted = coordinator.Apply(Hardware(Battery), _preferences);
+        var accepted = coordinator.Apply(Hardware(Battery), _preferences, Silent);
         Assert.Equal(Silent, accepted.PerformanceModeKey);
         await coordinator.Synchronization;
         Assert.Empty(readings);
@@ -500,6 +595,8 @@ public sealed class BatterySaverTests
     [Fact]
     public async Task ExtremeFollowsPowerSourceWithoutAnnouncingAnotherSelection()
     {
+        _preferences.AcPerformanceCycle = CreateCycle(false, enabled: [Extreme]);
+        _preferences.DcPerformanceCycle = CreateCycle(true, enabled: [Extreme]);
         _state.IsAcPowered = true;
         Apply(Extreme);
         await _coordinator.Synchronization;
@@ -518,7 +615,7 @@ public sealed class BatterySaverTests
     [InlineData(false, Turbo)]
     public async Task ThreeRapidCyclesAnnounceInlineAndIgnoreStaleFirmwareReads(bool ac, string extreme)
     {
-        _preferences.IncludePowerSaverInCycle = false;
+        _preferences.DcPerformanceCycle[^1] = new(Battery, false);
         _state.IsAcPowered = ac;
         _state.PerformanceModeKey = Silent;
         foreach (var mode in new[] { Smart, extreme, Silent })
@@ -536,7 +633,7 @@ public sealed class BatterySaverTests
         Apply();
         Assert.Equal(Silent, _state.PerformanceModeKey);
         Assert.Equal(3, _osds.Count);
-        Assert.Equal(PerformanceModeCycleOptionOrder, _preferences.PerformanceModeCycleKeys);
+        Assert.Equal(PerformanceModeCycleOptionOrder, _preferences.GetPerformanceCycle(ac).Where(item => item.Enabled).Select(item => item.Key));
         Assert.Empty(_windowsWrites);
     }
 
@@ -671,7 +768,7 @@ public sealed class BatterySaverTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void NativeTrayUsesSystemSubmenusChecksAndAcGating(bool ac)
+    public void NativeTrayUsesSystemSubmenusAndEnablesAllModes(bool ac)
     {
         _state.IsAcPowered = ac;
         _state.BatteryLevelPercent = 20;
@@ -690,8 +787,7 @@ public sealed class BatterySaverTests
         Assert.Equal(4, GetMenuItemCount(modes));
         Assert.Equal(7, GetMenuItemCount(thresholds));
         Assert.Equal(4, GetMenuItemCount(charging));
-        Assert.Equal(ac, (MenuFlags(modes, 3) & 1) != 0);
-        Assert.All(new[] { 0, 1, 2 }, i => Assert.Equal(0u, MenuFlags(modes, i) & 3));
+        Assert.All(new[] { 0, 1, 2, 3 }, i => Assert.Equal(0u, MenuFlags(modes, i) & 3));
         Assert.Equal(ac ? 1 : 3, CheckedPosition(modes));
         Assert.Equal(5, CheckedPosition(thresholds));
         Assert.Equal(1, CheckedPosition(charging));
@@ -708,21 +804,24 @@ public sealed class BatterySaverTests
         Assert.True(exited);
     }
 
-    [Fact]
-    public void NativeTrayIncludesUncheckedModesInDisplayOrderAndKeepsSaverLast()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void NativeTrayIncludesUncheckedModesInSourceOrderAndKeepsSaverLast(bool ac)
     {
-        _preferences.PerformanceModeCycleOrder = [Battery, Extreme, Silent, Smart];
-        _preferences.PerformanceModeCycleKeys = [Extreme, Smart];
-        _preferences.IncludePowerSaverInCycle = false;
-        Assert.Equal([Extreme, Silent, Smart, Battery], GetPerformanceModeDisplayOrder(_preferences));
+        _state.IsAcPowered = ac;
+        _preferences.AcPerformanceCycle = CreateCycle(false, [Battery, Extreme, Silent, Smart], [Extreme, Smart]);
+        _preferences.DcPerformanceCycle = CreateCycle(true, [Smart, Extreme, Silent], [Silent]);
         var commands = new List<string>();
         using var menu = new TrayMenu(_state, _preferences, () => { }, commands.Add, _ => { }, _ => { }, () => { });
         var modes = GetSubMenu(menu.Handle, 2);
         for (var index = 0; index < GetMenuItemCount(modes); index++)
         {
+            Assert.Equal(0u, MenuFlags(modes, index) & 3);
             menu.Execute(GetMenuItemID(modes, index));
         }
-        Assert.Equal([Extreme, Silent, Smart, WorkerCommandType.EnterBatterySaver], commands);
+        Assert.Equal(ac ? [Extreme, Silent, Smart, WorkerCommandType.EnterBatterySaver]
+            : new[] { Smart, Extreme, Silent, WorkerCommandType.EnterBatterySaver }, commands);
     }
 
     [Theory]
@@ -753,30 +852,57 @@ public sealed class BatterySaverTests
     }
 
     [Fact]
-    public void LegacyCycleDropsBatteryAndObsoleteHiddenPreferences()
+    public void LegacyKeysAloneSupplyOrderAndDefaultDcSaver()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var service = new AppConfigService(directory.FullName);
+            File.WriteAllText(service.ConfigPath, """{"Preferences":{"PerformanceModeCycleKeys":["smart","battery","extreme"]}}""");
+            var prefs = service.Load().Preferences;
+            Assert.Equal([Smart, Extreme, Silent, Battery], prefs.AcPerformanceCycle.Select(item => item.Key));
+            Assert.Equal([true, true, false, false], prefs.AcPerformanceCycle.Select(item => item.Enabled));
+            Assert.Equal([Smart, Extreme, Silent, Battery], prefs.DcPerformanceCycle.Select(item => item.Key));
+            Assert.Equal([true, true, false, true], prefs.DcPerformanceCycle.Select(item => item.Enabled));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void LegacyCycleMigratesToIndependentSourceListsAndSavesOnlyNewSchema(bool includeSaver)
     {
         var directory = Directory.CreateTempSubdirectory();
         try
         {
             var service = new AppConfigService(directory.FullName);
             File.WriteAllText(service.ConfigPath,
-                """{"Preferences":{"EnableTrayQuickHub":true,"PreferredPerformanceModeKey":"extreme","PreferredDcPerformanceModeKey":"silent","PerformanceModeCycleKeys":["smart","battery","extreme"]}}""");
+                $$$"""{"Preferences":{"EnableTrayQuickHub":true,"PreferredPerformanceModeKey":"extreme","PreferredDcPerformanceModeKey":"silent","PerformanceModeCycleKeys":["smart","battery","extreme"],"PerformanceModeCycleOrder":["smart","silent","extreme"],"IncludePowerSaverInCycle":{{{JsonSerializer.Serialize(includeSaver)}}}}}""");
             var ui = service.Load();
-            Assert.True(ui.Preferences.SyncWindowsEnergySaver);
-            Assert.True(ui.Preferences.IncludePowerSaverInCycle);
-            Assert.Equal([Smart, Extreme, Silent, Battery], GetPerformanceModeDisplayOrder(ui.Preferences));
-            ui.Preferences.IncludePowerSaverInCycle = false;
-            ui.Preferences.PerformanceModeCycleOrder = [Smart, Silent, Extreme];
-            Assert.Equal([Smart, Extreme], ui.Preferences.PerformanceModeCycleKeys);
+            var prefs = ui.Preferences;
+            Assert.True(prefs.SyncWindowsEnergySaver);
+            Assert.Equal([Smart, Silent, Extreme, Battery], prefs.AcPerformanceCycle.Select(item => item.Key));
+            Assert.Equal([true, false, true, false], prefs.AcPerformanceCycle.Select(item => item.Enabled));
+            Assert.Equal([Smart, Silent, Extreme, Battery], prefs.DcPerformanceCycle.Select(item => item.Key));
+            Assert.Equal([true, false, true, includeSaver], prefs.DcPerformanceCycle.Select(item => item.Enabled));
+            prefs.AcPerformanceCycle = CreateCycle(true, [Extreme, Smart, Silent], [Smart, Silent]);
             service.Save(ui);
             var json = File.ReadAllText(service.ConfigPath);
             Assert.DoesNotContain("EnableTrayQuickHub", json);
             Assert.DoesNotContain("PreferredPerformanceModeKey", json);
             Assert.DoesNotContain("PreferredDcPerformanceModeKey", json);
+            Assert.DoesNotContain("PerformanceModeCycleKeys", json);
+            Assert.DoesNotContain("PerformanceModeCycleOrder", json);
+            Assert.DoesNotContain("IncludePowerSaverInCycle", json);
             var saved = service.Load().Preferences;
-            Assert.Equal([Smart, Extreme], saved.PerformanceModeCycleKeys);
-            Assert.False(saved.IncludePowerSaverInCycle);
-            Assert.Equal([Smart, Silent, Extreme, Battery], GetPerformanceModeDisplayOrder(saved));
+            Assert.Equal(prefs.AcPerformanceCycle, saved.AcPerformanceCycle);
+            Assert.Equal(prefs.DcPerformanceCycle, saved.DcPerformanceCycle);
+            Assert.Equal([Extreme, Smart, Silent, Battery], saved.AcPerformanceCycle.Select(item => item.Key));
+            Assert.Equal([Smart, Silent, Extreme, Battery], saved.DcPerformanceCycle.Select(item => item.Key));
         }
         finally
         {

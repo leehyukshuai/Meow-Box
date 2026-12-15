@@ -94,14 +94,16 @@ public sealed class LocalizationParityTests
             Assert.Equal(chinese ? "省电模式可降低功耗，延长电池续航。选择其他性能模式即可退出省电模式。" :
                 "Power Saver reduces power use to extend battery life. Select another performance mode to exit Power Saver.",
                 labels["PerformanceBatteryInfoBar.Message"]);
+            Assert.Equal(chinese ? "插电" : "AC", labels["CycleAcPill.Content"]);
+            Assert.Equal(chinese ? "离电" : "Battery", labels["CycleDcPill.Content"]);
             if (chinese)
             {
-                Assert.Equal("切换性能模式时，按从左到右的顺序切换已勾选的模式；首项为默认模式，省电固定在末尾且仅离电时循环。",
+                Assert.Equal("分别为插电与离电设置从左到右的循环顺序；首项为对应供电状态下的默认模式。",
                     labels["PerformanceCycleDescriptionTextBlock.Text"]);
             }
             else
             {
-                Assert.Equal("Cycles checked modes from left to right. The first mode is default; Power Saver stays last and only cycles on battery.",
+                Assert.Equal("Set left-to-right cycle order separately for AC and battery. The first checked mode is the default for that power state.",
                     labels["PerformanceCycleDescriptionTextBlock.Text"]);
             }
 

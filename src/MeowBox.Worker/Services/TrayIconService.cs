@@ -153,7 +153,6 @@ internal sealed class TrayIconService : NativeWindow, IDisposable
 
 internal sealed class TrayMenu : IDisposable
 {
-    private const uint MfGrayed = 0x0001;
     private const uint MfChecked = 0x0008;
     private const uint MfPopup = 0x0010;
     private const uint MfSeparator = 0x0800;
@@ -169,8 +168,9 @@ internal sealed class TrayMenu : IDisposable
         AppendMenuW(Handle, MfSeparator, IntPtr.Zero, null);
 
         var modes = AddSubmenu(GetString("Tray.Menu.Performance", "Performance Mode"));
-        foreach (var mode in GetPerformanceModeDisplayOrder(preferences))
+        foreach (var entry in preferences.GetPerformanceCycle(state.IsAcPowered))
         {
+            var mode = entry.Key;
             var label = mode switch
             {
                 Silent => GetString("Tray.Menu.Quiet", "Quiet Mode"),
@@ -179,7 +179,7 @@ internal sealed class TrayMenu : IDisposable
                 _ => GetPerformanceModeLabel(Battery)
             };
             AddItem(modes, label, () => selectMode(mode == Battery ? WorkerCommandType.EnterBatterySaver : mode),
-                state.SelectedPerformanceModeKey == mode, CanSelectPerformanceMode(mode, state.IsAcPowered));
+                state.SelectedPerformanceModeKey == mode);
         }
 
         var thresholds = AddSubmenu(GetString("BatterySaverCardTitleText.Text", "Auto Power Saver"));
@@ -211,9 +211,9 @@ internal sealed class TrayMenu : IDisposable
         return submenu;
     }
 
-    private void AddItem(IntPtr menu, string text, Action action, bool selected = false, bool enabled = true)
+    private void AddItem(IntPtr menu, string text, Action action, bool selected = false)
     {
-        var flags = (selected ? MfChecked : 0) | (enabled ? 0 : MfGrayed);
+        var flags = selected ? MfChecked : 0;
         _commands.Add(action);
         AppendMenuW(menu, flags, _commands.Count, text);
     }

@@ -12,6 +12,7 @@ public sealed class WindowsPowerModeService
         : new("e00958c0-c213-4ace-ac77-fecced2eeea5");
 
     private int _energySaverStatus = -1;
+    private bool _overridePublished;
 
     internal bool? EnergySaverEnabled => Volatile.Read(ref _energySaverStatus) switch
     {
@@ -131,7 +132,7 @@ public sealed class WindowsPowerModeService
         // SystemStatusFlag misses standard Energy Saver on Windows 11 24H2 and later.
         bool Matches() => EnergySaverEnabled == enabled;
         // Always publish OFF to release the override even if the status still predates ON.
-        if (enabled && Matches())
+        if (enabled ? Matches() : !_overridePublished)
         {
             return;
         }
@@ -141,11 +142,18 @@ public sealed class WindowsPowerModeService
         const ulong energySaverOverride = 0x41C6013DA3BC3075;
         uint value = enabled ? 1u : 0u;
         var result = RtlPublishWnfStateData(energySaverOverride, IntPtr.Zero, ref value, sizeof(uint), IntPtr.Zero);
+        if (enabled && result >= 0)
+        {
+            _overridePublished = true;
+        }
+
         if (result < 0 || !SpinWait.SpinUntil(Matches, 750))
         {
             throw new InvalidOperationException(ResourceStringService.GetString(
                 "Battery.Error.EnergySaver", "Windows could not switch Energy Saver."));
         }
+
+        _overridePublished = enabled;
     }
 
     private static Dictionary<string, uint> ReadBatteryCapacities(string className, string propertyName)

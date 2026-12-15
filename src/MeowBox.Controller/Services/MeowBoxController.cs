@@ -1892,20 +1892,20 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         CurrentBatteryLevelPercent = state.BatteryLevelPercent;
     }
 
+    public bool EditingAcCycle { get; private set; } = true;
+
+    public void SelectPerformanceCycle(bool ac)
+    {
+        EditingAcCycle = ac;
+        ReloadPerformanceCycleModeItems();
+    }
+
     private void ReloadPerformanceCycleModeItems()
     {
-        var includedKeys = BatteryControlCatalog.NormalizePerformanceModeCycleKeys(_configuration.Preferences.PerformanceModeCycleKeys);
-        var includedKeySet = includedKeys.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var orderedKeys = BatteryControlCatalog.GetPerformanceModeDisplayOrder(_configuration.Preferences);
-
         PerformanceCycleModeItems.Clear();
-        foreach (var modeKey in orderedKeys)
+        foreach (var entry in _configuration.Preferences.GetPerformanceCycle(EditingAcCycle))
         {
-            PerformanceCycleModeItems.Add(new PerformanceCycleModeItemViewModel(modeKey)
-            {
-                IsIncluded = modeKey == BatteryControlCatalog.Battery
-                    ? _configuration.Preferences.IncludePowerSaverInCycle : includedKeySet.Contains(modeKey)
-            });
+            PerformanceCycleModeItems.Add(new PerformanceCycleModeItemViewModel(entry.Key) { IsIncluded = entry.Enabled });
         }
 
         SyncPerformanceCycleModeItemState();
@@ -1913,10 +1913,9 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
 
     private void PersistPerformanceCycleModePreferences()
     {
-        var regular = PerformanceCycleModeItems.Where(item => item.Key != BatteryControlCatalog.Battery);
-        _configuration.Preferences.PerformanceModeCycleOrder = regular.Select(item => item.Key).ToList();
-        _configuration.Preferences.PerformanceModeCycleKeys = regular.Where(item => item.IsIncluded).Select(item => item.Key).ToList();
-        _configuration.Preferences.IncludePowerSaverInCycle = PerformanceCycleModeItems[^1].IsIncluded;
+        var cycle = _configuration.Preferences.GetPerformanceCycle(EditingAcCycle);
+        cycle.Clear();
+        cycle.AddRange(PerformanceCycleModeItems.Select(item => new PerformanceCycleEntry(item.Key, item.IsIncluded)));
         SyncPerformanceCycleModeItemState();
         SaveConfiguration();
         _ = ReloadWorkerAsync();

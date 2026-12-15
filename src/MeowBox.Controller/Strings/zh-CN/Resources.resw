@@ -1182,8 +1182,10 @@
   <data name="PerformanceCycleTitleTextBlock.Text" xml:space="preserve">
     <value>循环顺序</value>
   </data>
+  <data name="CycleAcPill.Content" xml:space="preserve"><value>插电</value></data>
+  <data name="CycleDcPill.Content" xml:space="preserve"><value>离电</value></data>
   <data name="PerformanceCycleDescriptionTextBlock.Text" xml:space="preserve">
-    <value>切换性能模式时，按从左到右的顺序切换已勾选的模式；首项为默认模式，省电固定在末尾且仅离电时循环。</value>
+    <value>分别为插电与离电设置从左到右的循环顺序；首项为对应供电状态下的默认模式。</value>
   </data>
   <data name="Battery.Cycle.DefaultBadge" xml:space="preserve"><value>默认</value></data>
   <data name="Battery.Cycle.MoveLeftTooltip" xml:space="preserve"><value>前移一位</value></data>
@@ -1293,7 +1295,6 @@
   <data name="Tray.Menu.ExitService" xml:space="preserve"><value>退出服务</value></data>
   <data name="Battery.Overview.Ac" xml:space="preserve"><value>已接通电源</value></data>
   <data name="Battery.Overview.Battery" xml:space="preserve"><value>使用电池</value></data>
-  <data name="Battery.EnergySaver.RequiresBattery" xml:space="preserve"><value>仅在使用电池时可进入省电模式。</value></data>
   <data name="Tray.Status.Running" xml:space="preserve"><value>运行中</value></data>
   <data name="Tray.Status.Paused" xml:space="preserve"><value>已暂停</value></data>
   <data name="Mapping.Summary.DisabledShort" xml:space="preserve"><value>已禁用</value></data>

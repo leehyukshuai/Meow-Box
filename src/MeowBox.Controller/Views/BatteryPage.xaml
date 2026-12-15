@@ -270,15 +270,40 @@
                         <StackPanel
                             x:Name="PerformanceCycleSettingsPanel"
                             Spacing="8">
-                            <TextBlock
-                                x:Uid="PerformanceCycleTitleTextBlock"
-                                Style="{StaticResource CardTitleTextBlockStyle}"
-                                Text="Cycle order"
-                                TextWrapping="WrapWholeWords" />
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock
+                                    x:Uid="PerformanceCycleTitleTextBlock"
+                                    VerticalAlignment="Center"
+                                    Style="{StaticResource CardTitleTextBlockStyle}"
+                                    Text="Cycle order"
+                                    TextWrapping="WrapWholeWords" />
+                                <Border Grid.Column="1" Padding="3" CornerRadius="10"
+                                    Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                                    <Grid ColumnSpacing="3">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Button x:Name="CycleAcPill" x:Uid="CycleAcPill" Content="AC"
+                                            MinWidth="66" Height="28" Padding="8,0" CornerRadius="7" FontSize="13"
+                                            HorizontalAlignment="Stretch" Style="{StaticResource SubtleButtonStyle}"
+                                            Click="OnCycleSourceClick" />
+                                        <Button x:Name="CycleDcPill" x:Uid="CycleDcPill" Content="Battery" Grid.Column="1"
+                                            MinWidth="66" Height="28" Padding="8,0" CornerRadius="7" FontSize="13"
+                                            HorizontalAlignment="Stretch" Style="{StaticResource SubtleButtonStyle}"
+                                            Click="OnCycleSourceClick" />
+                                    </Grid>
+                                </Border>
+                            </Grid>
                             <TextBlock
                                 x:Uid="PerformanceCycleDescriptionTextBlock"
                                 Style="{StaticResource CaptionTextBlockStyle}"
-                                Text="Cycles checked modes from left to right. The first mode is default; Power Saver stays last and only cycles on battery."
+                                Text="Set left-to-right cycle order separately for AC and battery. The first checked mode is the default for that power state."
                                 TextWrapping="WrapWholeWords" />
 
                             <Grid

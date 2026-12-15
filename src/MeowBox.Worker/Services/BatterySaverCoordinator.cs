@@ -23,7 +23,9 @@ internal sealed class BatterySaverCoordinator(
     private long _version = DateTime.UtcNow.Ticks;
     private int? _threshold;
     private bool? _manualSaverOnDc;
+    private bool _acConnected;
     private volatile bool _windowsOwned;
+    private bool _windowsAc;
 
     internal Task Synchronization { get; private set; } = Task.CompletedTask;
     internal long Version => _desired?.Version ?? 0;
@@ -32,7 +34,7 @@ internal sealed class BatterySaverCoordinator(
     {
         lock (_sync)
         {
-            _manualSaverOnDc = null;
+            _acConnected = true;
         }
     }
 
@@ -57,34 +59,32 @@ internal sealed class BatterySaverCoordinator(
         {
             var ac = state.IsAcPowered;
             var threshold = preferences.SwitchToBatteryModeOnDcThresholdPercent;
-            if (ac || _threshold != threshold)
+            var previous = _desired;
+            var changedSource = previous is not null && (previous.Ac != ac || (!ac && _acConnected));
+            _acConnected = false;
+            if (changedSource || _threshold != threshold)
             {
                 _manualSaverOnDc = null;
                 _threshold = threshold;
             }
 
-            var previous = _desired;
             var current = ResolveSelectedPerformanceModeKey(previous?.Raw ?? state.PerformanceModeKey);
             var saving = current == Battery;
-            if (request == WorkerCommandType.EnterBatterySaver && ac)
-            {
-                throw new InvalidOperationException(ResourceStringService.GetString(
-                    "Battery.EnergySaver.RequiresBattery", "Power Saver is only available on battery."));
-            }
-
             if (request == Battery || (request == WorkerCommandType.ExitBatterySaver && !saving))
             {
                 return DescribeSnapshot(state, preferences);
             }
 
             var automatic = threshold == AutoSwitchAlwaysThreshold ||
-                (threshold > 0 && (state.BatteryLevelPercent < 0 ? saving : state.BatteryLevelPercent <= threshold));
+                (threshold > 0 && (state.BatteryLevelPercent < 0 ? saving && !changedSource : state.BatteryLevelPercent <= threshold));
             var target = request switch
             {
                 WorkerCommandType.EnterBatterySaver => Battery,
                 HotkeyActionType.CyclePerformanceMode => GetNextCyclePerformanceModeKey(current, preferences, ac),
                 null when !ac && (_manualSaverOnDc ?? automatic) => Battery,
-                null or WorkerCommandType.ExitBatterySaver when saving => NormalizePerformanceModeCycleKeys(preferences.PerformanceModeCycleKeys)[0],
+                null when ac && !changedSource => current,
+                null or WorkerCommandType.ExitBatterySaver when changedSource || saving
+                    => preferences.GetPerformanceCycle(ac).First(item => item.Enabled).Key,
                 _ => request ?? current
             };
 
@@ -94,7 +94,7 @@ internal sealed class BatterySaverCoordinator(
             }
 
             var raw = target == Battery ? Battery : ResolveRawPerformanceModeKey(target, ac);
-            var windows = !ac && preferences.SyncWindowsEnergySaver && target == Battery;
+            var windows = preferences.SyncWindowsEnergySaver && target == Battery;
             var same = previous?.Raw == raw && previous.Ac == ac && previous.WindowsSaver == windows;
             var write = state.PerformanceModeKey != raw || (previous is not null && previous.Raw != raw);
             if (same && (!Synchronization.IsCompleted || (!write && (windows || !_windowsOwned))))
@@ -245,24 +245,40 @@ internal sealed class BatterySaverCoordinator(
                 reportError?.Invoke(error);
             }
 
-            if (!token.IsCancellationRequested && (desired.Ac || observed != Battery))
+            if (!token.IsCancellationRequested && observed != Battery)
             {
                 SyncWindowsSaver(false);
             }
         }
-    }
 
-    private void SyncWindowsSaver(bool enabled)
-    {
-        if (enabled && !_windowsOwned)
+        void SyncWindowsSaver(bool enabled)
         {
-            // An unconfirmed ON can still take effect, so a later OFF must be sent.
-            _windowsOwned = true;
-            setWindowsSaver(true);
-        }
-        else if (!enabled && _windowsOwned && setWindowsSaver(false))
-        {
-            _windowsOwned = false;
+            try
+            {
+                // Windows may decline ON on AC but accept it when unplugged without a hardware change.
+                if (enabled && (!_windowsOwned || _windowsAc != desired.Ac))
+                {
+                    // An unconfirmed ON can still take effect, so a later OFF must be sent.
+                    _windowsOwned = true;
+                    _windowsAc = desired.Ac;
+                    setWindowsSaver(true);
+                }
+                else if (!enabled && _windowsOwned && setWindowsSaver(false))
+                {
+                    _windowsOwned = false;
+                }
+            }
+            catch (InvalidOperationException error)
+            {
+                // Windows sync must never interrupt hardware verification or OFF retries.
+                lock (_sync)
+                {
+                    if (!(enabled && desired.Ac) && !token.IsCancellationRequested && _desired == desired)
+                    {
+                        reportError?.Invoke(error.Message);
+                    }
+                }
+            }
         }
     }
 }

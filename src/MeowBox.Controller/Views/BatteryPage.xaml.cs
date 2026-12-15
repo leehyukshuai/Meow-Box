@@ -41,6 +41,7 @@ public sealed partial class BatteryPage : Page
     private Button[] _batterySaverPillButtons = Array.Empty<Button>();
     private Button[] _chargeLimitPillButtons = Array.Empty<Button>();
 
+    private bool _cycleSourceSelected;
     private bool _isMutatingCycleItems;
     private bool _isSyncingCycleCards;
     private readonly Dictionary<string, CycleModeCardSlot> _cycleCardSlots = new(StringComparer.OrdinalIgnoreCase);
@@ -77,6 +78,7 @@ public sealed partial class BatteryPage : Page
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         _isActive = true;
+        _cycleSourceSelected = false;
         _pageLifetimeCts?.Cancel();
         _pageLifetimeCts?.Dispose();
         _pageLifetimeCts = new CancellationTokenSource();
@@ -341,8 +343,7 @@ public sealed partial class BatteryPage : Page
         var controlsEnabled = Controller.BatteryControlsEnabled;
         foreach (var button in PerformanceModeButtonStackPanel.Children.OfType<Button>())
         {
-            button.IsEnabled = controlsEnabled &&
-                BatteryControlCatalog.CanSelectPerformanceMode((string)button.Tag, Controller.IsAcPowered);
+            button.IsEnabled = controlsEnabled;
         }
 
         SyncWindowsEnergySaverToggle.IsOn = Controller.SyncWindowsEnergySaver;
@@ -355,6 +356,12 @@ public sealed partial class BatteryPage : Page
         SyncChargeLimitPillsUi(_requestedChargeLimitPercent ?? Controller.CurrentChargeLimitPercent, controlsEnabled);
         PersistChargeLimitToggle.IsOn = !Controller.ResetChargeLimitToFullOnStartup;
         PersistChargeLimitToggle.IsEnabled = !Controller.BatteryControlBusy;
+
+        if (!_cycleSourceSelected && Controller.IsAcPowered is bool ac)
+        {
+            _cycleSourceSelected = true;
+            Controller.SelectPerformanceCycle(ac);
+        }
 
         SyncPerformanceCycleStripUi(animateChanges: false);
         PerformanceCycleSettingsPanel.IsHitTestVisible = !Controller.BatteryControlBusy;
@@ -470,7 +477,6 @@ public sealed partial class BatteryPage : Page
         }
 
         if (_isLoading || !Controller.BatteryControlsEnabled ||
-            !BatteryControlCatalog.CanSelectPerformanceMode(modeKey, Controller.IsAcPowered) ||
             string.Equals(modeKey, Controller.CurrentPerformanceSelectionKey, StringComparison.OrdinalIgnoreCase))
         {
             return;
@@ -592,8 +598,18 @@ public sealed partial class BatteryPage : Page
         }
     }
 
+    private void OnCycleSourceClick(object sender, RoutedEventArgs e)
+    {
+        _cycleSourceSelected = true;
+        Controller.SelectPerformanceCycle(ReferenceEquals(sender, CycleAcPill));
+        SyncPerformanceCycleStripUi(animateChanges: false);
+    }
+
     private void SyncPerformanceCycleStripUi(bool animateChanges)
     {
+        ApplySegmentedPillVisualState(CycleAcPill, Controller.EditingAcCycle, !Controller.BatteryControlBusy, SegmentedPillAccent);
+        ApplySegmentedPillVisualState(CycleDcPill, !Controller.EditingAcCycle, !Controller.BatteryControlBusy, SegmentedPillAccent);
+
         var items = Controller.PerformanceCycleModeItems;
         var count = items.Count;
         if (count == 0)
@@ -1254,12 +1270,13 @@ public sealed partial class BatteryPage : Page
         BatterySaverSegmentedTrack.Opacity = enabled ? 1.0 : 0.65;
     }
 
+    private Windows.UI.Color SegmentedPillAccent => ActualTheme == ElementTheme.Dark
+        ? ColorHelper.FromArgb(255, 72, 148, 232)
+        : ColorHelper.FromArgb(255, 147, 91, 50);
+
     private void SyncChargeLimitPillsUi(int chargeLimitPercent, bool enabled)
     {
         var normalized = BatteryControlCatalog.NormalizeChargeLimitPercent(chargeLimitPercent);
-        var accent = ActualTheme == ElementTheme.Dark
-            ? ColorHelper.FromArgb(255, 72, 148, 232)
-            : ColorHelper.FromArgb(255, 147, 91, 50);
         var matchedPreset = false;
 
         foreach (var button in _chargeLimitPillButtons)
@@ -1272,7 +1289,7 @@ public sealed partial class BatteryPage : Page
             }
 
             button.IsEnabled = enabled;
-            ApplySegmentedPillVisualState(button, selected, enabled, accent);
+            ApplySegmentedPillVisualState(button, selected, enabled, SegmentedPillAccent);
         }
 
         if (!matchedPreset)

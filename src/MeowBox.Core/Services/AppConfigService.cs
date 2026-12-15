@@ -341,8 +341,27 @@ public sealed class AppConfigService
             return reader.ReadToEnd();
         });
 
-        return JsonSerializer.Deserialize<AppConfiguration>(json, JsonOptions)
+        using var document = JsonDocument.Parse(json);
+        var config = document.RootElement.Deserialize<AppConfiguration>(JsonOptions)
             ?? throw new InvalidOperationException("The configuration file is empty.");
+        if (document.RootElement.TryGetProperty("Preferences", out var prefs) &&
+            prefs.ValueKind == JsonValueKind.Object &&
+            !prefs.TryGetProperty(nameof(AppPreferences.AcPerformanceCycle), out _) &&
+            !prefs.TryGetProperty(nameof(AppPreferences.DcPerformanceCycle), out _))
+        {
+            var keys = prefs.TryGetProperty("PerformanceModeCycleKeys", out var enabled) ? enabled.Deserialize<string[]>() : null;
+            var order = prefs.TryGetProperty("PerformanceModeCycleOrder", out var saved) ? saved.Deserialize<string[]>() : null;
+            var includeSaver = !prefs.TryGetProperty("IncludePowerSaverInCycle", out var saver) || saver.GetBoolean();
+            if (order is not { Length: > 0 })
+            {
+                order = keys;
+            }
+
+            config.Preferences.AcPerformanceCycle = BatteryControlCatalog.CreateCycle(false, order, keys);
+            config.Preferences.DcPerformanceCycle = BatteryControlCatalog.CreateCycle(includeSaver, order, keys);
+        }
+
+        return config;
     }
 
     private static void WriteConfiguration(string path, string contents)
@@ -445,16 +464,10 @@ public sealed class AppConfigService
             AppLanguagePreference.Chinese => AppLanguagePreference.Chinese,
             _ => AppLanguagePreference.System
         };
-        configuration.Preferences.PerformanceModeCycleKeys = BatteryControlCatalog.NormalizePerformanceModeCycleKeys(
-            configuration.Preferences.PerformanceModeCycleKeys);
-        if (configuration.Preferences.PerformanceModeCycleOrder is { Count: > 0 })
-        {
-            var preferences = configuration.Preferences;
-            preferences.PerformanceModeCycleOrder = BatteryControlCatalog.GetPerformanceModeDisplayOrder(preferences)
-                .Where(key => key != BatteryControlCatalog.Battery).ToList();
-            preferences.PerformanceModeCycleKeys = preferences.PerformanceModeCycleOrder
-                .Where(preferences.PerformanceModeCycleKeys.Contains).ToList();
-        }
+        configuration.Preferences.AcPerformanceCycle = BatteryControlCatalog.NormalizeCycle(
+            configuration.Preferences.AcPerformanceCycle, isAcPowered: true);
+        configuration.Preferences.DcPerformanceCycle = BatteryControlCatalog.NormalizeCycle(
+            configuration.Preferences.DcPerformanceCycle, isAcPowered: false);
         configuration.Preferences.PreferredChargeLimitPercent = BatteryControlCatalog.NormalizeChargeLimitPercent(
             configuration.Preferences.PreferredChargeLimitPercent);
         configuration.Preferences.SwitchToBatteryModeOnDcThresholdPercent = BatteryControlCatalog.NormalizeBatteryModeOnDcThresholdPercent(

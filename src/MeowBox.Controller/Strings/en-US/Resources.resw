@@ -1182,8 +1182,10 @@
   <data name="PerformanceCycleTitleTextBlock.Text" xml:space="preserve">
     <value>Cycle order</value>
   </data>
+  <data name="CycleAcPill.Content" xml:space="preserve"><value>AC</value></data>
+  <data name="CycleDcPill.Content" xml:space="preserve"><value>Battery</value></data>
   <data name="PerformanceCycleDescriptionTextBlock.Text" xml:space="preserve">
-    <value>Cycles checked modes from left to right. The first mode is default; Power Saver stays last and only cycles on battery.</value>
+    <value>Set left-to-right cycle order separately for AC and battery. The first checked mode is the default for that power state.</value>
   </data>
   <data name="Battery.Cycle.DefaultBadge" xml:space="preserve"><value>Default</value></data>
   <data name="Battery.Cycle.MoveLeftTooltip" xml:space="preserve"><value>Move earlier</value></data>
@@ -1293,7 +1295,6 @@
   <data name="Tray.Menu.ExitService" xml:space="preserve"><value>Exit Service</value></data>
   <data name="Battery.Overview.Ac" xml:space="preserve"><value>Plugged in</value></data>
   <data name="Battery.Overview.Battery" xml:space="preserve"><value>On battery</value></data>
-  <data name="Battery.EnergySaver.RequiresBattery" xml:space="preserve"><value>Power Saver is only available on battery.</value></data>
   <data name="Tray.Status.Running" xml:space="preserve"><value>Running</value></data>
   <data name="Tray.Status.Paused" xml:space="preserve"><value>Paused</value></data>
   <data name="Mapping.Summary.DisabledShort" xml:space="preserve"><value>Disabled</value></data>

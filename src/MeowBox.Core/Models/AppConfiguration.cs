@@ -31,11 +31,12 @@ public sealed class AppPreferences
 
     public bool SyncWindowsEnergySaver { get; set; } = true;
 
-    public List<string> PerformanceModeCycleKeys { get; set; } = [.. BatteryControlCatalog.PerformanceModeCycleOptionOrder];
+    public List<PerformanceCycleEntry> AcPerformanceCycle { get; set; } = BatteryControlCatalog.CreateCycle(false);
 
-    public List<string> PerformanceModeCycleOrder { get; set; } = [];
+    public List<PerformanceCycleEntry> DcPerformanceCycle { get; set; } = BatteryControlCatalog.CreateCycle(true);
 
-    public bool IncludePowerSaverInCycle { get; set; } = true;
+    public List<PerformanceCycleEntry> GetPerformanceCycle(bool isAcPowered) =>
+        isAcPowered ? AcPerformanceCycle : DcPerformanceCycle;
 
     public bool ResetChargeLimitToFullOnStartup { get; set; }
 

@@ -27,6 +27,8 @@ public sealed class BatteryControlState
     public int ChargeLimitPercent { get; set; } = BatteryControlCatalog.DefaultChargeLimitPercent;
 }
 
+public sealed record PerformanceCycleEntry(string Key, bool Enabled);
+
 public static class BatteryControlCatalog
 {
     public const string Battery = "battery";
@@ -52,9 +54,6 @@ public static class BatteryControlCatalog
     ];
 
     public static IReadOnlyList<string> PerformanceModeCycleOptionOrder { get; } = [Silent, Smart, Extreme];
-
-    public static bool CanSelectPerformanceMode(string modeKey, bool? isAcPowered) =>
-        modeKey == Battery ? isAcPowered == false : PerformanceModeCycleOptionOrder.Contains(modeKey);
 
     public static IReadOnlyList<int> ChargeLimitOrder { get; } =
     [
@@ -99,22 +98,25 @@ public static class BatteryControlCatalog
         return GetSelectedPerformanceModeLabel(modeKey);
     }
 
-    public static IEnumerable<string> GetPerformanceModeDisplayOrder(AppPreferences preferences)
+    internal static List<PerformanceCycleEntry> CreateCycle(bool includeSaver,
+        IEnumerable<string>? order = null, IEnumerable<string>? enabled = null)
     {
-        // Older configurations only stored the checked regular modes, in order.
-        var regular = NormalizePerformanceModeCycleKeys(preferences.PerformanceModeCycleOrder is { Count: > 0 }
-            ? preferences.PerformanceModeCycleOrder : preferences.PerformanceModeCycleKeys);
-        return regular.Concat(PerformanceModeCycleOptionOrder).Distinct().Append(Battery);
+        var checkedKeys = NormalizePerformanceModeCycleKeys(enabled);
+        var regular = order is null ? checkedKeys : NormalizePerformanceModeCycleKeys(order);
+        return [.. regular.Concat(PerformanceModeCycleOptionOrder).Distinct()
+            .Select(key => new PerformanceCycleEntry(key, checkedKeys.Contains(key))), new(Battery, includeSaver)];
+    }
+
+    internal static List<PerformanceCycleEntry> NormalizeCycle(List<PerformanceCycleEntry>? cycle, bool isAcPowered)
+    {
+        var saver = cycle?.FirstOrDefault(item => string.Equals(item.Key, Battery, StringComparison.OrdinalIgnoreCase));
+        return CreateCycle(saver?.Enabled ?? !isAcPowered, cycle?.Select(item => item.Key),
+            cycle?.Where(item => item.Enabled).Select(item => item.Key));
     }
 
     public static string GetNextCyclePerformanceModeKey(string currentMode, AppPreferences preferences, bool isAcPowered)
     {
-        var order = NormalizePerformanceModeCycleKeys(preferences.PerformanceModeCycleKeys);
-        if (!isAcPowered && preferences.IncludePowerSaverInCycle)
-        {
-            order.Add(Battery);
-        }
-
+        var order = preferences.GetPerformanceCycle(isAcPowered).Where(item => item.Enabled).Select(item => item.Key).ToList();
         return order[(order.IndexOf(currentMode) + 1) % order.Count];
     }
 

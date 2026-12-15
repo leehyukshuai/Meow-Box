@@ -53,7 +53,6 @@ internal sealed class WorkerHost : IDisposable
     private volatile bool _interactiveShellReady;
     private readonly BatterySaverCoordinator _batterySaver;
     private readonly IDisposable _powerSubscription;
-    private int _acConnected;
     private int _batteryRefreshVersion;
     private CancellationTokenSource _batteryRestore;
     private readonly WorkerShutdown _shutdown = new();
@@ -303,7 +302,7 @@ internal sealed class WorkerHost : IDisposable
         // Keep a brief AC connection even if both notifications queue before the next evaluation.
         if (_windowsPowerModeService.IsAcPowered())
         {
-            Interlocked.Exchange(ref _acConnected, 1);
+            _batterySaver.OnAcConnected();
         }
 
         ScheduleBatteryAutomationEvaluation();
@@ -639,17 +638,8 @@ internal sealed class WorkerHost : IDisposable
             return false;
         }
 
-        try
-        {
-            _windowsPowerModeService.SetEnergySaverEnabled(enabled);
-            return true;
-        }
-        catch (InvalidOperationException exception)
-        {
-            // A Windows sync failure must not discard the confirmed firmware state.
-            _stateMessage = exception.Message;
-            return false;
-        }
+        _windowsPowerModeService.SetEnergySaverEnabled(enabled);
+        return true;
     }
 
     private void RebuildRuntimeMappings()
@@ -1357,11 +1347,6 @@ internal sealed class WorkerHost : IDisposable
 
         lock (_performanceModeSync)
         {
-            if (Interlocked.Exchange(ref _acConnected, 0) != 0)
-            {
-                _batterySaver.OnAcConnected();
-            }
-
             UpdatePowerStatus(state);
             if (!state.Supported)
             {
