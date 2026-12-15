@@ -616,7 +616,7 @@
     <value>选择主键</value>
   </data>
   <data name="HardwareKey.PerformanceMode" xml:space="preserve">
-    <value>性能模式键</value>
+    <value>性能模式键 (Fn+K)</value>
   </data>
   <data name="HardwareKey.FnLock" xml:space="preserve">
     <value>Fn Lock 键</value>
@@ -649,7 +649,7 @@
     <value>未命名按键</value>
   </data>
   <data name="HardwareKey.Desc.PerformanceMode" xml:space="preserve">
-    <value>按下性能模式键时触发所选操作。</value>
+    <value>按下性能模式键（Fn+K）。这个条目会在按下时触发。</value>
   </data>
   <data name="HardwareKey.Desc.FnLock" xml:space="preserve">
     <value>同时按下 Fn + Esc 可切换 Fn Lock。这个条目会在固件上报新的 Fn Lock 状态时触发。</value>
@@ -1185,12 +1185,12 @@
   <data name="CycleAcPill.Content" xml:space="preserve"><value>插电</value></data>
   <data name="CycleDcPill.Content" xml:space="preserve"><value>离电</value></data>
   <data name="PerformanceCycleDescriptionTextBlock.Text" xml:space="preserve">
-    <value>分别为插电与离电设置从左到右的循环顺序；首项为对应供电状态下的默认模式。</value>
+    <value>分别设置插电和离电时的循环顺序。从左到右第一个勾选的档位是对应供电状态下的默认档。</value>
   </data>
   <data name="Battery.Cycle.DefaultBadge" xml:space="preserve"><value>默认</value></data>
   <data name="Battery.Cycle.MoveLeftTooltip" xml:space="preserve"><value>前移一位</value></data>
   <data name="Battery.Cycle.MoveRightTooltip" xml:space="preserve"><value>后移一位</value></data>
-  <data name="Battery.Cycle.KeepOneTooltip" xml:space="preserve"><value>至少勾选一个常规性能模式</value></data>
+  <data name="Battery.Cycle.KeepOneTooltip" xml:space="preserve"><value>至少勾选一个模式</value></data>
   <data name="PerformanceExtremeInfoBar.Title" xml:space="preserve">
     <value>极限模式</value>
   </data>

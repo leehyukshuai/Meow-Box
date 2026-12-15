@@ -616,7 +616,7 @@
     <value>Choose primary key</value>
   </data>
   <data name="HardwareKey.PerformanceMode" xml:space="preserve">
-    <value>Performance mode key</value>
+    <value>Performance mode key (Fn+K)</value>
   </data>
   <data name="HardwareKey.FnLock" xml:space="preserve">
     <value>Fn Lock key</value>
@@ -649,7 +649,7 @@
     <value>Unnamed key</value>
   </data>
   <data name="HardwareKey.Desc.PerformanceMode" xml:space="preserve">
-    <value>Press the performance mode key to run its assigned action.</value>
+    <value>Press the performance mode key (Fn+K). This entry runs on key press.</value>
   </data>
   <data name="HardwareKey.Desc.FnLock" xml:space="preserve">
     <value>Press Fn + Esc to toggle Fn Lock. This entry runs whenever the firmware reports the new Fn Lock state.</value>
@@ -1190,7 +1190,7 @@
   <data name="Battery.Cycle.DefaultBadge" xml:space="preserve"><value>Default</value></data>
   <data name="Battery.Cycle.MoveLeftTooltip" xml:space="preserve"><value>Move earlier</value></data>
   <data name="Battery.Cycle.MoveRightTooltip" xml:space="preserve"><value>Move later</value></data>
-  <data name="Battery.Cycle.KeepOneTooltip" xml:space="preserve"><value>Keep at least one regular performance mode checked</value></data>
+  <data name="Battery.Cycle.KeepOneTooltip" xml:space="preserve"><value>Keep at least one mode checked</value></data>
   <data name="PerformanceExtremeInfoBar.Title" xml:space="preserve">
     <value>Extreme Mode</value>
   </data>

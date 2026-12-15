@@ -23,7 +23,7 @@ public sealed partial class TouchpadPage : Page
     private const double PreviewStrokeThickness = 1.15d;
     private const double CompactLayoutThresholdDip = 860d;
     private const double RegularListWidthDip = 300d;
-    private const double CompactListWidthDip = 252d;
+    private const double CompactListWidthDip = 260d;
     private double _displayPressure;
     private DateTimeOffset _lastDisplayPressureAt;
     private double _pressureDescriptionValue;
@@ -144,6 +144,11 @@ public sealed partial class TouchpadPage : Page
     {
         if (e.PropertyName == nameof(TouchpadConfigurationViewModel.SelectedActionEditor))
         {
+            if (Controller.Touchpad.SelectedActionEditor is { } selected)
+            {
+                TouchpadActionListView.ScrollIntoView(selected);
+            }
+
             RequestRender();
         }
     }

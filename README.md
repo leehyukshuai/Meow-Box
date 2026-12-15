@@ -39,7 +39,7 @@ Meow Box 适用于 **Xiaomi Book Pro 14 2026**，可自定义厂商按键、触�
 
 ##### 性能模式与充电
 
-- 在「电池」页切换「插电 / 离电」，分别设置两套循环顺序。勾选要参与循环的档位，用左右按钮调整前三档。四张等宽卡片之间的箭头表示循环方向，省电固定在末尾，排序按钮不可用。左侧四个模式按钮保留图标，可直接切换。
+- 在「电池」页切换「插电 / 离电」，分别设置两套循环顺序。勾选要参与循环的档位，用左右按钮自由调整全部四档的顺序。要将省电设为默认档，勾选「省电」并把它移到最左侧。四张等宽卡片之间的箭头表示循环方向，左侧的四个模式按钮可直接切换档位。
 - 切换供电方式时，从左到右第一个勾选的档位是默认档。拔电时若已满足自动省电条件，则优先进入省电模式。插电时也可以手动选择省电，或把它加入插电循环。
 - 切换时，界面和屏幕提示先显示所选档位，后台再写入并核对硬件状态。快速连续切换时，以最后一次选择为准，减少固件回报旧状态造成的档位回跳。
 - 开启「同步 Windows 节能模式」后，进入或退出省电档时会同步切换系统节能模式。开启「持久设置充电上限」后，下次开机保留当前上限，关闭时恢复到 100%。
@@ -231,7 +231,7 @@ Meow Box lets you customize OEM keys, touchpad gestures and NFC tap actions on t
 
 ##### Performance modes and charging
 
-- On **Power**, switch between **AC** and **Battery** to edit two independent cycles. Check the modes to include and use the left and right buttons to reorder the first three. Arrows between the four equal-width cards show the cycle direction. Power Saver stays last with its move buttons disabled. The four mode buttons on the left retain their icons for direct selection.
+- On **Power**, switch between **AC** and **Battery** to edit two independent cycles. Check the modes to include and use the left and right buttons to reorder all four modes. To make **Power Saver** the default, check it and move it to the far left. Arrows between the four equal-width cards show the cycle direction. Use the four mode buttons on the left to switch modes directly.
 - When the power source changes, the first checked mode from the left becomes the default. Auto Power Saver takes priority if its conditions are met when you unplug. While plugged in, you can select Power Saver manually or include it in the AC cycle.
 - The interface and on-screen display show your selection immediately while the service applies it and checks the hardware state in the background. When you switch quickly, the latest selection takes precedence to reduce jumps caused by delayed firmware reports.
 - Enable **Sync Windows Energy Saver** to switch the system setting on and off as you enter and leave Power Saver. **Persist charge limit** keeps the current limit at the next boot. With this option off, the limit resets to 100% at boot.

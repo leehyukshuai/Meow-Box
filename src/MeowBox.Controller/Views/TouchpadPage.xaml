@@ -10,20 +10,23 @@
 
     <Page.Resources>
         <DataTemplate x:Key="TouchpadActionEditorTemplate">
-            <StackPanel HorizontalAlignment="Stretch" Spacing="14">
+            <StackPanel HorizontalAlignment="Stretch" Spacing="16">
                 <Border
-                    Padding="0,0,0,12"
+                    Padding="0,0,0,14"
                     BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
                     BorderThickness="0,0,0,1">
-                    <StackPanel Spacing="6">
+                    <StackPanel Spacing="4">
                         <TextBlock
-                            Style="{StaticResource CardTitleTextBlockStyle}"
+                            FontSize="16"
+                            FontWeight="SemiBold"
+                            Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                             Text="{Binding Title}" />
                         <TextBlock
                             Style="{StaticResource CardBodyTextBlockStyle}"
                             Text="{Binding Description}"
                             TextWrapping="WrapWholeWords" />
                         <ItemsControl
+                            Margin="0,4,0,0"
                             ItemsSource="{Binding GuidanceLines}"
                             Visibility="{Binding GuidanceVisibility}">
                             <ItemsControl.ItemTemplate>
@@ -40,456 +43,475 @@
                 </Border>
 
                 <StackPanel
-                    Spacing="10"
+                    Spacing="8"
                     Visibility="{Binding SimpleEdgeSlideMappingVisibility}">
                     <RadioButton Content="{Binding EdgeSlideMappingOffLabel}" IsChecked="{Binding IsEdgeSlideMappingOff, Mode=TwoWay}" />
                     <RadioButton Content="{Binding EdgeSlideMappingVolumeLabel}" IsChecked="{Binding IsEdgeSlideMappingVolume, Mode=TwoWay}" />
                     <RadioButton Content="{Binding EdgeSlideMappingBrightnessLabel}" IsChecked="{Binding IsEdgeSlideMappingBrightness, Mode=TwoWay}" />
                 </StackPanel>
 
-                <Border
-                    Style="{StaticResource SubtlePanelCardStyle}"
+                <StackPanel
+                    Spacing="14"
                     Visibility="{Binding StandardActionPickerVisibility}">
-                    <StackPanel Spacing="14">
-                        <Grid ColumnSpacing="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-
-                            <Border
-                                Width="36"
-                                Height="36"
-                                VerticalAlignment="Center"
-                                Background="{ThemeResource ShellInfoSoftBrush}"
-                                CornerRadius="9">
-                                <FontIcon
-                                    HorizontalAlignment="Center"
-                                    VerticalAlignment="Center"
-                                    FontFamily="Segoe Fluent Icons"
-                                    FontSize="15"
-                                    Foreground="{ThemeResource AppAccentTextBrush}"
-                                    Glyph="{Binding ActionIconGlyph}" />
-                            </Border>
-
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                                <TextBlock
-                                    Style="{StaticResource CardTitleTextBlockStyle}"
-                                    Text="{Binding ActionSummary}" />
-                                <TextBlock
-                                    Style="{StaticResource CardBodyTextBlockStyle}"
-                                    Text="{Binding ActionDescription}"
-                                    TextWrapping="WrapWholeWords" />
-                            </StackPanel>
-                        </Grid>
-
-                        <StackPanel Orientation="Horizontal" Spacing="10">
-                            <Button
-                                Click="OnChooseTouchpadActionClick"
-                                Style="{StaticResource SubtleButtonStyle}">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <FontIcon FontFamily="Segoe Fluent Icons" FontSize="13" Glyph="&#xE71D;" />
-                                    <TextBlock x:Uid="TouchpadChooseActionButtonText" Text="Choose action" />
-                                </StackPanel>
-                            </Button>
-                            <Button
-                                x:Uid="TouchpadClearActionButtonText"
-                                Click="OnClearTouchpadActionClick"
-                                Content="Clear action"
-                                IsEnabled="{Binding Action.HasAssignedAction}"
-                                Style="{StaticResource SubtleButtonStyle}" />
-                        </StackPanel>
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
 
                         <Border
-                            Padding="0,12,0,0"
-                            BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
-                            BorderThickness="0,1,0,0"
-                            Visibility="{Binding Action.TargetVisibility}">
-                            <StackPanel Spacing="12">
-                                <Border
-                                    Padding="12,10"
-                                    Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
-                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="8"
-                                    Visibility="{Binding Action.HasTargetVisibility}">
-                                    <Grid ColumnSpacing="10">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-
-                                        <FontIcon
-                                            VerticalAlignment="Center"
-                                            FontFamily="Segoe Fluent Icons"
-                                            FontSize="16"
-                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                                            Glyph="&#xE71D;" />
-
-                                        <StackPanel Grid.Column="1" Spacing="2">
-                                            <TextBlock
-                                                Style="{StaticResource CardTitleTextBlockStyle}"
-                                                Text="{Binding Action.TargetDisplayName}"
-                                                TextTrimming="CharacterEllipsis" />
-                                            <TextBlock
-                                                Style="{StaticResource CaptionTextBlockStyle}"
-                                                Text="{Binding Action.TargetSecondaryText}"
-                                                TextTrimming="CharacterEllipsis"
-                                                ToolTipService.ToolTip="{Binding Action.TargetSecondaryText}" />
-                                        </StackPanel>
-                                    </Grid>
-                                </Border>
-                                <StackPanel
-                                    Orientation="Horizontal"
-                                    Spacing="10"
-                                    Visibility="{Binding Action.InstalledAppPickerVisibility}">
-                                    <Button
-                                        x:Uid="TouchpadChooseAppButton"
-                                        Click="OnPickInstalledAppClick"
-                                        Content="Choose app"
-                                        Style="{StaticResource SubtleButtonStyle}" />
-                                    <Button
-                                        x:Uid="TouchpadBrowseFileButton"
-                                        Click="OnBrowseExecutableClick"
-                                        Content="Browse file"
-                                        Style="{StaticResource SubtleButtonStyle}" />
-                                </StackPanel>
-                                <TextBox
-                                    x:Uid="TouchpadTargetTextBox"
-                                    Header="Target"
-                                    LostFocus="OnTouchpadEditorLostFocus"
-                                    PlaceholderText="Installed app target or executable path"
-                                    Text="{Binding Action.Target, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                <TextBox
-                                    x:Uid="TouchpadArgumentsTextBox"
-                                    Header="Arguments"
-                                    LostFocus="OnTouchpadEditorLostFocus"
-                                    PlaceholderText="Optional launch arguments"
-                                    Text="{Binding Action.Arguments, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                    Visibility="{Binding Action.ArgumentsVisibility}" />
-                            </StackPanel>
-                        </Border>
-
-                        <Border
-                            Padding="0,12,0,0"
-                            BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
-                            BorderThickness="0,1,0,0"
-                            Visibility="{Binding Action.KeyChordEditorVisibility}">
-                            <controls:ShortcutRecorderControl
-                                Action="{Binding Action, Mode=OneWay}"
-                                RecordButtonAutomationId="RecordShortcutButton" />
-                        </Border>
-                    </StackPanel>
-                </Border>
-            </StackPanel>
-        </DataTemplate>
-    </Page.Resources>
-
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-        <Grid Padding="{StaticResource AppPagePadding}" RowSpacing="16">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-
-            <Border
-                Grid.Row="0"
-                Style="{StaticResource PanelCardStyle}">
-                <Grid
-                    x:Name="TouchpadVisualizerLayoutGrid"
-                    ColumnSpacing="14">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-
-                    <Border
-                        Grid.Column="0"
-                        Padding="12"
-                        HorizontalAlignment="Stretch"
-                        VerticalAlignment="Stretch"
-                        Style="{StaticResource InsetPanelCardStyle}">
-                        <Grid
-                            x:Name="TouchpadPreviewHost"
-                            Width="360"
-                            Height="234"
-                            Background="Transparent"
-                            HorizontalAlignment="Center"
+                            Width="36"
+                            Height="36"
                             VerticalAlignment="Center"
-                            PointerPressed="OnTouchpadPreviewPointerPressed">
-                            <Canvas
-                                x:Name="TouchpadSurfaceCanvas"
-                                Width="360"
-                                Height="234"
-                                IsHitTestVisible="False" />
-
-                            <Canvas
-                                x:Name="TouchpadPawCanvas"
-                                Width="360"
-                                Height="234"
-                                IsHitTestVisible="False">
-                                <Image
-                                    x:Name="TouchpadPawImage"
-                                    Visibility="Collapsed" />
-                            </Canvas>
-
-                            <Canvas
-                                x:Name="TouchpadGuideCanvas"
-                                Width="360"
-                                Height="234"
-                                IsHitTestVisible="False" />
-
-                            <Canvas
-                                x:Name="TouchpadCanvas"
-                                Width="360"
-                                Height="234"
-                                IsHitTestVisible="False" />
-
-                            <StackPanel
-                                x:Name="TouchpadCanvasEmptyStatePanel"
+                            Background="{ThemeResource ShellInfoSoftBrush}"
+                            CornerRadius="9">
+                            <FontIcon
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Center"
-                                Spacing="8">
-                                <FontIcon
-                                    FontFamily="Segoe Fluent Icons"
-                                    Style="{StaticResource EmptyStateIconStyle}"
-                                    Glyph="&#xE7F4;" />
-                                <TextBlock
-                                    x:Uid="TouchpadVisualizerEmptyTitleText"
-                                    Style="{StaticResource EmptyStateTitleTextBlockStyle}"
-                                    Text="Waiting for touchpad input" />
-                                <TextBlock
-                                    x:Uid="TouchpadVisualizerEmptyBodyText"
-                                    Style="{StaticResource EmptyStateBodyTextBlockStyle}"
-                                    Text="Start the service and touch the pad to see live contact pressure."
-                                    TextWrapping="WrapWholeWords" />
-                            </StackPanel>
+                                FontFamily="Segoe Fluent Icons"
+                                FontSize="15"
+                                Foreground="{ThemeResource AppAccentTextBrush}"
+                                Glyph="{Binding ActionIconGlyph}" />
+                        </Border>
 
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                             <TextBlock
-                                x:Name="TouchpadPressureTextBlock"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Bottom"
-                                Margin="0,0,0,8"
+                                Style="{StaticResource CardTitleTextBlockStyle}"
+                                Text="{Binding ActionSummary}" />
+                            <TextBlock
                                 Style="{StaticResource CardBodyTextBlockStyle}"
-                                IsHitTestVisible="False"
-                                Text="Pressure: 0" />
-                        </Grid>
-                    </Border>
+                                Text="{Binding ActionDescription}"
+                                TextWrapping="WrapWholeWords" />
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Button
+                            Click="OnChooseTouchpadActionClick"
+                            Style="{StaticResource SubtleButtonStyle}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon FontFamily="Segoe Fluent Icons" FontSize="13" Glyph="&#xE71D;" />
+                                <TextBlock x:Uid="TouchpadChooseActionButtonText" Text="Choose action" />
+                            </StackPanel>
+                        </Button>
+                        <Button
+                            x:Uid="TouchpadClearActionButtonText"
+                            Click="OnClearTouchpadActionClick"
+                            Content="Clear action"
+                            IsEnabled="{Binding Action.HasAssignedAction}"
+                            Style="{StaticResource SubtleButtonStyle}" />
+                    </StackPanel>
 
                     <Border
-                        x:Name="TouchpadHardwareControlPanel"
-                        Grid.Column="1"
-                        Width="244"
-                        VerticalAlignment="Center"
-                        Padding="0">
-                        <StackPanel Spacing="10">
-                            <Border Style="{StaticResource FlatPanelStyle}" Padding="10">
-                                <StackPanel Spacing="10">
-                                    <Grid ColumnSpacing="8">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="96" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-
-                                        <TextBlock
-                                            x:Uid="TouchpadPressSensitivityLabelText"
-                                            VerticalAlignment="Center"
-                                            Style="{StaticResource CardBodyTextBlockStyle}"
-                                            Text="Light threshold" />
-
-                                        <ComboBox
-                                            x:Name="TouchpadLightPressThresholdComboBox"
-                                            Grid.Column="1"
-                                            Width="112"
-                                            HorizontalAlignment="Left"
-                                            SelectionChanged="OnTouchpadPressThresholdSelectionChanged">
-                                            <ComboBoxItem x:Uid="TouchpadLevelLightItem" Content="Light" Tag="75" />
-                                            <ComboBoxItem x:Uid="TouchpadLevelLighterItem" Content="Lighter" Tag="100" />
-                                            <ComboBoxItem x:Uid="TouchpadLevelMediumItem" Content="Medium" Tag="125" />
-                                            <ComboBoxItem x:Uid="TouchpadLevelHeavierItem" Content="Heavier" Tag="150" />
-                                            <ComboBoxItem x:Uid="TouchpadLevelHeavyItem" Content="Heavy" Tag="175" />
-                                        </ComboBox>
-                                    </Grid>
-
-                                    <Grid ColumnSpacing="8">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="96" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-
-                                        <TextBlock
-                                            x:Uid="TouchpadFeedbackLabelText"
-                                            VerticalAlignment="Center"
-                                            Style="{StaticResource CardBodyTextBlockStyle}"
-                                            Text="Light feedback" />
-
-                                        <ComboBox
-                                            x:Name="TouchpadFeedbackStrengthComboBox"
-                                            Grid.Column="1"
-                                            Width="112"
-                                            HorizontalAlignment="Left"
-                                            SelectionChanged="OnTouchpadFeedbackSelectionChanged">
-                                            <ComboBoxItem x:Uid="TouchpadFeedbackWeakItem" Content="Weak" Tag="30" />
-                                            <ComboBoxItem x:Uid="TouchpadFeedbackWeakerItem" Content="Weaker" Tag="40" />
-                                            <ComboBoxItem x:Uid="TouchpadFeedbackMediumItem" Content="Medium" Tag="50" />
-                                            <ComboBoxItem x:Uid="TouchpadFeedbackStrongerItem" Content="Stronger" Tag="60" />
-                                            <ComboBoxItem x:Uid="TouchpadFeedbackStrongItem" Content="Strong" Tag="70" />
-                                        </ComboBox>
-                                    </Grid>
-                                </StackPanel>
-                            </Border>
-
-                            <Border Style="{StaticResource FlatPanelStyle}" Padding="10">
-                                <StackPanel Spacing="10">
-                                    <Grid ColumnSpacing="8">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="96" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-
-                                        <TextBlock
-                                            x:Uid="TouchpadDeepPressThresholdLabelText"
-                                            VerticalAlignment="Center"
-                                            Style="{StaticResource CardBodyTextBlockStyle}"
-                                            Text="Deep threshold" />
-
-                                        <ComboBox
-                                            x:Name="TouchpadDeepPressThresholdComboBox"
-                                            Grid.Column="1"
-                                            Width="112"
-                                            HorizontalAlignment="Left"
-                                            SelectionChanged="OnTouchpadPressThresholdSelectionChanged">
-                                            <ComboBoxItem x:Uid="TouchpadLevelLightItem" Content="Light" Tag="240" />
-                                            <ComboBoxItem x:Uid="TouchpadLevelLighterItem" Content="Lighter" Tag="320" />
-                                            <ComboBoxItem x:Uid="TouchpadLevelMediumItem" Content="Medium" Tag="400" />
-                                            <ComboBoxItem x:Uid="TouchpadLevelHeavierItem" Content="Heavier" Tag="480" />
-                                            <ComboBoxItem x:Uid="TouchpadLevelHeavyItem" Content="Heavy" Tag="560" />
-                                            <ComboBoxItem x:Uid="TouchpadDeepPressNeverItem" Content="Never" Tag="never" />
-                                        </ComboBox>
-                                    </Grid>
-
-                                    <Grid ColumnSpacing="8">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="96" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-
-                                        <TextBlock
-                                            x:Uid="TouchpadDeepPressFeedbackStrengthLabelText"
-                                            VerticalAlignment="Center"
-                                            Style="{StaticResource CardBodyTextBlockStyle}"
-                                            Text="Deep feedback" />
-
-                                        <ComboBox
-                                            x:Name="TouchpadDeepPressFeedbackStrengthComboBox"
-                                            Grid.Column="1"
-                                            Width="112"
-                                            HorizontalAlignment="Left"
-                                            SelectionChanged="OnTouchpadFeedbackSelectionChanged">
-                                            <ComboBoxItem x:Uid="TouchpadFeedbackWeakItem" Content="Weak" Tag="60" />
-                                            <ComboBoxItem x:Uid="TouchpadFeedbackWeakerItem" Content="Weaker" Tag="70" />
-                                            <ComboBoxItem x:Uid="TouchpadFeedbackMediumItem" Content="Medium" Tag="80" />
-                                            <ComboBoxItem x:Uid="TouchpadFeedbackStrongerItem" Content="Stronger" Tag="90" />
-                                            <ComboBoxItem x:Uid="TouchpadFeedbackStrongItem" Content="Strong" Tag="100" />
-                                        </ComboBox>
-                                    </Grid>
-                                </StackPanel>
-                            </Border>
-
-                            <Border Style="{StaticResource FlatPanelStyle}" Padding="10">
-                                <StackPanel Spacing="10">
-                                    <Grid ColumnSpacing="8">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="96" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-
-                                        <TextBlock
-                                            x:Uid="TouchpadLongPressLabelText"
-                                            VerticalAlignment="Center"
-                                            Style="{StaticResource CardBodyTextBlockStyle}"
-                                            Text="Long threshold" />
-
-                                        <ComboBox
-                                            x:Name="TouchpadLongPressComboBox"
-                                            Grid.Column="1"
-                                            Width="112"
-                                            HorizontalAlignment="Left"
-                                            SelectionChanged="OnTouchpadLongPressSelectionChanged">
-                                            <ComboBoxItem Content="500 ms" Tag="500" />
-                                            <ComboBoxItem Content="600 ms" Tag="600" />
-                                            <ComboBoxItem Content="700 ms" Tag="700" />
-                                            <ComboBoxItem Content="800 ms" Tag="800" />
-                                            <ComboBoxItem Content="900 ms" Tag="900" />
-                                            <ComboBoxItem Content="1000 ms" Tag="1000" />
-                                        </ComboBox>
-                                    </Grid>
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
-                    </Border>
-                </Grid>
-            </Border>
-
-            <Grid
-                Grid.Row="1"
-                ColumnSpacing="16">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition x:Name="TouchpadActionListColumn" Width="300" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-
-                <Border
-                    x:Name="TouchpadActionListCard"
-                    Grid.Column="0"
-                    Style="{StaticResource PanelCardStyle}">
-                    <ListView
-                        x:Name="TouchpadActionListView"
-                        Style="{StaticResource ListHostStyle}"
-                        ItemsSource="{Binding Touchpad.AllActionEditors}"
-                        SelectedItem="{Binding Touchpad.SelectedActionEditor, Mode=TwoWay}"
-                        SelectionMode="Single">
-                        <ListView.ItemTemplate>
-                            <DataTemplate>
-                                <Grid Height="56" Opacity="{Binding ListItemOpacity}">
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="*" />
-                                        <RowDefinition Height="*" />
-                                    </Grid.RowDefinitions>
+                        Padding="0,14,0,0"
+                        BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                        BorderThickness="0,1,0,0"
+                        Visibility="{Binding Action.TargetVisibility}">
+                        <StackPanel Spacing="12">
+                            <Border
+                                Padding="12,10"
+                                Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Visibility="{Binding Action.HasTargetVisibility}">
+                                <Grid ColumnSpacing="10">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
 
-                                    <Grid Grid.RowSpan="2" Width="32" Height="32" Margin="2,6,4,6" VerticalAlignment="Center">
-                                        <Ellipse Fill="{ThemeResource ListIconBackgroundBrush}" />
-                                        <FontIcon HorizontalAlignment="Center" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons" FontSize="13" Foreground="{ThemeResource ListIconForegroundBrush}" Glyph="{Binding ActionIconGlyph}" />
-                                    </Grid>
+                                    <FontIcon
+                                        VerticalAlignment="Center"
+                                        FontFamily="Segoe Fluent Icons"
+                                        FontSize="16"
+                                        Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                        Glyph="&#xE71D;" />
 
-                                    <TextBlock Grid.Column="1" Margin="12,6,0,0" Style="{ThemeResource BaseTextBlockStyle}" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Grid.Row="1" Grid.Column="1" Margin="12,0,0,6" Style="{ThemeResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{Binding ActionSummary}" TextTrimming="CharacterEllipsis" />
+                                    <StackPanel Grid.Column="1" Spacing="2">
+                                        <TextBlock
+                                            Style="{StaticResource CardTitleTextBlockStyle}"
+                                            Text="{Binding Action.TargetDisplayName}"
+                                            TextTrimming="CharacterEllipsis" />
+                                        <TextBlock
+                                            Style="{StaticResource CaptionTextBlockStyle}"
+                                            Text="{Binding Action.TargetSecondaryText}"
+                                            TextTrimming="CharacterEllipsis"
+                                            ToolTipService.ToolTip="{Binding Action.TargetSecondaryText}" />
+                                    </StackPanel>
                                 </Grid>
-                            </DataTemplate>
-                        </ListView.ItemTemplate>
-                    </ListView>
-                </Border>
+                            </Border>
+                            <StackPanel
+                                Orientation="Horizontal"
+                                Spacing="10"
+                                Visibility="{Binding Action.InstalledAppPickerVisibility}">
+                                <Button
+                                    x:Uid="TouchpadChooseAppButton"
+                                    Click="OnPickInstalledAppClick"
+                                    Content="Choose app"
+                                    Style="{StaticResource SubtleButtonStyle}" />
+                                <Button
+                                    x:Uid="TouchpadBrowseFileButton"
+                                    Click="OnBrowseExecutableClick"
+                                    Content="Browse file"
+                                    Style="{StaticResource SubtleButtonStyle}" />
+                            </StackPanel>
+                            <TextBox
+                                x:Uid="TouchpadTargetTextBox"
+                                Header="Target"
+                                LostFocus="OnTouchpadEditorLostFocus"
+                                PlaceholderText="Installed app target or executable path"
+                                Text="{Binding Action.Target, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBox
+                                x:Uid="TouchpadArgumentsTextBox"
+                                Header="Arguments"
+                                LostFocus="OnTouchpadEditorLostFocus"
+                                PlaceholderText="Optional launch arguments"
+                                Text="{Binding Action.Arguments, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                Visibility="{Binding Action.ArgumentsVisibility}" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border
+                        Padding="0,14,0,0"
+                        BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                        BorderThickness="0,1,0,0"
+                        Visibility="{Binding Action.KeyChordEditorVisibility}">
+                        <controls:ShortcutRecorderControl
+                            Action="{Binding Action, Mode=OneWay}"
+                            RecordButtonAutomationId="RecordShortcutButton" />
+                    </Border>
+                </StackPanel>
+            </StackPanel>
+        </DataTemplate>
+    </Page.Resources>
+
+    <Grid
+        Padding="{StaticResource AppPagePadding}"
+        ColumnSpacing="16"
+        RowSpacing="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="TouchpadActionListColumn" Width="300" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Top-Left: Hardware Feel & Threshold Controls (aligned with left column seam) -->
+        <Border
+            Grid.Row="0"
+            Grid.Column="0"
+            Padding="16,14"
+            VerticalAlignment="Stretch"
+            Style="{StaticResource PanelCardStyle}">
+            <StackPanel VerticalAlignment="Center" Spacing="0">
+                <StackPanel Spacing="10">
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock
+                            x:Uid="TouchpadPressSensitivityLabelText"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource CardBodyTextBlockStyle}"
+                            Text="Light threshold"
+                            TextTrimming="CharacterEllipsis" />
+
+                        <ComboBox
+                            x:Name="TouchpadLightPressThresholdComboBox"
+                            Grid.Column="1"
+                            Width="112"
+                            HorizontalAlignment="Right"
+                            SelectionChanged="OnTouchpadPressThresholdSelectionChanged">
+                            <ComboBoxItem x:Uid="TouchpadLevelLightItem" Content="Light" Tag="75" />
+                            <ComboBoxItem x:Uid="TouchpadLevelLighterItem" Content="Lighter" Tag="100" />
+                            <ComboBoxItem x:Uid="TouchpadLevelMediumItem" Content="Medium" Tag="125" />
+                            <ComboBoxItem x:Uid="TouchpadLevelHeavierItem" Content="Heavier" Tag="150" />
+                            <ComboBoxItem x:Uid="TouchpadLevelHeavyItem" Content="Heavy" Tag="175" />
+                        </ComboBox>
+                    </Grid>
+
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock
+                            x:Uid="TouchpadFeedbackLabelText"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource CardBodyTextBlockStyle}"
+                            Text="Light feedback"
+                            TextTrimming="CharacterEllipsis" />
+
+                        <ComboBox
+                            x:Name="TouchpadFeedbackStrengthComboBox"
+                            Grid.Column="1"
+                            Width="112"
+                            HorizontalAlignment="Right"
+                            SelectionChanged="OnTouchpadFeedbackSelectionChanged">
+                            <ComboBoxItem x:Uid="TouchpadFeedbackWeakItem" Content="Weak" Tag="30" />
+                            <ComboBoxItem x:Uid="TouchpadFeedbackWeakerItem" Content="Weaker" Tag="40" />
+                            <ComboBoxItem x:Uid="TouchpadFeedbackMediumItem" Content="Medium" Tag="50" />
+                            <ComboBoxItem x:Uid="TouchpadFeedbackStrongerItem" Content="Stronger" Tag="60" />
+                            <ComboBoxItem x:Uid="TouchpadFeedbackStrongItem" Content="Strong" Tag="70" />
+                        </ComboBox>
+                    </Grid>
+                </StackPanel>
 
                 <Border
-                    Grid.Column="1"
-                    Height="{Binding ActualHeight, ElementName=TouchpadActionListCard}"
-                    VerticalAlignment="Top"
-                    Style="{StaticResource PanelCardStyle}">
-                    <ScrollViewer
-                        HorizontalScrollBarVisibility="Disabled"
-                        VerticalScrollBarVisibility="Auto">
-                        <ContentControl
-                            HorizontalAlignment="Stretch"
-                            HorizontalContentAlignment="Stretch"
-                            Content="{Binding Touchpad.SelectedActionEditor}"
-                            ContentTemplate="{StaticResource TouchpadActionEditorTemplate}" />
-                    </ScrollViewer>
-                </Border>
-            </Grid>
-        </Grid>
-    </ScrollViewer>
+                    Height="1"
+                    Margin="0,12"
+                    Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+
+                <StackPanel Spacing="10">
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock
+                            x:Uid="TouchpadDeepPressThresholdLabelText"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource CardBodyTextBlockStyle}"
+                            Text="Deep threshold"
+                            TextTrimming="CharacterEllipsis" />
+
+                        <ComboBox
+                            x:Name="TouchpadDeepPressThresholdComboBox"
+                            Grid.Column="1"
+                            Width="112"
+                            HorizontalAlignment="Right"
+                            SelectionChanged="OnTouchpadPressThresholdSelectionChanged">
+                            <ComboBoxItem x:Uid="TouchpadLevelLightItem" Content="Light" Tag="240" />
+                            <ComboBoxItem x:Uid="TouchpadLevelLighterItem" Content="Lighter" Tag="320" />
+                            <ComboBoxItem x:Uid="TouchpadLevelMediumItem" Content="Medium" Tag="400" />
+                            <ComboBoxItem x:Uid="TouchpadLevelHeavierItem" Content="Heavier" Tag="480" />
+                            <ComboBoxItem x:Uid="TouchpadLevelHeavyItem" Content="Heavy" Tag="560" />
+                            <ComboBoxItem x:Uid="TouchpadDeepPressNeverItem" Content="Never" Tag="never" />
+                        </ComboBox>
+                    </Grid>
+
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock
+                            x:Uid="TouchpadDeepPressFeedbackStrengthLabelText"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource CardBodyTextBlockStyle}"
+                            Text="Deep feedback"
+                            TextTrimming="CharacterEllipsis" />
+
+                        <ComboBox
+                            x:Name="TouchpadDeepPressFeedbackStrengthComboBox"
+                            Grid.Column="1"
+                            Width="112"
+                            HorizontalAlignment="Right"
+                            SelectionChanged="OnTouchpadFeedbackSelectionChanged">
+                            <ComboBoxItem x:Uid="TouchpadFeedbackWeakItem" Content="Weak" Tag="60" />
+                            <ComboBoxItem x:Uid="TouchpadFeedbackWeakerItem" Content="Weaker" Tag="70" />
+                            <ComboBoxItem x:Uid="TouchpadFeedbackMediumItem" Content="Medium" Tag="80" />
+                            <ComboBoxItem x:Uid="TouchpadFeedbackStrongerItem" Content="Stronger" Tag="90" />
+                            <ComboBoxItem x:Uid="TouchpadFeedbackStrongItem" Content="Strong" Tag="100" />
+                        </ComboBox>
+                    </Grid>
+                </StackPanel>
+
+                <Border
+                    Height="1"
+                    Margin="0,12"
+                    Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock
+                        x:Uid="TouchpadLongPressLabelText"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource CardBodyTextBlockStyle}"
+                        Text="Long threshold"
+                        TextTrimming="CharacterEllipsis" />
+
+                    <ComboBox
+                        x:Name="TouchpadLongPressComboBox"
+                        Grid.Column="1"
+                        Width="112"
+                        HorizontalAlignment="Right"
+                        SelectionChanged="OnTouchpadLongPressSelectionChanged">
+                        <ComboBoxItem Content="500 ms" Tag="500" />
+                        <ComboBoxItem Content="600 ms" Tag="600" />
+                        <ComboBoxItem Content="700 ms" Tag="700" />
+                        <ComboBoxItem Content="800 ms" Tag="800" />
+                        <ComboBoxItem Content="900 ms" Tag="900" />
+                        <ComboBoxItem Content="1000 ms" Tag="1000" />
+                    </ComboBox>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- Top-Right: Direct Interactive Touchpad Surface (zero redundant inner frame) -->
+        <Border
+            Grid.Row="0"
+            Grid.Column="1"
+            Padding="18,14"
+            VerticalAlignment="Stretch"
+            Style="{StaticResource PanelCardStyle}">
+            <Viewbox
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Stretch="Uniform"
+                StretchDirection="DownOnly">
+                <Grid
+                    x:Name="TouchpadPreviewHost"
+                    Width="360"
+                    Height="234"
+                    Background="Transparent"
+                    PointerPressed="OnTouchpadPreviewPointerPressed">
+                    <Canvas
+                        x:Name="TouchpadSurfaceCanvas"
+                        Width="360"
+                        Height="234"
+                        IsHitTestVisible="False" />
+
+                    <Canvas
+                        x:Name="TouchpadPawCanvas"
+                        Width="360"
+                        Height="234"
+                        IsHitTestVisible="False">
+                        <Image
+                            x:Name="TouchpadPawImage"
+                            Visibility="Collapsed" />
+                    </Canvas>
+
+                    <Canvas
+                        x:Name="TouchpadGuideCanvas"
+                        Width="360"
+                        Height="234"
+                        IsHitTestVisible="False" />
+
+                    <Canvas
+                        x:Name="TouchpadCanvas"
+                        Width="360"
+                        Height="234"
+                        IsHitTestVisible="False" />
+
+                    <StackPanel
+                        x:Name="TouchpadCanvasEmptyStatePanel"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Spacing="8">
+                        <FontIcon
+                            FontFamily="Segoe Fluent Icons"
+                            Style="{StaticResource EmptyStateIconStyle}"
+                            Glyph="&#xE7F4;" />
+                        <TextBlock
+                            x:Uid="TouchpadVisualizerEmptyTitleText"
+                            Style="{StaticResource EmptyStateTitleTextBlockStyle}"
+                            Text="Waiting for touchpad input" />
+                        <TextBlock
+                            x:Uid="TouchpadVisualizerEmptyBodyText"
+                            Style="{StaticResource EmptyStateBodyTextBlockStyle}"
+                            Text="Start the service and touch the pad to see live contact pressure."
+                            TextWrapping="WrapWholeWords" />
+                    </StackPanel>
+
+                    <TextBlock
+                        x:Name="TouchpadPressureTextBlock"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Bottom"
+                        Margin="0,0,0,8"
+                        Style="{StaticResource CardBodyTextBlockStyle}"
+                        IsHitTestVisible="False"
+                        Text="Pressure: 0" />
+                </Grid>
+            </Viewbox>
+        </Border>
+
+        <!-- Bottom-Left: Scrollable Gesture List (bounded cleanly within viewport height) -->
+        <Border
+            x:Name="TouchpadActionListCard"
+            Grid.Row="1"
+            Grid.Column="0"
+            Padding="10,10"
+            VerticalAlignment="Stretch"
+            Style="{StaticResource PanelCardStyle}">
+            <ListView
+                x:Name="TouchpadActionListView"
+                Style="{StaticResource ListHostStyle}"
+                VerticalAlignment="Stretch"
+                ScrollViewer.VerticalScrollBarVisibility="Auto"
+                ItemsSource="{Binding Touchpad.AllActionEditors}"
+                SelectedItem="{Binding Touchpad.SelectedActionEditor, Mode=TwoWay}"
+                SelectionMode="Single">
+                <ListView.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Height="50" Opacity="{Binding ListItemOpacity}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <Grid Width="30" Height="30" VerticalAlignment="Center">
+                                <Ellipse Fill="{ThemeResource ListIconBackgroundBrush}" />
+                                <FontIcon
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    FontFamily="Segoe Fluent Icons"
+                                    FontSize="12.5"
+                                    Foreground="{ThemeResource ListIconForegroundBrush}"
+                                    Glyph="{Binding ActionIconGlyph}" />
+                            </Grid>
+
+                            <StackPanel
+                                Grid.Column="1"
+                                Margin="11,0,0,0"
+                                VerticalAlignment="Center"
+                                Spacing="1">
+                                <TextBlock
+                                    FontSize="13.5"
+                                    FontWeight="SemiBold"
+                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                    Text="{Binding Title}"
+                                    TextTrimming="CharacterEllipsis" />
+                                <TextBlock
+                                    FontSize="12"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Text="{Binding ActionSummary}"
+                                    TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+        </Border>
+
+        <!-- Bottom-Right: Streamlined Action Editor (no nested card-in-card borders) -->
+        <Border
+            Grid.Row="1"
+            Grid.Column="1"
+            Padding="20,18"
+            VerticalAlignment="Stretch"
+            Style="{StaticResource PanelCardStyle}">
+            <ScrollViewer
+                HorizontalScrollBarVisibility="Disabled"
+                VerticalScrollBarVisibility="Auto">
+                <ContentControl
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Stretch"
+                    Content="{Binding Touchpad.SelectedActionEditor}"
+                    ContentTemplate="{StaticResource TouchpadActionEditorTemplate}" />
+            </ScrollViewer>
+        </Border>
+    </Grid>
 </Page>
