@@ -2,9 +2,9 @@
 
 [中文说明](#中文说明) | [English](#english)
 
-| 键盘与屏幕提示 / Keyboard & OSD | 触控板 / Touchpad |
+| 键盘 / Keyboard | 触控板 / Touchpad |
 | :---: | :---: |
-| ![键盘页与磨砂屏幕提示 / Keyboard & Frosted Acrylic OSD](screenshots/keyboard.jpg) | ![触控板页 / Touchpad](screenshots/touchpad.jpg) |
+| ![键盘页 / Keyboard](screenshots/keyboard.jpg) | ![触控板页 / Touchpad](screenshots/touchpad.jpg) |
 
 | 电池与性能模式 / Battery & Performance | 内置 NFC / Built-in NFC |
 | :---: | :---: |
@@ -27,9 +27,9 @@ Meow Box 是为 **Xiaomi Book Pro 14 2026** 定制的开源工具，可以替代
 - **压感触控板**：分别调节轻按和重按的触发力度与震动反馈，并可在画布上实时试按查看压力；支持主区域和左上/右上角重按与长按、五指捏合/展开，以及左右边缘滑动调节亮度与音量。
 - **电池与性能**：一目了然查看电量、电池健康度与充电上限，自由切换省电、静谧、智能、极限四档模式。支持为插电和离电分别设定循环顺序与默认档，并提供自动省电与智能充电上限保护。
 - **内置 NFC**：直接读写触控板内置的 NFC 标签，可写入网址、Wi-Fi、联系人名片或文字便签等内容。首次写入前会自动备份出厂数据，之后随时可以恢复出厂默认。
-- **磨砂 OSD 与自定义图标**：支持 Windows 11 磨砂风格的状态提示，可在设置页按喜好调整样式、大小和停留时间。内置提示图标位于程序目录的 `assets/osd/` 下，替换同名 PNG 文件后重启后台服务即可自定义图标。
+- **磨砂 OSD 与自定义图标**：支持 Windows 11 磨砂风格的状态提示，可在设置页按喜好调整样式、大小和停留时间。内置提示图标位于程序目录的 `assets/osd/` 下，替换同名 PNG 文件后重启后台服务即可自定义图标（下图含右下角磨砂效果预览）。
 
-![OSD 图标资源一览](screenshots/osd-icons.png)
+![OSD 图标列表与磨砂效果预览](screenshots/osd-icons.png)
 
 - **托盘与设置**：关闭主窗口后会留在后台轻量运行，左键单击托盘图标打开主窗口，右键可快捷切换性能模式、自动省电和充电上限。程序不捆绑或修改系统驱动，所有设置保存在本地，随时可恢复默认。
 
@@ -77,8 +77,7 @@ Meow Box 是为 **Xiaomi Book Pro 14 2026** 定制的开源工具，可以替代
 ### 版权相关
 
 - 协议：**GPL-3.0**（见 [LICENSE](LICENSE)）
-- 应用 icon 来源：[Flaticon](https://www.flaticon.com/)
-- OSD 图标均为作者本人绘制
+- 应用图标、OSD 图标及界面插画等全部视觉资源均为作者本人绘制
 
 ---
 
@@ -97,9 +96,9 @@ Meow Box is an open-source utility built for the **Xiaomi Book Pro 14 2026**. It
 - **Haptic touchpad**: Adjust trigger force and vibration strength separately for light and deep presses, with a live canvas to test pressure and contacts. Supports global and corner deep/long presses, five-finger pinch gestures, and left/right edge slides for brightness and volume.
 - **Battery & performance**: Check battery level, health, and charge limit at a glance, and switch across Power Saver, Quiet, Smart, and Extreme modes. Set separate cycle orders and default modes for AC and battery power, plus Auto Power Saver and Smart Charging limits.
 - **Built-in NFC**: Read and write the touchpad's built-in NFC tag with web links, Wi-Fi info, contact cards, text notes, and more. Original tag data is backed up automatically before your first write so you can restore factory defaults anytime.
-- **Frosted OSD & custom icons**: Shows Windows 11 frosted-glass status indicators with configurable style, size, and duration in Settings. Built-in icons live in `assets/osd/` next to the app—replace any `.png` with the same filename and restart the background service to use your own.
+- **Frosted OSD & custom icons**: Shows Windows 11 frosted-glass status indicators with configurable style, size, and duration in Settings. Built-in icons live in `assets/osd/` next to the app—replace any `.png` with the same filename and restart the background service to use your own (bottom-right corner below shows a live frosted OSD preview).
 
-![Built-in OSD Icons](screenshots/osd-icons.png)
+![Built-in OSD Icons & Frosted Preview](screenshots/osd-icons.png)
 
 - **System tray & settings**: Stays lightweight in the background after closing the window. Left-click the tray icon to open the app, or right-click to switch performance modes, Auto Power Saver, and charge limits. No system drivers are bundled or modified, and all settings are stored locally with one-click reset.
 
@@ -144,8 +143,7 @@ Requirements: Windows 10/11 (x64) and .NET 8 SDK.
 
 Builds the portable folder to `artifacts/MeowBox/`. Pass `-Zip`, `-Msi`, or `-SelfContained` as needed.
 
-### Credits & License
+### License
 
 - License: **GPL-3.0** (see [LICENSE](LICENSE))
-- Application icon: [Flaticon](https://www.flaticon.com/)
-- OSD icons drawn by the author
+- All visual assets—including the application icon, OSD icons, and UI illustrations—are drawn by the author
