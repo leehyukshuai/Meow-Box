@@ -55,8 +55,9 @@ internal sealed class WorkerHost : IDisposable
     private volatile bool _manualDcPerformanceOverride;
     private bool? _lastKnownAcPowered;
     private int _batteryAutomationTickInProgress;
-    private int _batteryStateRestoreInProgress;
+    private CancellationTokenSource _batteryRestore;
     private int _lastSyncedBatteryModeOnDcThresholdPercent = int.MinValue;
+    private readonly WorkerShutdown _shutdown = new();
     private int _shutdownSignaled;
     private int _exitRequested;
     private int _disposed;
@@ -74,8 +75,8 @@ internal sealed class WorkerHost : IDisposable
 
         _batteryResumeCoordinator = new BatteryStartupResumeCoordinator(
             queryHardwareChargeLimit: QueryCurrentHardwareChargeLimitPercent,
-            applyHardwareChargeLimit: percent => _batteryControlService.SetChargeLimitPercentFast(percent));
-        _pipeServer = new WorkerPipeServer(HandleRequestAsync);
+            applyHardwareChargeLimit: percent => _batteryControlService.SetChargeLimitPercentFast(percent),
+            persistLimit: PersistPreferredChargeLimit);
         _touchpadInputService = new TouchpadInputService();
         _touchpadEdgeSlideService = new TouchpadEdgeSlideService(
             _nativeActionService,
@@ -86,22 +87,27 @@ internal sealed class WorkerHost : IDisposable
         _touchpadInputService.EdgeSlideTriggered += OnTouchpadEdgeSlideTriggered;
         _touchpadInputService.StateChanged += OnTouchpadStateChanged;
         _touchpadStreamServer = new TouchpadStreamServer(_touchpadInputService.GetLatestState);
-        LoadConfiguration(isInitialLoad: true);
+        LoadConfiguration();
+        // Observe this boot and capture the initial preference before accepting user commands.
+        _batteryRestore = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Running);
+        var startupBattery = HandleColdBootStartupBatteryStateAsync(_batteryRestore.Token);
+        _pipeServer = new WorkerPipeServer(HandleRequestAsync);
         StartConfigWatcher();
         _powerBroadcastListener = new PowerBroadcastListener(
             onSystemResumed: OnNativeSystemResumed,
-            onPowerStatusChanged: OnNativePowerStatusChanged);
+            onPowerStatusChanged: OnNativePowerStatusChanged,
+            onSystemSuspended: () => _batteryRestore.Cancel());
         _ = NotifyControllerAsync(WorkerNotificationType.Started);
-        _ = Task.Run(CompleteDeferredStartupAsync);
+        _ = Task.Run(() => CompleteDeferredStartupAsync(startupBattery));
     }
 
-    private async Task CompleteDeferredStartupAsync()
+    private async Task CompleteDeferredStartupAsync(Task startupBattery)
     {
         try
         {
             StartWmiWatcher();
             EnsureAutostartRegistration();
-            await HandleColdBootStartupBatteryStateAsync(_shellReadyCancellation.Token).ConfigureAwait(false);
+            await startupBattery.ConfigureAwait(false);
             ScheduleBatteryAutomationEvaluation();
         }
         catch (OperationCanceledException)
@@ -214,7 +220,9 @@ internal sealed class WorkerHost : IDisposable
             return;
         }
 
+        _shutdown.BeginStop();
         _powerBroadcastListener.Dispose();
+        _batteryRestore.Dispose();
         CancelPendingWatcherReload();
         try
         {
@@ -240,8 +248,14 @@ internal sealed class WorkerHost : IDisposable
         _shellReadyCancellation.Dispose();
     }
 
-    private Task<WorkerRequestResult> HandleRequestAsync(WorkerRequest request)
+    private Task<WorkerRequestResult> HandleRequestAsync(WorkerRequest request, CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
+        if (!_shutdown.TryAccept(request.Command))
+        {
+            return Task.FromResult(new WorkerRequestResult(new WorkerResponse { Success = false, Error = "Worker is stopping." }));
+        }
+
         return request.Command switch
         {
             WorkerCommandType.GetStatus => Task.FromResult(new WorkerRequestResult(new WorkerResponse
@@ -300,11 +314,15 @@ internal sealed class WorkerHost : IDisposable
             return;
         }
 
+        _batteryRestore.Cancel();
+        _batteryRestore.Dispose();
+        _batteryRestore = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Running);
+        var token = _batteryRestore.Token;
         _ = Task.Run(async () =>
         {
             try
             {
-                await HandleSystemResumeBatteryStateAsync(_shellReadyCancellation.Token).ConfigureAwait(false);
+                await HandleSystemResumeBatteryStateAsync(token).ConfigureAwait(false);
                 ScheduleBatteryAutomationEvaluation();
             }
             catch (OperationCanceledException)
@@ -320,7 +338,7 @@ internal sealed class WorkerHost : IDisposable
     {
         Interlocked.Exchange(ref _suppressWatcherReloadUntilTicks, DateTime.UtcNow.AddMilliseconds(WatcherReloadSuppressMs).Ticks);
         CancelPendingWatcherReload();
-        LoadConfiguration(isInitialLoad: false);
+        LoadConfiguration();
         ScheduleBatteryAutomationEvaluation();
         return new WorkerResponse
         {
@@ -331,6 +349,7 @@ internal sealed class WorkerHost : IDisposable
 
     public void OnApplicationExit()
     {
+        _shutdown.BeginStop();
         if (Interlocked.Exchange(ref _shutdownSignaled, 1) != 0)
         {
             return;
@@ -383,9 +402,8 @@ internal sealed class WorkerHost : IDisposable
             };
         }
 
-        var normalizedPercent = _batteryResumeCoordinator.RecordManualChargeLimitChange(request.ChargeLimitPercent.Value);
-        var batteryState = DecorateBatteryState(_batteryControlService.SetChargeLimitPercentFast(normalizedPercent));
-        PersistPreferredChargeLimit(normalizedPercent);
+        _batteryResumeCoordinator.ApplyManualChargeLimit(request.ChargeLimitPercent.Value);
+        var batteryState = GetEffectiveBatteryState();
         _ = Task.Run(RefreshBatteryStateAfterMutationAsync);
 
         return new WorkerResponse
@@ -462,11 +480,17 @@ internal sealed class WorkerHost : IDisposable
     {
         return new WorkerRequestResult(
             new WorkerResponse { Success = true },
-            AfterResponseSent: RequestOrderlyExit);
+            AfterResponseSent: RequestOrderlyExit,
+            OnResponseFailed: () =>
+            {
+                _stateMessage = "Stop acknowledgement could not be delivered.";
+                RequestOrderlyExit();
+            });
     }
 
     private void RequestOrderlyExit()
     {
+        _shutdown.BeginStop();
         if (Interlocked.Exchange(ref _exitRequested, 1) != 0)
         {
             return;
@@ -601,7 +625,7 @@ internal sealed class WorkerHost : IDisposable
         }
     }
 
-    private void LoadConfiguration(bool isInitialLoad = false)
+    private void LoadConfiguration()
     {
         if (Environment.CurrentManagedThreadId != _uiThreadId)
         {
@@ -610,7 +634,7 @@ internal sealed class WorkerHost : IDisposable
             {
                 try
                 {
-                    LoadConfiguration(isInitialLoad);
+                    LoadConfiguration();
                 }
                 catch (Exception exception)
                 {
@@ -626,23 +650,15 @@ internal sealed class WorkerHost : IDisposable
             return;
         }
 
-        if (isInitialLoad)
+        var version = _batteryResumeCoordinator.ChargeLimitMutationVersion;
+        if (!_configService.TryLoad(out var reloaded, out var loadError) || reloaded is null)
         {
-            _configuration = _configService.Load();
-        }
-        else
-        {
-            if (!_configService.TryLoad(out var reloaded, out var loadError) || reloaded is null)
-            {
-                // Retain the previous valid in-memory configuration on transient read I/O failure.
-                _stateMessage = "Retained previous configuration after read error: " + (loadError?.Message ?? "I/O error");
-                return;
-            }
-
-            _configuration = reloaded;
+            _stateMessage = "Retained previous configuration after read error: " + (loadError?.Message ?? "I/O error");
+            return;
         }
 
-        _batteryResumeCoordinator.SyncConfiguredChargeLimit(_configuration.Preferences.PreferredChargeLimitPercent);
+        _configuration = reloaded;
+        _batteryResumeCoordinator.SyncConfiguredChargeLimit(_configuration.Preferences.PreferredChargeLimitPercent, version);
         AppLanguageService.Apply(_configuration.Preferences.Language);
         SyncWindowsBatterySaverThresholdPreference();
         RebuildRuntimeMappings();
@@ -717,7 +733,7 @@ internal sealed class WorkerHost : IDisposable
 
     private async Task HandleColdBootStartupBatteryStateAsync(CancellationToken cancellationToken)
     {
-        if (Interlocked.Exchange(ref _batteryStateRestoreInProgress, 1) != 0)
+        if (_batteryResumeCoordinator.ChargeLimitMutationVersion == 0 || cancellationToken.IsCancellationRequested)
         {
             return;
         }
@@ -728,14 +744,9 @@ internal sealed class WorkerHost : IDisposable
 
         try
         {
-            var outcome = await _batteryResumeCoordinator.HandleColdBootStartupAsync(
+            _ = await _batteryResumeCoordinator.HandleColdBootStartupAsync(
                 resetChargeLimitToFullOnStartup,
                 cancellationToken).ConfigureAwait(false);
-
-            if (outcome.ColdBootResetExecuted && outcome.AppliedChargeLimitPercent is int appliedLimit)
-            {
-                PersistPreferredChargeLimit(appliedLimit);
-            }
 
             await Task.Run(() => RestoreDefaultPerformanceModeIfNotBatterySaver(restoreCycleModeKey), cancellationToken).ConfigureAwait(false);
             await Task.Delay(900, cancellationToken).ConfigureAwait(false);
@@ -748,15 +759,11 @@ internal sealed class WorkerHost : IDisposable
         catch
         {
         }
-        finally
-        {
-            Interlocked.Exchange(ref _batteryStateRestoreInProgress, 0);
-        }
     }
 
     private async Task HandleSystemResumeBatteryStateAsync(CancellationToken cancellationToken)
     {
-        if (Interlocked.Exchange(ref _batteryStateRestoreInProgress, 1) != 0)
+        if (_batteryResumeCoordinator.ChargeLimitMutationVersion == 0 || cancellationToken.IsCancellationRequested)
         {
             return;
         }
@@ -778,10 +785,6 @@ internal sealed class WorkerHost : IDisposable
         }
         catch
         {
-        }
-        finally
-        {
-            Interlocked.Exchange(ref _batteryStateRestoreInProgress, 0);
         }
     }
 
@@ -1655,13 +1658,19 @@ internal sealed class WorkerHost : IDisposable
 
     private async Task NotifyControllerAsync(string notificationType, int timeoutMs = 1200)
     {
+        var token = notificationType == WorkerNotificationType.Started ? _shutdown.Running : CancellationToken.None;
+        if (token.IsCancellationRequested)
+        {
+            return;
+        }
+
         await _controllerPipeClient.SendAsync(
             new WorkerNotification
             {
                 Type = notificationType,
-                Status = BuildStatus()
+                Status = notificationType == WorkerNotificationType.Started ? BuildStatus() : null
             },
-            timeoutMs).ConfigureAwait(false);
+            timeoutMs, token).ConfigureAwait(false);
     }
 
     private static string BuildEventSummary(InputEvent inputEvent)
@@ -1813,9 +1822,7 @@ internal sealed class WorkerHost : IDisposable
         {
             try
             {
-                var normalized = _batteryResumeCoordinator.RecordManualChargeLimitChange(percent);
-                _ = DecorateBatteryState(_batteryControlService.SetChargeLimitPercentFast(normalized));
-                PersistPreferredChargeLimit(normalized);
+                _batteryResumeCoordinator.ApplyManualChargeLimit(percent);
                 NotifyControllerAboutBatteryMutation();
             }
             catch (Exception exception)

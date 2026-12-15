@@ -119,8 +119,10 @@ internal sealed class WorkerOsdService : IDisposable
             _ = PostThreadMessage(nativeThreadId, WmQuit, IntPtr.Zero, IntPtr.Zero);
         }
 
-        // Bounded join guarantees Dispose can never hang Worker shutdown indefinitely.
-        _ = _thread.Join(ForceQuitJoinMs);
+        if (!_thread.Join(ForceQuitJoinMs))
+        {
+            _reportError("OSD thread did not stop before the shutdown deadline.");
+        }
     }
 
     [DllImport("kernel32.dll")]

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
@@ -17,9 +16,21 @@ public static class UnelevatedProcessLauncher
     private const int DesktopFolderId = 0;
     private const int DesktopShellWindow = 8;
     private const int NeedDispatch = 1;
-    private const uint ProcessQueryLimitedInformation = 0x1000;
-    private const uint TokenQuery = 0x0008;
-    private const int TokenElevationInfoClass = 20;
+
+    internal static bool IsAppsFolderTarget(string target)
+    {
+        const string prefix = @"shell:AppsFolder\";
+        if (!target.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var id = target[prefix.Length..];
+        return id.Length is > 0 and <= 128 &&
+            System.Text.RegularExpressions.Regex.IsMatch(id,
+                @"\A[A-Za-z0-9][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)*(?:![A-Za-z0-9][A-Za-z0-9-]*(?:\.[A-Za-z0-9-]+)*)?\z",
+                System.Text.RegularExpressions.RegexOptions.NonBacktracking);
+    }
 
     public static bool IsCurrentProcessElevated()
     {
@@ -70,9 +81,24 @@ public static class UnelevatedProcessLauncher
             return false;
         }
 
-        if (!TryValidateSameSessionUnelevatedShell(out var shellValidationError))
+        target = target.Trim();
+        if (!string.Equals(verb, "open", StringComparison.OrdinalIgnoreCase) ||
+            target.IndexOfAny(['\0', '\r', '\n', '"']) >= 0 || arguments?.Contains('\0') == true ||
+            workingDirectory?.Contains('\0') == true ||
+            (target.StartsWith("shell:AppsFolder", StringComparison.OrdinalIgnoreCase) &&
+             (!IsAppsFolderTarget(target) || !string.IsNullOrWhiteSpace(arguments))))
         {
-            errorMessage = shellValidationError;
+            errorMessage = "Invalid Shell launch request.";
+            return false;
+        }
+
+        var shellWindow = GetShellWindow();
+        _ = GetWindowThreadProcessId(shellWindow, out var shellPid);
+        using var shellProcess = WindowsProcessIdentity.Open(shellPid);
+        if (shellWindow == IntPtr.Zero || shellProcess is null || shellProcess.Elevated ||
+            !shellProcess.User.Equals(IpcPipeSecurity.ResolveInteractiveUserSid()))
+        {
+            errorMessage = "No verified standard desktop shell in this session.";
             return false;
         }
 
@@ -148,19 +174,26 @@ public static class UnelevatedProcessLauncher
                 return false;
             }
 
-            var normalizedTarget = target.Trim();
+            var desktopWindow = new IntPtr(Convert.ToInt64(desktopDispatch.GetType().InvokeMember(
+                "HWND", BindingFlags.GetProperty, null, desktopDispatch, null)));
+            _ = GetWindowThreadProcessId(desktopWindow, out var desktopPid);
+            if (desktopPid != shellPid || shellWindow != GetShellWindow() || !shellProcess.IsAlive)
+            {
+                errorMessage = "Desktop shell identity changed during launch.";
+                return false;
+            }
+
             var effectiveArguments = arguments ?? string.Empty;
             var effectiveWorkingDirectory = string.IsNullOrWhiteSpace(workingDirectory)
                 ? string.Empty
                 : workingDirectory.Trim();
-            var effectiveVerb = string.IsNullOrWhiteSpace(verb) ? "open" : verb.Trim();
 
             desktopApplication.GetType().InvokeMember(
                 "ShellExecute",
                 BindingFlags.InvokeMethod,
                 null,
                 desktopApplication,
-                [normalizedTarget, effectiveArguments, effectiveWorkingDirectory, effectiveVerb, showCommand]);
+                [target, effectiveArguments, effectiveWorkingDirectory, "open", showCommand]);
 
             errorMessage = string.Empty;
             return true;
@@ -180,98 +213,6 @@ public static class UnelevatedProcessLauncher
         }
     }
 
-    internal static bool TryValidateSameSessionUnelevatedShell(out string errorMessage)
-    {
-        var shellWindow = GetShellWindow();
-        if (shellWindow == IntPtr.Zero)
-        {
-            errorMessage = "Interactive Windows desktop shell is not available.";
-            return false;
-        }
-
-        _ = GetWindowThreadProcessId(shellWindow, out var shellPid);
-        if (shellPid == 0)
-        {
-            errorMessage = "Could not determine the interactive Windows desktop shell process.";
-            return false;
-        }
-
-        if (!ProcessIdToSessionId(shellPid, out var shellSessionId))
-        {
-            errorMessage = "Could not verify the interactive desktop shell session.";
-            return false;
-        }
-
-        var currentSessionId = unchecked((uint)Process.GetCurrentProcess().SessionId);
-        if (shellSessionId != currentSessionId)
-        {
-            errorMessage = $"Desktop shell session ({shellSessionId}) does not match current session ({currentSessionId}).";
-            return false;
-        }
-
-        if (!TryIsProcessElevated(shellPid, out var isShellElevated))
-        {
-            errorMessage = "Could not verify that the interactive desktop shell is running unelevated.";
-            return false;
-        }
-
-        if (isShellElevated)
-        {
-            errorMessage = "Interactive desktop shell is elevated; refusing to launch standard user application with elevated rights.";
-            return false;
-        }
-
-        errorMessage = string.Empty;
-        return true;
-    }
-
-    internal static bool TryIsProcessElevated(uint processId, out bool isElevated)
-    {
-        isElevated = false;
-        var processHandle = OpenProcess(ProcessQueryLimitedInformation, inheritHandle: false, processId);
-        if (processHandle == IntPtr.Zero)
-        {
-            return false;
-        }
-
-        try
-        {
-            if (!OpenProcessToken(processHandle, TokenQuery, out var tokenHandle) || tokenHandle == IntPtr.Zero)
-            {
-                return false;
-            }
-
-            try
-            {
-                var bufferSize = Marshal.SizeOf<TokenElevation>();
-                var buffer = Marshal.AllocHGlobal(bufferSize);
-                try
-                {
-                    if (!GetTokenInformation(tokenHandle, TokenElevationInfoClass, buffer, bufferSize, out _))
-                    {
-                        return false;
-                    }
-
-                    var elevation = Marshal.PtrToStructure<TokenElevation>(buffer);
-                    isElevated = elevation.TokenIsElevated != 0;
-                    return true;
-                }
-                finally
-                {
-                    Marshal.FreeHGlobal(buffer);
-                }
-            }
-            finally
-            {
-                _ = CloseHandle(tokenHandle);
-            }
-        }
-        finally
-        {
-            _ = CloseHandle(processHandle);
-        }
-    }
-
     private static void ReleaseComObject(object? value)
     {
         if (value is not null && Marshal.IsComObject(value))
@@ -280,35 +221,9 @@ public static class UnelevatedProcessLauncher
         }
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct TokenElevation
-    {
-        public uint TokenIsElevated;
-    }
-
     [DllImport("user32.dll")]
     private static extern IntPtr GetShellWindow();
 
     [DllImport("user32.dll")]
     private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool ProcessIdToSessionId(uint processId, out uint sessionId);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern IntPtr OpenProcess(uint desiredAccess, bool inheritHandle, uint processId);
-
-    [DllImport("advapi32.dll", SetLastError = true)]
-    private static extern bool OpenProcessToken(IntPtr processHandle, uint desiredAccess, out IntPtr tokenHandle);
-
-    [DllImport("advapi32.dll", SetLastError = true)]
-    private static extern bool GetTokenInformation(
-        IntPtr tokenHandle,
-        int tokenInformationClass,
-        IntPtr tokenInformation,
-        int tokenInformationLength,
-        out int returnLength);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool CloseHandle(IntPtr handle);
 }

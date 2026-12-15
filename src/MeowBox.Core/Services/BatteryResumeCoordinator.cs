@@ -29,9 +29,8 @@ public static class SystemBootIdentityProvider
         {
         }
 
-        // Quantize to 60s buckets so minor sub-second tick jitter does not look like a new boot.
-        var approxBootMinute = (DateTimeOffset.UtcNow - TimeSpan.FromMilliseconds(Environment.TickCount64)).ToUnixTimeSeconds() / 60;
-        return $"tick:{approxBootMinute}";
+        // A wall-clock estimate can change within a boot after a clock correction.
+        return string.Empty;
     }
 }
 
@@ -54,31 +53,47 @@ public sealed class WorkerRuntimeStateStore
 
     public string StatePath { get; }
 
-    public string? ReadLastColdBootChargeResetBootId()
+    public bool? ObserveBoot(string bootId)
     {
+        if (string.IsNullOrWhiteSpace(bootId))
+        {
+            return null;
+        }
+
         lock (_sync)
         {
             try
             {
-                if (!File.Exists(StatePath))
+                var json = File.ReadAllText(StatePath, Encoding.UTF8);
+                var state = JsonSerializer.Deserialize<WorkerRuntimeState>(json, JsonOptions);
+                if (string.IsNullOrWhiteSpace(state?.LastColdBootChargeResetBootId))
                 {
                     return null;
                 }
 
-                var json = File.ReadAllText(StatePath, Encoding.UTF8);
-                var state = JsonSerializer.Deserialize<WorkerRuntimeState>(json, JsonOptions);
-                return string.IsNullOrWhiteSpace(state?.LastColdBootChargeResetBootId)
-                    ? null
-                    : state.LastColdBootChargeResetBootId.Trim();
+                if (state.LastColdBootChargeResetBootId == bootId)
+                {
+                    return false;
+                }
             }
-            catch
+            catch (FileNotFoundException)
+            {
+                // A new install or a deleted record cannot prove that Windows just booted.
+                SaveLastColdBootChargeResetBootId(bootId);
+                return null;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
             {
                 return null;
             }
+
+            // Reserve this boot before a delay or hardware write. Never retry a possible reset on restart.
+            SaveLastColdBootChargeResetBootId(bootId);
+            return true;
         }
     }
 
-    public void SaveLastColdBootChargeResetBootId(string bootId)
+    private void SaveLastColdBootChargeResetBootId(string bootId)
     {
         if (string.IsNullOrWhiteSpace(bootId))
         {
@@ -155,6 +170,8 @@ public sealed class BatteryStartupResumeCoordinator
     private readonly Func<int?> _queryHardwareChargeLimit;
     private readonly Action<int> _applyHardwareChargeLimit;
     private readonly int _settleDelayMs;
+    private readonly object _chargeSync = new();
+    private readonly Action<int>? _persistLimit;
 
     private int _latestDesiredChargeLimitPercent = BatteryControlCatalog.DefaultChargeLimitPercent;
     private long _chargeLimitMutationVersion;
@@ -165,13 +182,15 @@ public sealed class BatteryStartupResumeCoordinator
         Func<string>? bootIdProvider = null,
         WorkerRuntimeStateStore? stateStore = null,
         Func<int, CancellationToken, Task>? delayAsync = null,
-        int settleDelayMs = DefaultSettleDelayMs)
+        int settleDelayMs = DefaultSettleDelayMs,
+        Action<int>? persistLimit = null)
     {
         _queryHardwareChargeLimit = queryHardwareChargeLimit ?? throw new ArgumentNullException(nameof(queryHardwareChargeLimit));
         _applyHardwareChargeLimit = applyHardwareChargeLimit ?? throw new ArgumentNullException(nameof(applyHardwareChargeLimit));
         _bootIdProvider = bootIdProvider ?? SystemBootIdentityProvider.GetCurrentBootId;
         _stateStore = stateStore ?? new WorkerRuntimeStateStore();
         _delayAsync = delayAsync ?? ((ms, ct) => Task.Delay(ms, ct));
+        _persistLimit = persistLimit;
         _settleDelayMs = Math.Max(0, settleDelayMs);
     }
 
@@ -179,76 +198,63 @@ public sealed class BatteryStartupResumeCoordinator
 
     public long ChargeLimitMutationVersion => Interlocked.Read(ref _chargeLimitMutationVersion);
 
-    public void SyncConfiguredChargeLimit(int configuredPercent)
+    public void SyncConfiguredChargeLimit(int configuredPercent, long? expectedVersion = null)
     {
-        Volatile.Write(
-            ref _latestDesiredChargeLimitPercent,
-            BatteryControlCatalog.NormalizeChargeLimitPercent(configuredPercent));
-    }
-
-    public int RecordManualChargeLimitChange(int percent)
-    {
-        var normalized = BatteryControlCatalog.NormalizeChargeLimitPercent(percent);
-        Volatile.Write(ref _latestDesiredChargeLimitPercent, normalized);
-        Interlocked.Increment(ref _chargeLimitMutationVersion);
-        return normalized;
-    }
-
-    public async Task<ChargeLimitActionOutcome> HandleColdBootStartupAsync(
-        bool resetChargeLimitToFullOnStartup,
-        CancellationToken cancellationToken = default)
-    {
-        var versionBeforeDelay = Interlocked.Read(ref _chargeLimitMutationVersion);
-        var currentBootId = _bootIdProvider();
-        var lastHandledBootId = _stateStore.ReadLastColdBootChargeResetBootId();
-        var isUnhandledColdBoot = !string.Equals(currentBootId, lastHandledBootId, StringComparison.Ordinal);
-        var shouldResetToFull = resetChargeLimitToFullOnStartup && isUnhandledColdBoot;
-
-        if (_settleDelayMs > 0)
+        lock (_chargeSync)
         {
-            await _delayAsync(_settleDelayMs, cancellationToken).ConfigureAwait(false);
-        }
-
-        cancellationToken.ThrowIfCancellationRequested();
-
-        if (Interlocked.Read(ref _chargeLimitMutationVersion) != versionBeforeDelay)
-        {
-            if (shouldResetToFull)
+            if (expectedVersion.HasValue && expectedVersion != _chargeLimitMutationVersion)
             {
-                _stateStore.SaveLastColdBootChargeResetBootId(currentBootId);
+                return;
             }
 
-            return new ChargeLimitActionOutcome(HardwareWritten: false, AppliedChargeLimitPercent: null, ColdBootResetExecuted: false);
+            SetDesiredLimit(BatteryControlCatalog.NormalizeChargeLimitPercent(configuredPercent));
         }
-
-        if (shouldResetToFull)
-        {
-            var fullLimit = BatteryControlCatalog.DefaultChargeLimitPercent;
-            _applyHardwareChargeLimit(fullLimit);
-            Volatile.Write(ref _latestDesiredChargeLimitPercent, fullLimit);
-            _stateStore.SaveLastColdBootChargeResetBootId(currentBootId);
-            return new ChargeLimitActionOutcome(HardwareWritten: true, AppliedChargeLimitPercent: fullLimit, ColdBootResetExecuted: true);
-        }
-
-        var desiredLimit = Volatile.Read(ref _latestDesiredChargeLimitPercent);
-        var currentHardwareLimit = _queryHardwareChargeLimit();
-        if (currentHardwareLimit.HasValue && currentHardwareLimit.Value == desiredLimit)
-        {
-            return new ChargeLimitActionOutcome(HardwareWritten: false, AppliedChargeLimitPercent: desiredLimit, ColdBootResetExecuted: false);
-        }
-
-        _applyHardwareChargeLimit(desiredLimit);
-        return new ChargeLimitActionOutcome(HardwareWritten: true, AppliedChargeLimitPercent: desiredLimit, ColdBootResetExecuted: false);
     }
 
-    /// <summary>
-    /// Handles sleep/hibernate resume strictly WITHOUT applying the cold-boot 100% full-charge reset.
-    /// Restores the latest pre-sleep charge limit (including tray changes) only if hardware drifted and the user did not manually change it during settle delay.
-    /// </summary>
-    public async Task<ChargeLimitActionOutcome> HandleSystemResumeAsync(CancellationToken cancellationToken = default)
+    private void SetDesiredLimit(int limit)
     {
-        var versionBeforeDelay = Interlocked.Read(ref _chargeLimitMutationVersion);
-        var expectedPreSleepLimit = Volatile.Read(ref _latestDesiredChargeLimitPercent);
+        Volatile.Write(ref _latestDesiredChargeLimitPercent, limit);
+        Interlocked.Increment(ref _chargeLimitMutationVersion);
+    }
+
+    public void ApplyManualChargeLimit(int percent)
+    {
+        lock (_chargeSync)
+        {
+            var limit = BatteryControlCatalog.NormalizeChargeLimitPercent(percent);
+            _applyHardwareChargeLimit(limit);
+            SetDesiredLimit(limit);
+            _persistLimit?.Invoke(limit);
+        }
+    }
+
+    public Task<ChargeLimitActionOutcome> HandleColdBootStartupAsync(
+        bool resetChargeLimitToFullOnStartup, CancellationToken cancellationToken = default)
+    {
+        lock (_chargeSync)
+        {
+            var newBoot = _stateStore.ObserveBoot(_bootIdProvider());
+            if (newBoot != true)
+            {
+                return Task.FromResult(new ChargeLimitActionOutcome(false, null, false));
+            }
+
+            return RestoreAsync(resetChargeLimitToFullOnStartup, cancellationToken);
+        }
+    }
+
+    public Task<ChargeLimitActionOutcome> HandleSystemResumeAsync(CancellationToken cancellationToken = default) =>
+        RestoreAsync(false, cancellationToken);
+
+    private async Task<ChargeLimitActionOutcome> RestoreAsync(bool reset, CancellationToken cancellationToken)
+    {
+        long version;
+        int desired;
+        lock (_chargeSync)
+        {
+            version = _chargeLimitMutationVersion;
+            desired = reset ? BatteryControlCatalog.DefaultChargeLimitPercent : _latestDesiredChargeLimitPercent;
+        }
 
         if (_settleDelayMs > 0)
         {
@@ -256,19 +262,34 @@ public sealed class BatteryStartupResumeCoordinator
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-
-        if (Interlocked.Read(ref _chargeLimitMutationVersion) != versionBeforeDelay)
+        if (version != ChargeLimitMutationVersion)
         {
-            return new ChargeLimitActionOutcome(HardwareWritten: false, AppliedChargeLimitPercent: null, ColdBootResetExecuted: false);
+            return new ChargeLimitActionOutcome(false, null, false);
         }
 
-        var currentHardwareLimit = _queryHardwareChargeLimit();
-        if (currentHardwareLimit.HasValue && currentHardwareLimit.Value == expectedPreSleepLimit)
+        // Do not hold the mutation lock across a slow query. Revalidate under it immediately before writing.
+        var current = reset ? null : _queryHardwareChargeLimit();
+        lock (_chargeSync)
         {
-            return new ChargeLimitActionOutcome(HardwareWritten: false, AppliedChargeLimitPercent: expectedPreSleepLimit, ColdBootResetExecuted: false);
-        }
+            cancellationToken.ThrowIfCancellationRequested();
+            if (version != _chargeLimitMutationVersion)
+            {
+                return new ChargeLimitActionOutcome(false, null, false);
+            }
 
-        _applyHardwareChargeLimit(expectedPreSleepLimit);
-        return new ChargeLimitActionOutcome(HardwareWritten: true, AppliedChargeLimitPercent: expectedPreSleepLimit, ColdBootResetExecuted: false);
+            if (!reset && (current is null || current == desired))
+            {
+                return new ChargeLimitActionOutcome(false, current, false);
+            }
+
+            _applyHardwareChargeLimit(desired);
+            if (reset)
+            {
+                SetDesiredLimit(desired);
+                _persistLimit?.Invoke(desired);
+            }
+
+            return new ChargeLimitActionOutcome(true, desired, reset);
+        }
     }
 }

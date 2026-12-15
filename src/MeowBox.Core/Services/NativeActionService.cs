@@ -301,14 +301,14 @@ public sealed class NativeActionService
     internal static UnelevatedLaunchRequest BuildConfiguredLaunchRequest(string target, string? arguments)
     {
         var normalizedTarget = target.Trim();
-        if (normalizedTarget.StartsWith("shell:AppsFolder\\", StringComparison.OrdinalIgnoreCase))
+        if (normalizedTarget.StartsWith("shell:AppsFolder", StringComparison.OrdinalIgnoreCase))
         {
-            return new UnelevatedLaunchRequest(
-                Target: "explorer.exe",
-                Arguments: normalizedTarget,
-                WorkingDirectory: null,
-                Verb: "open",
-                ShowCommand: 1);
+            if (!UnelevatedProcessLauncher.IsAppsFolderTarget(normalizedTarget) || !string.IsNullOrWhiteSpace(arguments))
+            {
+                throw new ArgumentException("Expected a single AppsFolder application ID without arguments.", nameof(target));
+            }
+
+            return new UnelevatedLaunchRequest(Target: normalizedTarget);
         }
 
         return new UnelevatedLaunchRequest(
@@ -352,13 +352,13 @@ public sealed class NativeActionService
     {
         try
         {
-            if (!Path.IsPathRooted(target))
+            if (!Path.IsPathFullyQualified(target))
             {
                 return null;
             }
 
             var directory = Path.GetDirectoryName(target);
-            if (!string.IsNullOrWhiteSpace(directory) && Directory.Exists(directory))
+            if (!string.IsNullOrWhiteSpace(directory))
             {
                 return directory;
             }

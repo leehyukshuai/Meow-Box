@@ -6,6 +6,7 @@
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
     <IsPackable>false</IsPackable>
+    <GenerateProgramFile>false</GenerateProgramFile>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
@@ -18,6 +19,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\..\src\MeowBox.Controller\Services\ControllerConfigWriter.cs" />
+    <Compile Include="..\..\src\MeowBox.Controller\Services\ControllerPipeServer.cs" />
+    <Compile Include="..\..\src\MeowBox.Controller\Services\ControllerPipeSecurityFactory.cs" />
+    <Compile Include="..\..\src\MeowBox.Controller\Services\TouchpadStreamClient.cs" />
+    <Compile Include="..\..\src\MeowBox.Controller\Services\WorkerPipeClient.cs" />
     <ProjectReference Include="..\..\src\MeowBox.Core\MeowBox.Core.csproj" />
     <ProjectReference Include="..\..\src\MeowBox.Worker\MeowBox.Worker.csproj" />
   </ItemGroup>

@@ -12,15 +12,17 @@ internal sealed class PowerBroadcastListener : NativeWindow, IDisposable
     private const int PbtApmResumeSuspend = 0x0007;
     private const int PbtApmPowerStatusChange = 0x000A;
     private const int PbtApmResumeAutomatic = 0x0012;
-    private const long ResumeDeduplicateWindowMs = 3000;
+    private const int PbtApmSuspend = 0x0004;
 
+    private readonly Action _onSystemSuspended;
     private readonly Action _onSystemResumed;
     private readonly Action _onPowerStatusChanged;
-    private long _lastResumeTickMs = long.MinValue;
+    private bool _resumeHandled;
     private int _disposed;
 
-    public PowerBroadcastListener(Action onSystemResumed, Action onPowerStatusChanged)
+    public PowerBroadcastListener(Action onSystemResumed, Action onPowerStatusChanged, Action onSystemSuspended)
     {
+        _onSystemSuspended = onSystemSuspended;
         _onSystemResumed = onSystemResumed ?? throw new ArgumentNullException(nameof(onSystemResumed));
         _onPowerStatusChanged = onPowerStatusChanged ?? throw new ArgumentNullException(nameof(onPowerStatusChanged));
 
@@ -35,13 +37,16 @@ internal sealed class PowerBroadcastListener : NativeWindow, IDisposable
         if (m.Msg == WmPowerBroadcast && Volatile.Read(ref _disposed) == 0)
         {
             var eventType = m.WParam.ToInt32();
-            if (eventType is PbtApmResumeAutomatic or PbtApmResumeSuspend)
+            if (eventType == PbtApmSuspend)
             {
-                var now = Environment.TickCount64;
-                var previous = Interlocked.Read(ref _lastResumeTickMs);
-                if (previous == long.MinValue || now - previous >= ResumeDeduplicateWindowMs)
+                _resumeHandled = false;
+                _onSystemSuspended();
+            }
+            else if (eventType is PbtApmResumeAutomatic or PbtApmResumeSuspend)
+            {
+                if (!_resumeHandled)
                 {
-                    Interlocked.Exchange(ref _lastResumeTickMs, now);
+                    _resumeHandled = true;
                     _onSystemResumed();
                 }
             }

@@ -1,5 +1,4 @@
 using System.IO.Pipes;
-using System.Security.Principal;
 using System.Text.Json;
 using MeowBox.Core.Contracts;
 using MeowBox.Core.Services;
@@ -31,19 +30,12 @@ internal sealed class ControllerPipeClient
     {
         try
         {
-            await using var client = new NamedPipeClientStream(
-                ".",
-                _pipeName,
-                PipeDirection.InOut,
-                PipeOptions.Asynchronous,
-                TokenImpersonationLevel.Identification);
-
             using var deadlineCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             deadlineCts.CancelAfter(Math.Max(1, timeoutMs));
             var token = deadlineCts.Token;
+            await using var client = await IpcPipeListener.ConnectAsync(
+                _pipeName, IpcPipeListener.RequestSlots, serverElevated: false, token).ConfigureAwait(false);
             using var abortOnTimeout = token.Register(static state => SafeDispose(state as NamedPipeClientStream), client);
-
-            await client.ConnectAsync(token).ConfigureAwait(false);
 
             var payload = JsonSerializer.Serialize(notification, JsonOptions);
             await IpcPipeFraming.WriteLineAsync(client, payload, token).ConfigureAwait(false);

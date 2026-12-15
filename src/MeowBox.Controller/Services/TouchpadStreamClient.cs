@@ -1,5 +1,3 @@
-using System.IO.Pipes;
-using System.Security.Principal;
 using System.Text.Json;
 using MeowBox.Core.Contracts;
 using MeowBox.Core.Models;
@@ -63,16 +61,11 @@ public sealed class TouchpadStreamClient : IDisposable
         {
             try
             {
-                using var client = new NamedPipeClientStream(
-                    ".",
-                    TouchpadPipeConstants.PipeName,
-                    PipeDirection.In,
-                    PipeOptions.Asynchronous,
-                    TokenImpersonationLevel.Identification);
                 using var connectCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 connectCts.CancelAfter(1500);
-                await client.ConnectAsync(connectCts.Token).ConfigureAwait(false);
-                using var reader = new StreamReader(client);
+                using var client = await IpcPipeListener.ConnectAsync(
+                    TouchpadPipeConstants.PipeName, IpcPipeListener.StreamSlots, serverElevated: true, connectCts.Token).ConfigureAwait(false);
+                using var abort = cancellationToken.Register(client.Dispose);
 
                 if (!notifiedConnected)
                 {
@@ -80,20 +73,7 @@ public sealed class TouchpadStreamClient : IDisposable
                     ConnectionChanged?.Invoke(this, true);
                 }
 
-                while (!cancellationToken.IsCancellationRequested && client.IsConnected)
-                {
-                    var line = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false);
-                    if (string.IsNullOrWhiteSpace(line))
-                    {
-                        break;
-                    }
-
-                    var snapshot = JsonSerializer.Deserialize<TouchpadLiveStateSnapshot>(line, JsonOptions);
-                    if (snapshot is not null)
-                    {
-                        SnapshotReceived?.Invoke(this, snapshot);
-                    }
-                }
+                await ReadSnapshotsAsync(client, cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -116,6 +96,25 @@ public sealed class TouchpadStreamClient : IDisposable
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 break;
+            }
+        }
+    }
+
+    internal async Task ReadSnapshotsAsync(Stream stream, CancellationToken cancellationToken)
+    {
+        var reader = new IpcPipeFraming.Reader(stream);
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            var line = await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+            if (string.IsNullOrWhiteSpace(line))
+            {
+                break;
+            }
+
+            var snapshot = JsonSerializer.Deserialize<TouchpadLiveStateSnapshot>(line, JsonOptions);
+            if (snapshot is not null)
+            {
+                SnapshotReceived?.Invoke(this, snapshot);
             }
         }
     }
