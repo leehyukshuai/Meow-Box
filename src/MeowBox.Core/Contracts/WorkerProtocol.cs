@@ -24,7 +24,6 @@ public static class WorkerCommandType
     public const string ReloadConfig = "ReloadConfig";
     public const string GetBatteryControlState = "GetBatteryControlState";
     public const string SetPerformanceMode = "SetPerformanceMode";
-    public const string ExitBatterySaver = "ExitBatterySaver";
     public const string SetChargeLimit = "SetChargeLimit";
     public const string PreviewOsd = "PreviewOsd";
     public const string ShowQuickHub = "ShowQuickHub";

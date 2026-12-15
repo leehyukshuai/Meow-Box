@@ -12,8 +12,6 @@ public sealed class WindowsPowerModeService
     private static readonly Guid HighPerformanceSchemeGuid = new("8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c");
     private static readonly Guid BalancedSchemeGuid = new("381b4222-f694-41f0-9685-ff5bb260df2e");
     private static readonly Guid PowerSaverSchemeGuid = new("a1841308-3541-4fab-bc81-f71556f20b4a");
-    private static readonly Guid EnergySaverSubgroupGuid = new("de830923-a562-41af-a086-e3a2c6bad2da");
-    private static readonly Guid EnergySaverBatteryThresholdSettingGuid = new("e69653ca-cf7f-4f05-aa73-cb833fa90ad4");
     private static readonly Guid AcDcPowerSourceGuid = new("5d3e9a59-e9d5-4b00-a6bd-ff34ff516548");
     private static readonly Guid BatteryPercentageRemainingGuid = new("a7ad8041-b45a-4cae-87a3-eecbb468a9e1");
     private static readonly Guid EnergySaverStatusGuid = OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100)
@@ -152,14 +150,6 @@ public sealed class WindowsPowerModeService
         throw new InvalidOperationException("Failed to set the active Windows power scheme. Win32 error: " + result.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".");
     }
 
-    public void SetEnergySaverBatteryThresholdPercent(int percent)
-    {
-        var normalizedPercent = NormalizeEnergySaverBatteryThresholdPercent(percent);
-        var activeSchemeGuid = GetActiveSchemeGuid();
-        WriteEnergySaverBatteryThresholdPercent(activeSchemeGuid, normalizedPercent);
-        ApplyCurrentSchemeSettings(activeSchemeGuid);
-    }
-
     public void SetEnergySaverEnabled(bool enabled)
     {
         // SystemStatusFlag misses standard Energy Saver on Windows 11 24H2 and later.
@@ -210,67 +200,6 @@ public sealed class WindowsPowerModeService
         }
 
         return capacities;
-    }
-
-    private static int NormalizeEnergySaverBatteryThresholdPercent(int percent)
-    {
-        if (percent <= 0)
-        {
-            return percent == -1 ? 100 : 0;
-        }
-
-        return Math.Clamp(percent, 0, 100);
-    }
-
-    private static void WriteEnergySaverBatteryThresholdPercent(Guid schemeGuid, int percent)
-    {
-        var subgroupGuid = EnergySaverSubgroupGuid;
-        var powerSettingGuid = EnergySaverBatteryThresholdSettingGuid;
-        var result = PowerWriteDCValueIndex(
-            IntPtr.Zero,
-            ref schemeGuid,
-            ref subgroupGuid,
-            ref powerSettingGuid,
-            (uint)percent);
-        ThrowIfPowerApiFailed(result, "write the Windows Energy Saver battery threshold");
-    }
-
-    private static Guid GetActiveSchemeGuid()
-    {
-        var result = PowerGetActiveScheme(IntPtr.Zero, out var activeSchemeGuidPointer);
-        ThrowIfPowerApiFailed(result, "read the active Windows power scheme");
-
-        if (activeSchemeGuidPointer == IntPtr.Zero)
-        {
-            throw new InvalidOperationException("Could not read the active Windows power scheme.");
-        }
-
-        try
-        {
-            return Marshal.PtrToStructure<Guid>(activeSchemeGuidPointer);
-        }
-        finally
-        {
-            _ = LocalFree(activeSchemeGuidPointer);
-        }
-    }
-
-    private static void ApplyCurrentSchemeSettings(Guid activeSchemeGuid)
-    {
-        var result = PowerSetActiveScheme(IntPtr.Zero, ref activeSchemeGuid);
-        ThrowIfPowerApiFailed(result, "apply the active Windows power scheme settings");
-    }
-
-    private static void ThrowIfPowerApiFailed(uint result, string action)
-    {
-        if (result == 0)
-        {
-            return;
-        }
-
-        throw new InvalidOperationException(
-            "Could not " + action + ". Win32 error: " +
-            result.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".");
     }
 
     private static bool TryGetSystemPowerStatus(out SystemPowerStatus status)
@@ -380,20 +309,6 @@ public sealed class WindowsPowerModeService
 
     [DllImport("powrprof.dll", SetLastError = true)]
     private static extern uint PowerSetActiveScheme(IntPtr userRootPowerKey, ref Guid schemeGuid);
-
-    [DllImport("powrprof.dll", SetLastError = true)]
-    private static extern uint PowerGetActiveScheme(IntPtr userRootPowerKey, out IntPtr activePolicyGuid);
-
-    [DllImport("powrprof.dll", SetLastError = true)]
-    private static extern uint PowerWriteDCValueIndex(
-        IntPtr rootPowerKey,
-        ref Guid schemeGuid,
-        ref Guid subgroupGuid,
-        ref Guid powerSettingGuid,
-        uint dcValueIndex);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern IntPtr LocalFree(IntPtr hMem);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

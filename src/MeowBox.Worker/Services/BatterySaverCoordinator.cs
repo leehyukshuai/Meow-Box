@@ -11,63 +11,42 @@ internal sealed class BatterySaverCoordinator(
     Action<BuiltInOsdDefinition> showOsd)
 {
     private int? _threshold;
-    private bool _paused;
-    private string? _restoreMode;
+    private string? _manualDcMode;
+    private bool _windowsSaverRequested;
 
-    public void OnAcConnected() => _paused = false;
+    public void OnAcConnected() => _manualDcMode = null;
 
-    public BatteryControlState Describe(BatteryControlState state, AppPreferences preferences)
+    public static BatteryControlState Describe(BatteryControlState state, AppPreferences preferences)
     {
         state.IsBatterySaverEnabled = state.PerformanceModeKey == Battery;
         state.EnergySaverThresholdPercent = preferences.SwitchToBatteryModeOnDcThresholdPercent;
-        state.IsBatterySaverPaused = _paused && !state.IsAcPowered && !state.IsBatterySaverEnabled &&
-            _threshold == state.EnergySaverThresholdPercent;
-        state.SelectedPerformanceModeKey = _restoreMode ?? ResolveSelectedPerformanceModeKey(
-            state.PerformanceModeKey, preferences.PreferredPerformanceModeKey);
+        state.SelectedPerformanceModeKey = ResolveSelectedPerformanceModeKey(state.PerformanceModeKey);
         return state;
     }
 
-    public BatteryControlState Apply(BatteryControlState state, AppPreferences preferences,
-        string? request = null, string? startupMode = null)
+    public BatteryControlState Apply(BatteryControlState state, AppPreferences preferences, string? request = null)
     {
-        var threshold = NormalizeBatteryModeOnDcThresholdPercent(preferences.SwitchToBatteryModeOnDcThresholdPercent);
-        if (state.IsAcPowered || _threshold != threshold)
+        Describe(state, preferences);
+        var ac = state.IsAcPowered;
+        var threshold = state.EnergySaverThresholdPercent;
+        if (ac || _threshold != threshold)
         {
-            _paused = false;
+            _manualDcMode = null;
             _threshold = threshold;
         }
 
-        Describe(state, preferences);
-        var active = state.IsBatterySaverEnabled || _restoreMode is not null;
-        var selected = state.SelectedPerformanceModeKey;
-        var belowThreshold = threshold == AutoSwitchAlwaysThreshold ||
-            (threshold > 0 && (state.BatteryLevelPercent < 0 ? active : state.BatteryLevelPercent <= threshold));
-        var paused = _paused;
-        string target;
-
-        if (request is null)
+        var autoSaver = !ac && (threshold == AutoSwitchAlwaysThreshold ||
+            (threshold > 0 && (state.BatteryLevelPercent < 0 ? state.IsBatterySaverEnabled : state.BatteryLevelPercent <= threshold)));
+        var target = request == HotkeyActionType.CyclePerformanceMode
+            ? GetNextCyclePerformanceModeKey(state.SelectedPerformanceModeKey, ac, preferences.PerformanceModeCycleKeys)
+            : request;
+        if (request is not null && target is null)
         {
-            target = active || paused ? selected : startupMode ?? selected;
-            if (!state.IsAcPowered && !paused && belowThreshold)
-            {
-                target = Battery;
-            }
-        }
-        else if (request == WorkerCommandType.ExitBatterySaver)
-        {
-            target = selected;
-            paused |= active && !state.IsAcPowered;
-        }
-        else
-        {
-            target = request == HotkeyActionType.CyclePerformanceMode
-                ? GetNextCyclePerformanceModeKey(null, selected,
-                    state.IsAcPowered, preferences.PerformanceModeCycleKeys)
-                : NormalizeSelectedPerformanceModeKey(request);
-            paused |= !state.IsAcPowered && (active || belowThreshold);
+            return state;
         }
 
-        var raw = target == Battery ? Battery : ResolveRawPerformanceModeKey(target, state.IsAcPowered);
+        target ??= _manualDcMode ?? (autoSaver ? Battery : GetPreferredPerformanceMode(preferences, ac));
+        var raw = ResolveRawPerformanceModeKey(target, ac);
         var updated = state;
         if (raw != state.PerformanceModeKey)
         {
@@ -77,23 +56,44 @@ internal sealed class BatterySaverCoordinator(
             }
             catch
             {
-                setWindowsSaver(state.IsBatterySaverEnabled);
+                if (preferences.SyncWindowsEnergySaver)
+                {
+                    setWindowsSaver(state.IsBatterySaverEnabled);
+                }
+
                 throw;
             }
-        }
 
-        // Keep the original selection across firmware resets and retries. A delayed
-        // Windows acknowledgement must not reverse a successful Xiaomi command.
-        _restoreMode = raw == Battery
-            ? _restoreMode ?? NormalizeSelectedPerformanceModeKey(preferences.PreferredPerformanceModeKey)
-            : null;
-        _paused = paused;
-        if (raw != state.PerformanceModeKey && (request is not null || raw == Battery || state.IsBatterySaverEnabled))
-        {
             showOsd(new BuiltInOsdDefinition(GetPerformanceModeLabel(raw), GetPerformanceModeOsdAssetKey(raw)));
         }
 
-        setWindowsSaver(raw == Battery);
+        if (request is not null)
+        {
+            if (ac)
+            {
+                preferences.PreferredPerformanceModeKey = target;
+            }
+            else
+            {
+                if (target == Battery || state.IsBatterySaverEnabled || autoSaver || _manualDcMode is not null)
+                {
+                    _manualDcMode = target;
+                }
+
+                if (target != Battery)
+                {
+                    preferences.PreferredDcPerformanceModeKey = target;
+                }
+            }
+        }
+
+        // Disabling sync in Power Saver releases our last request exactly once.
+        if (preferences.SyncWindowsEnergySaver || _windowsSaverRequested)
+        {
+            _windowsSaverRequested = preferences.SyncWindowsEnergySaver && raw == Battery;
+            setWindowsSaver(_windowsSaverRequested);
+        }
+
         return Describe(updated, preferences);
     }
 }

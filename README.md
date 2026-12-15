@@ -39,7 +39,7 @@ Meow Box 是一个适用于 **Xiaomi Book Pro 14 2026** 的厂商按键和触控
 #### **v3.0.0**
 
 - 引入了软硬件集成的电源管理策略
-- 加入了自动节能设置
+- 加入了自动省电设置
 - 加入了电源模式循环顺序的自定义选项
 - 修复了动作和应用搜索界面无法输入中文的 bug
 - 优化了界面 UI 和配色，加入了猫猫装饰，重绘了 OSD 图案
@@ -51,7 +51,7 @@ Meow Box 是一个适用于 **Xiaomi Book Pro 14 2026** 的厂商按键和触控
 #### **v2.1.0**
 
 - 修复了 OSD 显示的逻辑问题，将 OSD 纳入为自定义动作的子模块
-- 暴露了厂商的五种硬件模式：节能模式、静谧、智能、极速 / 狂暴（分别对应离电和插电情况）
+- 暴露了厂商的五种硬件模式：省电模式、静谧、智能、极速 / 狂暴（分别对应离电和插电情况）
 
 #### **v2.0.0**
 
@@ -61,7 +61,7 @@ Meow Box 是一个适用于 **Xiaomi Book Pro 14 2026** 的厂商按键和触控
 
 - 增加了触控板左右区域边缘滑动的功能，可以映射为亮度和音量调节，还有死区防误触
 - 增加了触控板五指内收和外展的自定义动作，相比于重按更加方便好用
-- 增加了厂商设置的三种性能模式：静谧、智能和狂暴模式，可以按Fn+K来切换
+- 增加了厂商设置的三种性能模式：静谧、智能和狂暴模式，可通过快捷键循环切换
 - 增加了智能充电的功能，通过设置充电上限，更好的保护锂电池健康度
 - 删去了过于细节的自定义选项，界面更简洁
 
@@ -188,7 +188,7 @@ Meow Box is a customization tool for **Xiaomi Book Pro 14 2026**, focused on OEM
 #### **v3.0.0**
 
 - Introduced a software-and-hardware integrated power management strategy
-- Added the Auto Energy Saver setting
+- Added the Auto Power Saver setting
 - Added customization options for the power mode cycle order
 - Fixed Chinese input in the action and application search interfaces
 - Refined the UI and color palette, added cat decorations, and redrew the OSD artwork
@@ -200,7 +200,7 @@ Meow Box is a customization tool for **Xiaomi Book Pro 14 2026**, focused on OEM
 #### **v2.1.0**
 
 - Fixed the OSD logic issue by making OSD an intrinsic submodule of custom actions
-- Fully exposed the vendor's five hardware modes: **Energy Saver**, **Silent**, **Smart**, and **Turbo / Beast** for battery and plugged-in states respectively
+- Fully exposed the vendor's five hardware modes: **Power Saver**, **Silent**, **Smart**, and **Turbo / Beast** for battery and plugged-in states respectively
 
 #### **v2.0.0**
 
@@ -210,7 +210,7 @@ Meow Box is a customization tool for **Xiaomi Book Pro 14 2026**, focused on OEM
 
 - Added left and right touchpad edge-slide regions, which can be mapped to brightness and volume adjustment, and there is also a dead zone to prevent accidental triggering
 - Added customizable five-finger pinch-in and pinch-out touchpad actions, which are more convenient to use than deep press in many cases
-- Added the three vendor performance modes: **Silent**, **Smart**, and **Beast**, with switching on **Fn + K**
+- Added the three vendor performance modes: **Silent**, **Smart**, and **Beast**, with configurable shortcut cycling
 - Added **Smart charging**, with configurable charge limits to better protect long-term lithium battery health
 - Removed overly granular customization options for a cleaner and simpler UI
 

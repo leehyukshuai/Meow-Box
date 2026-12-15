@@ -29,9 +29,13 @@ public sealed class AppPreferences
 
     public int SwitchToBatteryModeOnDcThresholdPercent { get; set; } = BatteryControlCatalog.AutoSwitchNeverThreshold;
 
-    public string PreferredPerformanceModeKey { get; set; } = BatteryControlCatalog.DefaultPerformanceModeKey;
+    public bool SyncWindowsEnergySaver { get; set; } = true;
 
-    public List<string> PerformanceModeCycleKeys { get; set; } = [.. BatteryControlCatalog.DefaultPerformanceModeCycleOrder];
+    public string? PreferredPerformanceModeKey { get; set; }
+
+    public string? PreferredDcPerformanceModeKey { get; set; }
+
+    public List<string> PerformanceModeCycleKeys { get; set; } = [.. BatteryControlCatalog.PerformanceModeCycleOptionOrder];
 
     public bool ResetChargeLimitToFullOnStartup { get; set; }
 

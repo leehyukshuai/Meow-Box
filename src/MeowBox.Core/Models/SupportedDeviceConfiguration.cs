@@ -14,13 +14,6 @@ public static class SupportedDeviceConfiguration
                 IsListening = true,
                 PreferPriorityStartup = true,
                 SwitchToBatteryModeOnDcThresholdPercent = BatteryControlCatalog.AutoSwitchAlwaysThreshold,
-                PreferredPerformanceModeKey = BatteryControlCatalog.Smart,
-                PerformanceModeCycleKeys =
-                [
-                    BatteryControlCatalog.Smart,
-                    BatteryControlCatalog.Silent,
-                    BatteryControlCatalog.Extreme
-                ],
                 ResetChargeLimitToFullOnStartup = false,
                 PreferredChargeLimitPercent = 90,
                 Language = AppLanguagePreference.System,
@@ -85,7 +78,7 @@ public static class SupportedDeviceConfiguration
             CreateKey(DefaultKeyIds.XiaoAiPress, "XiaoAi Press", "01-23-01-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00"),
             CreateKey(DefaultKeyIds.SettingsPress, "Settings Press", "01-1B-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00"),
             CreateKey(DefaultKeyIds.Projection, "Projection UI", "01-01-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00"),
-            CreateKey(DefaultKeyIds.PerformanceModePress, "Fn + K Performance Mode", "01-28-01", requireWmiActive: false)
+            CreateKey(DefaultKeyIds.PerformanceModePress, "Performance mode key", "01-28-01", requireWmiActive: false)
         ];
     }
 
@@ -97,7 +90,7 @@ public static class SupportedDeviceConfiguration
             CreateMapping("mapping-xiaoai-press", DefaultKeyIds.XiaoAiPress, "XiaoAi Press", HotkeyActionType.None),
             CreateMapping("mapping-settings", DefaultKeyIds.SettingsPress, "Settings Press", HotkeyActionType.OpenSettings),
             CreateMapping("mapping-projection", DefaultKeyIds.Projection, "Projection UI", HotkeyActionType.OpenProjection),
-            CreateMapping("mapping-performance-mode-press", DefaultKeyIds.PerformanceModePress, "Fn + K Performance Mode", HotkeyActionType.CyclePerformanceMode)
+            CreateMapping("mapping-performance-mode-press", DefaultKeyIds.PerformanceModePress, "Performance mode key", HotkeyActionType.CyclePerformanceMode)
         ];
     }
 
@@ -105,7 +98,7 @@ public static class SupportedDeviceConfiguration
     {
         return
         [
-            CreateKey(DefaultKeyIds.PerformanceModePress, "Fn + K Performance Mode", "01-28-01", requireWmiActive: false),
+            CreateKey(DefaultKeyIds.PerformanceModePress, "Performance mode key", "01-28-01", requireWmiActive: false),
             CreateKey(DefaultKeyIds.FnLockToggle, "Fn Lock Toggle", "01-07", requireWmiActive: false),
             CreateKey(DefaultKeyIds.CapsLockToggle, "Caps Lock Toggle", "01-09", requireWmiActive: false),
             CreateKey(DefaultKeyIds.MicrophoneMuteOn, "Microphone Mute On", "01-21-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00"),
@@ -118,7 +111,7 @@ public static class SupportedDeviceConfiguration
     {
         return
         [
-            CreateMapping("mapping-performance-mode-press", DefaultKeyIds.PerformanceModePress, "Fn + K Performance Mode", HotkeyActionType.CyclePerformanceMode),
+            CreateMapping("mapping-performance-mode-press", DefaultKeyIds.PerformanceModePress, "Performance mode key", HotkeyActionType.CyclePerformanceMode),
             CreateMapping("mapping-fn-lock-toggle", DefaultKeyIds.FnLockToggle, "Fn Lock Toggle", HotkeyActionType.ShowFnLockOsd),
             CreateMapping("mapping-caps-lock-toggle", DefaultKeyIds.CapsLockToggle, "Caps Lock Toggle", HotkeyActionType.ShowCapsLockOsd),
             CreateMapping("mapping-mic-on", DefaultKeyIds.MicrophoneMuteOn, "Microphone Mute On", HotkeyActionType.MicrophoneMuteOn),

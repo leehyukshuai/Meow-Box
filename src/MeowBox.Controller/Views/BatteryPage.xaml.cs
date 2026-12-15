@@ -41,7 +41,6 @@ public sealed partial class BatteryPage : Page
     private DispatcherQueueTimer? _powerRefreshTimer;
 
     private readonly Dictionary<string, CycleModeCardSlot> _cycleCardSlots = new(StringComparer.OrdinalIgnoreCase);
-    private readonly List<FontIcon> _cycleConnectorIcons = new();
     private Button[] _batterySaverPillButtons = Array.Empty<Button>();
     private Button[] _chargeLimitPillButtons = Array.Empty<Button>();
 
@@ -271,8 +270,7 @@ public sealed partial class BatteryPage : Page
             nameof(MeowBoxController.BatteryControlStatusMessage) or
             nameof(MeowBoxController.BatteryControlSupported) or
             nameof(MeowBoxController.BatteryStateKnown) or
-            nameof(MeowBoxController.IsBatterySaverEnabled) or
-            nameof(MeowBoxController.IsBatterySaverPaused) or
+            nameof(MeowBoxController.SyncWindowsEnergySaver) or
             nameof(MeowBoxController.CurrentPerformanceSelectionKey) or
             nameof(MeowBoxController.CurrentChargeLimitPercent) or
             nameof(MeowBoxController.CurrentBatteryHealthPercent) or
@@ -304,10 +302,12 @@ public sealed partial class BatteryPage : Page
         OverviewBatteryLevelLabel.Text = ResourceStringService.GetString("Battery.Overview.Level", "Battery level");
         OverviewBatteryHealthLabel.Text = ResourceStringService.GetString("Battery.Overview.Health", "Battery health");
         OverviewChargeLimitLabel.Text = ResourceStringService.GetString("Battery.Overview.ChargeLimit", "Charge limit");
-        ExitBatterySaverButton.Content = ResourceStringService.GetString("Battery.EnergySaver.Exit", "Exit Energy Saver");
         BatterySaverPillNever.Content = BatteryControlCatalog.GetEnergySaverThresholdLabel(BatteryControlCatalog.AutoSwitchNeverThreshold);
         BatterySaverPillAlways.Content = BatteryControlCatalog.GetEnergySaverThresholdLabel(BatteryControlCatalog.AutoSwitchAlwaysThreshold);
 
+        PerformanceBatteryButton.Content = CreatePerformanceModeButtonContent(
+            BatteryControlCatalog.GetPerformanceModeLabel(BatteryControlCatalog.Battery),
+            "\uEBB5");
         PerformanceSilentButton.Content = CreatePerformanceModeButtonContent(
             ResourceStringService.GetString("PerformanceSilentInfoBar.Title", "Silent mode"),
             "\uE708");
@@ -342,11 +342,15 @@ public sealed partial class BatteryPage : Page
 
         // Keep PerformanceCard and ChargeCard visible even when service is stopped so offline config stays accessible.
         var controlsEnabled = Controller.BatteryControlsEnabled;
-        PerformanceSilentButton.IsEnabled = controlsEnabled;
-        PerformanceSmartButton.IsEnabled = controlsEnabled;
-        PerformanceExtremeButton.IsEnabled = controlsEnabled;
-        SyncEnergySaverStatus(canShowBatteryControls);
-        ExitBatterySaverButton.IsEnabled = controlsEnabled;
+        var available = BatteryControlCatalog.GetAvailablePerformanceModes(Controller.IsAcPowered ?? true);
+        foreach (var button in PerformanceModeButtonStackPanel.Children.OfType<Button>())
+        {
+            button.Visibility = available.Contains((string)button.Tag) ? Visibility.Visible : Visibility.Collapsed;
+            button.IsEnabled = controlsEnabled;
+        }
+
+        SyncWindowsEnergySaverToggle.IsOn = Controller.SyncWindowsEnergySaver;
+        SyncWindowsEnergySaverToggle.IsEnabled = !Controller.BatteryControlBusy;
 
         SyncPerformanceModeSelectionUi(canShowBatteryControls
             ? Controller.CurrentPerformanceSelectionKey
@@ -470,8 +474,7 @@ public sealed partial class BatteryPage : Page
         }
 
         if (_isLoading || !Controller.BatteryControlsEnabled ||
-            (!Controller.IsBatterySaverEnabled &&
-             string.Equals(modeKey, Controller.CurrentPerformanceSelectionKey, StringComparison.OrdinalIgnoreCase)))
+            string.Equals(modeKey, Controller.CurrentPerformanceSelectionKey, StringComparison.OrdinalIgnoreCase))
         {
             return;
         }
@@ -491,22 +494,11 @@ public sealed partial class BatteryPage : Page
         }
     }
 
-    private async void OnExitBatterySaverClick(object sender, RoutedEventArgs e)
+    private void OnSyncWindowsEnergySaverToggled(object sender, RoutedEventArgs e)
     {
-        if (_isLoading || !Controller.BatteryControlsEnabled)
+        if (!_isLoading && _isActive)
         {
-            return;
-        }
-
-        try
-        {
-            await Controller.ExitBatterySaverAsync();
-        }
-        catch (Exception exception)
-        {
-            await ShowMessageAsync(
-                ResourceStringService.GetString("Battery.EnergySaver.Exit", "Exit Energy Saver"),
-                exception.Message);
+            Controller.SetSyncWindowsEnergySaver(SyncWindowsEnergySaverToggle.IsOn);
         }
     }
 
@@ -553,7 +545,7 @@ public sealed partial class BatteryPage : Page
 
     private void EnsureCycleCardsCreated(IReadOnlyList<PerformanceCycleModeItemViewModel> items, bool dark)
     {
-        var count = Math.Min(items.Count, 3);
+        var count = items.Count;
         var needsBuild = _cycleCardSlots.Count != count;
         if (!needsBuild)
         {
@@ -574,39 +566,21 @@ public sealed partial class BatteryPage : Page
 
         PerformanceCycleStripGrid.Children.Clear();
         _cycleCardSlots.Clear();
-        _cycleConnectorIcons.Clear();
 
         for (var i = 0; i < count; i++)
         {
             var item = items[i];
             var slot = CreateCycleModeCardSlot(item, dark);
             _cycleCardSlots[item.Key] = slot;
-            Grid.SetColumn(slot.Card, i * 2);
+            Grid.SetColumn(slot.Card, i);
             PerformanceCycleStripGrid.Children.Add(slot.Card);
-
-            if (i < count - 1)
-            {
-                var connector = new FontIcon
-                {
-                    FontFamily = new FontFamily("Segoe Fluent Icons"),
-                    Glyph = "\uE72A",
-                    FontSize = 11,
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(2, 0, 2, 0),
-                    IsHitTestVisible = false
-                };
-                Grid.SetColumn(connector, (i * 2) + 1);
-                PerformanceCycleStripGrid.Children.Add(connector);
-                _cycleConnectorIcons.Add(connector);
-            }
         }
     }
 
     private void SyncPerformanceCycleStripUi(bool animateChanges)
     {
         var items = Controller.PerformanceCycleModeItems;
-        var count = Math.Min(items.Count, 3);
+        var count = items.Count;
         if (count == 0)
         {
             return;
@@ -614,24 +588,6 @@ public sealed partial class BatteryPage : Page
 
         var dark = ActualTheme == ElementTheme.Dark;
         EnsureCycleCardsCreated(items, dark);
-
-        var firstIncludedIndex = -1;
-        for (var i = 0; i < count; i++)
-        {
-            if (items[i].IsIncluded)
-            {
-                firstIncludedIndex = i;
-                break;
-            }
-        }
-
-        var arrowBrush = new SolidColorBrush(dark
-            ? ColorHelper.FromArgb(165, 195, 202, 213)
-            : ColorHelper.FromArgb(165, 96, 104, 115));
-        for (var i = 0; i < _cycleConnectorIcons.Count; i++)
-        {
-            _cycleConnectorIcons[i].Foreground = arrowBrush;
-        }
 
         _isSyncingCycleCards = true;
         try
@@ -644,14 +600,12 @@ public sealed partial class BatteryPage : Page
                     continue;
                 }
 
-                var isDefault = i == firstIncludedIndex;
-                var targetColumn = i * 2;
-                if (Grid.GetColumn(slot.Card) != targetColumn)
+                if (Grid.GetColumn(slot.Card) != i)
                 {
-                    Grid.SetColumn(slot.Card, targetColumn);
+                    Grid.SetColumn(slot.Card, i);
                 }
 
-                UpdateCycleCardSlot(slot, item, isDefault, dark, animateChanges);
+                UpdateCycleCardSlot(slot, item, dark, animateChanges);
             }
         }
         finally
@@ -662,17 +616,11 @@ public sealed partial class BatteryPage : Page
 
     private CycleModeCardSlot CreateCycleModeCardSlot(PerformanceCycleModeItemViewModel item, bool dark)
     {
-        var accentColor = GetPerformanceModeAccentColor(item.Key);
         var cardBgBrush = new SolidColorBrush(Colors.Transparent);
         var cardBorderBrush = new SolidColorBrush(Colors.Transparent);
-        var iconBrush = new SolidColorBrush(accentColor);
         var labelBrush = new SolidColorBrush(dark
             ? ColorHelper.FromArgb(255, 243, 246, 250)
             : ColorHelper.FromArgb(255, 34, 38, 45));
-        var badgeBgBrush = new SolidColorBrush(ColorHelper.FromArgb(dark ? (byte)48 : (byte)32, accentColor.R, accentColor.G, accentColor.B));
-        var badgeFgBrush = new SolidColorBrush(dark
-            ? BlendColor(accentColor, Colors.White, 0.35)
-            : BlendColor(accentColor, Colors.Black, 0.28));
         var moveButtonFgBrush = new SolidColorBrush(dark
             ? ColorHelper.FromArgb(210, 195, 202, 213)
             : ColorHelper.FromArgb(210, 96, 104, 115));
@@ -681,7 +629,7 @@ public sealed partial class BatteryPage : Page
         {
             Tag = item.Key,
             MinHeight = 42,
-            Padding = new Thickness(8, 5, 6, 5),
+            Padding = new Thickness(4, 5, 4, 5),
             CornerRadius = new CornerRadius(8),
             BorderThickness = new Thickness(1),
             Background = cardBgBrush,
@@ -694,7 +642,7 @@ public sealed partial class BatteryPage : Page
 
         var layout = new Grid
         {
-            ColumnSpacing = 6,
+            ColumnSpacing = 3,
             VerticalAlignment = VerticalAlignment.Center
         };
         layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -718,24 +666,6 @@ public sealed partial class BatteryPage : Page
         Grid.SetColumn(checkBox, 0);
         layout.Children.Add(checkBox);
 
-        var centerContent = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 5,
-            VerticalAlignment = VerticalAlignment.Center,
-            IsHitTestVisible = false
-        };
-
-        var modeIcon = new FontIcon
-        {
-            FontFamily = new FontFamily("Segoe Fluent Icons"),
-            Glyph = GetPerformanceModeGlyph(item.Key),
-            FontSize = 13,
-            Foreground = iconBrush,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        centerContent.Children.Add(modeIcon);
-
         var modeLabel = new TextBlock
         {
             Text = item.Label,
@@ -743,34 +673,11 @@ public sealed partial class BatteryPage : Page
             FontWeight = item.IsIncluded ? FontWeights.SemiBold : FontWeights.Normal,
             Foreground = labelBrush,
             MaxLines = 1,
-            TextTrimming = TextTrimming.CharacterEllipsis,
+            TextWrapping = TextWrapping.NoWrap,
             VerticalAlignment = VerticalAlignment.Center
         };
-        centerContent.Children.Add(modeLabel);
-
-        var defaultBadgeText = new TextBlock
-        {
-            Text = ResourceStringService.GetString("Battery.Cycle.DefaultBadge", "Default"),
-            FontSize = 10.5,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = badgeFgBrush,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-
-        var defaultBadge = new Border
-        {
-            Padding = new Thickness(5, 1, 5, 1),
-            CornerRadius = new CornerRadius(4),
-            Background = badgeBgBrush,
-            VerticalAlignment = VerticalAlignment.Center,
-            Visibility = Visibility.Collapsed,
-            Opacity = 0,
-            Child = defaultBadgeText
-        };
-        centerContent.Children.Add(defaultBadge);
-
-        Grid.SetColumn(centerContent, 1);
-        layout.Children.Add(centerContent);
+        Grid.SetColumn(modeLabel, 1);
+        layout.Children.Add(modeLabel);
 
         var moveButtonsPanel = new StackPanel
         {
@@ -803,22 +710,22 @@ public sealed partial class BatteryPage : Page
         Grid.SetColumn(moveButtonsPanel, 2);
         layout.Children.Add(moveButtonsPanel);
 
-        card.Child = layout;
+        card.Child = new Viewbox
+        {
+            StretchDirection = StretchDirection.DownOnly,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Child = layout
+        };
 
         return new CycleModeCardSlot(
             item.Key,
             card,
             cardBgBrush,
             cardBorderBrush,
-            iconBrush,
             labelBrush,
-            badgeBgBrush,
-            badgeFgBrush,
             moveButtonFgBrush,
             checkBox,
             modeLabel,
-            defaultBadge,
-            defaultBadgeText,
             moveLeftButton,
             moveRightButton);
     }
@@ -826,7 +733,6 @@ public sealed partial class BatteryPage : Page
     private void UpdateCycleCardSlot(
         CycleModeCardSlot slot,
         PerformanceCycleModeItemViewModel item,
-        bool isDefault,
         bool dark,
         bool animate)
     {
@@ -842,8 +748,8 @@ public sealed partial class BatteryPage : Page
         Windows.UI.Color targetBorder;
         if (item.IsIncluded)
         {
-            var bgAlpha = isDefault ? (dark ? (byte)38 : (byte)26) : (dark ? (byte)22 : (byte)16);
-            var borderAlpha = isDefault ? (dark ? (byte)165 : (byte)145) : (dark ? (byte)105 : (byte)95);
+            var bgAlpha = dark ? (byte)22 : (byte)16;
+            var borderAlpha = dark ? (byte)105 : (byte)95;
             targetBg = ColorHelper.FromArgb(bgAlpha, accentColor.R, accentColor.G, accentColor.B);
             targetBorder = ColorHelper.FromArgb(borderAlpha, accentColor.R, accentColor.G, accentColor.B);
         }
@@ -858,7 +764,6 @@ public sealed partial class BatteryPage : Page
         }
 
         var targetOpacity = item.IsIncluded ? 1.0 : 0.58;
-        var targetIconColor = item.IsIncluded ? accentColor : mutedTextColor;
         var targetLabelColor = item.IsIncluded ? primaryTextColor : mutedTextColor;
 
         // Only mutate properties that actually changed so untouched cards never flicker!
@@ -879,11 +784,6 @@ public sealed partial class BatteryPage : Page
 
         slot.ModeLabel.Text = item.Label;
         slot.ModeLabel.FontWeight = item.IsIncluded ? FontWeights.SemiBold : FontWeights.Normal;
-        slot.DefaultBadgeText.Text = ResourceStringService.GetString("Battery.Cycle.DefaultBadge", "Default");
-        slot.BadgeBgBrush.Color = ColorHelper.FromArgb(dark ? (byte)48 : (byte)32, accentColor.R, accentColor.G, accentColor.B);
-        slot.BadgeFgBrush.Color = dark
-            ? BlendColor(accentColor, Colors.White, 0.35)
-            : BlendColor(accentColor, Colors.Black, 0.28);
         slot.MoveButtonFgBrush.Color = dark
             ? ColorHelper.FromArgb(210, 195, 202, 213)
             : ColorHelper.FromArgb(210, 96, 104, 115);
@@ -895,7 +795,6 @@ public sealed partial class BatteryPage : Page
 
         var visualStateChanged = !slot.HasInitializedVisuals ||
             slot.LastIncluded != item.IsIncluded ||
-            slot.LastDefault != isDefault ||
             slot.LastDark != dark;
 
         if (!visualStateChanged)
@@ -906,7 +805,6 @@ public sealed partial class BatteryPage : Page
         var shouldAnimate = animate && slot.HasInitializedVisuals && slot.LastDark == dark;
         slot.HasInitializedVisuals = true;
         slot.LastIncluded = item.IsIncluded;
-        slot.LastDefault = isDefault;
         slot.LastDark = dark;
 
         slot.ActiveStateStoryboard?.Stop();
@@ -917,14 +815,11 @@ public sealed partial class BatteryPage : Page
             slot.Card.Opacity = targetOpacity;
             slot.CardBackgroundBrush.Color = targetBg;
             slot.CardBorderBrush.Color = targetBorder;
-            slot.IconBrush.Color = targetIconColor;
             slot.LabelBrush.Color = targetLabelColor;
-            slot.DefaultBadge.Visibility = isDefault ? Visibility.Visible : Visibility.Collapsed;
-            slot.DefaultBadge.Opacity = isDefault ? 1.0 : 0.0;
             return;
         }
 
-        // Smooth 200ms CubicEase transition for opacity, tint background, border, icon, label, and default badge.
+        // Smooth 200ms CubicEase transition for opacity, tint background, border and label.
         var duration = new Duration(TimeSpan.FromMilliseconds(200));
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
         var storyboard = new Storyboard();
@@ -941,41 +836,7 @@ public sealed partial class BatteryPage : Page
 
         AddColorAnimation(storyboard, slot.CardBackgroundBrush, targetBg, duration, ease);
         AddColorAnimation(storyboard, slot.CardBorderBrush, targetBorder, duration, ease);
-        AddColorAnimation(storyboard, slot.IconBrush, targetIconColor, duration, ease);
         AddColorAnimation(storyboard, slot.LabelBrush, targetLabelColor, duration, ease);
-
-        if (isDefault)
-        {
-            slot.DefaultBadge.Visibility = Visibility.Visible;
-            var badgeIn = new DoubleAnimation
-            {
-                To = 1.0,
-                Duration = duration,
-                EasingFunction = ease
-            };
-            Storyboard.SetTarget(badgeIn, slot.DefaultBadge);
-            Storyboard.SetTargetProperty(badgeIn, nameof(UIElement.Opacity));
-            storyboard.Children.Add(badgeIn);
-        }
-        else if (slot.DefaultBadge.Visibility == Visibility.Visible)
-        {
-            var badgeOut = new DoubleAnimation
-            {
-                To = 0.0,
-                Duration = new Duration(TimeSpan.FromMilliseconds(160)),
-                EasingFunction = ease
-            };
-            Storyboard.SetTarget(badgeOut, slot.DefaultBadge);
-            Storyboard.SetTargetProperty(badgeOut, nameof(UIElement.Opacity));
-            storyboard.Children.Add(badgeOut);
-            storyboard.Completed += (_, _) =>
-            {
-                if (!slot.LastDefault)
-                {
-                    slot.DefaultBadge.Visibility = Visibility.Collapsed;
-                }
-            };
-        }
 
         slot.ActiveStateStoryboard = storyboard;
         storyboard.Begin();
@@ -1003,7 +864,7 @@ public sealed partial class BatteryPage : Page
     private void AnimateCycleCardReorder(string movedKey, Action reorderAction)
     {
         var items = Controller.PerformanceCycleModeItems;
-        var count = Math.Min(items.Count, 3);
+        var count = items.Count;
         if (count == 0)
         {
             return;
@@ -1051,7 +912,7 @@ public sealed partial class BatteryPage : Page
 
         // FLIP Step 3 & 4 (Invert & Play): animate GPU Composition "Translation.X" deterministically for every moved card.
         var updatedItems = Controller.PerformanceCycleModeItems;
-        var updatedCount = Math.Min(updatedItems.Count, 3);
+        var updatedCount = updatedItems.Count;
         var fallbackStep = PerformanceCycleStripGrid.ActualWidth > 0
             ? (float)(PerformanceCycleStripGrid.ActualWidth / Math.Max(1, updatedCount))
             : 220f;
@@ -1178,17 +1039,6 @@ public sealed partial class BatteryPage : Page
         AnimateCycleCardReorder(modeKey, () => Controller.MovePerformanceCycleModeDown(modeKey));
     }
 
-    private static string GetPerformanceModeGlyph(string? modeKey)
-    {
-        var normalized = BatteryControlCatalog.NormalizeSelectedPerformanceModeKey(modeKey);
-        return normalized switch
-        {
-            var key when string.Equals(key, BatteryControlCatalog.Silent, StringComparison.OrdinalIgnoreCase) => "\uE708",
-            var key when string.Equals(key, BatteryControlCatalog.Extreme, StringComparison.OrdinalIgnoreCase) => "\uE945",
-            _ => "\uF1BA"
-        };
-    }
-
     private static Windows.UI.Color BlendColor(Windows.UI.Color baseColor, Windows.UI.Color targetColor, double amount)
     {
         var r = (byte)Math.Clamp((int)Math.Round(baseColor.R + ((targetColor.R - baseColor.R) * amount)), 0, 255);
@@ -1200,19 +1050,14 @@ public sealed partial class BatteryPage : Page
     private void SyncPerformanceModeSelectionUi(string modeKey)
     {
         var normalized = BatteryControlCatalog.NormalizeSelectedPerformanceModeKey(modeKey);
-        var selectedButton = normalized switch
+        foreach (var button in PerformanceModeButtonStackPanel.Children.OfType<Button>())
         {
-            var key when string.Equals(key, BatteryControlCatalog.Silent, StringComparison.OrdinalIgnoreCase) => PerformanceSilentButton,
-            var key when string.Equals(key, BatteryControlCatalog.Extreme, StringComparison.OrdinalIgnoreCase) => PerformanceExtremeButton,
-            _ => PerformanceSmartButton
-        };
-
-        ApplyPerformanceModeButtonSelectionState(PerformanceSilentButton, ReferenceEquals(selectedButton, PerformanceSilentButton));
-        ApplyPerformanceModeButtonSelectionState(PerformanceSmartButton, ReferenceEquals(selectedButton, PerformanceSmartButton));
-        ApplyPerformanceModeButtonSelectionState(PerformanceExtremeButton, ReferenceEquals(selectedButton, PerformanceExtremeButton));
+            ApplyPerformanceModeButtonSelectionState(button, (string)button.Tag == normalized);
+        }
 
         var messageKey = normalized switch
         {
+            BatteryControlCatalog.Battery => "PerformanceBatteryInfoBar.Message",
             var key when string.Equals(key, BatteryControlCatalog.Silent, StringComparison.OrdinalIgnoreCase) => "PerformanceSilentInfoBar.Message",
             var key when string.Equals(key, BatteryControlCatalog.Extreme, StringComparison.OrdinalIgnoreCase) => "PerformanceExtremeInfoBar.Message",
             _ => "PerformanceSmartInfoBar.Message"
@@ -1220,35 +1065,6 @@ public sealed partial class BatteryPage : Page
 
         PerformanceModeDescriptionTextBlock.Text = ResourceStringService.GetString(messageKey, string.Empty);
         SetPerformanceCatArt(normalized);
-    }
-
-    private void SyncEnergySaverStatus(bool available)
-    {
-        var active = available && Controller.IsBatterySaverEnabled;
-        var paused = available && Controller.IsBatterySaverPaused;
-        ExitBatterySaverButton.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
-        BatterySaverCardActiveBadge.Visibility = active || paused ? Visibility.Visible : Visibility.Collapsed;
-        if (!active && !paused)
-        {
-            return;
-        }
-
-        BatterySaverCardActiveBadgeTextBlock.Text = active
-            ? ResourceStringService.GetString("Battery.EnergySaver.Active", "Energy Saver on")
-            : ResourceStringService.GetString("Battery.EnergySaver.Paused", "Paused on battery");
-        BatterySaverCardActiveBadgeIcon.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
-        var dark = ActualTheme == ElementTheme.Dark;
-        var accent = EnergySaverAccent;
-        var foreground = new SolidColorBrush(dark
-            ? BlendColor(accent, Colors.White, 0.32)
-            : BlendColor(accent, Colors.Black, 0.28));
-        var background = new SolidColorBrush(ColorHelper.FromArgb(dark ? (byte)42 : (byte)28, accent.R, accent.G, accent.B));
-        var border = new SolidColorBrush(ColorHelper.FromArgb(dark ? (byte)135 : (byte)115, accent.R, accent.G, accent.B));
-
-        BatterySaverCardActiveBadge.Background = background;
-        BatterySaverCardActiveBadge.BorderBrush = border;
-        BatterySaverCardActiveBadgeIcon.Foreground = foreground;
-        BatterySaverCardActiveBadgeTextBlock.Foreground = foreground;
     }
 
     private void SetPerformanceCatArt(string? normalizedModeKey)
@@ -1262,7 +1078,7 @@ public sealed partial class BatteryPage : Page
             return;
         }
 
-        if (string.Equals(normalizedModeKey, BatteryControlCatalog.Silent, StringComparison.OrdinalIgnoreCase))
+        if (normalizedModeKey is BatteryControlCatalog.Battery or BatteryControlCatalog.Silent)
         {
             PerformanceSilentCatCanvas.Visibility = Visibility.Visible;
             return;
@@ -1308,32 +1124,15 @@ public sealed partial class BatteryPage : Page
     private void SyncBatterySaverThresholdPillsUi(int thresholdPercent, bool enabled)
     {
         var accent = EnergySaverAccent;
-        var matchedPreset = false;
-
         foreach (var button in _batterySaverPillButtons)
         {
             var value = ParseIntTag(button.Tag, BatteryControlCatalog.AutoSwitchNeverThreshold);
             var selected = value == thresholdPercent;
-            if (selected)
-            {
-                matchedPreset = true;
-            }
-
             button.IsEnabled = enabled;
             var pillAccent = value == BatteryControlCatalog.AutoSwitchNeverThreshold
                 ? ColorHelper.FromArgb(255, 92, 146, 220)
                 : accent;
             ApplySegmentedPillVisualState(button, selected, enabled, pillAccent);
-        }
-
-        if (!matchedPreset && thresholdPercent > 0)
-        {
-            BatterySaverCustomValueTextBlock.Text = thresholdPercent.ToString(CultureInfo.CurrentCulture) + "%";
-            BatterySaverCustomValuePill.Visibility = Visibility.Visible;
-        }
-        else
-        {
-            BatterySaverCustomValuePill.Visibility = Visibility.Collapsed;
         }
 
         BatterySaverSegmentedTrack.Opacity = enabled ? 1.0 : 0.65;
@@ -1541,6 +1340,7 @@ public sealed partial class BatteryPage : Page
         var normalized = BatteryControlCatalog.NormalizeSelectedPerformanceModeKey(modeKey);
         return normalized switch
         {
+            BatteryControlCatalog.Battery => EnergySaverAccent,
             var key when string.Equals(key, BatteryControlCatalog.Silent, StringComparison.OrdinalIgnoreCase) => ColorHelper.FromArgb(255, 92, 146, 220),
             var key when string.Equals(key, BatteryControlCatalog.Extreme, StringComparison.OrdinalIgnoreCase) => ColorHelper.FromArgb(255, 217, 146, 78),
             _ => ColorHelper.FromArgb(255, 88, 166, 103)
@@ -1616,15 +1416,10 @@ public sealed partial class BatteryPage : Page
         Border card,
         SolidColorBrush cardBackgroundBrush,
         SolidColorBrush cardBorderBrush,
-        SolidColorBrush iconBrush,
         SolidColorBrush labelBrush,
-        SolidColorBrush badgeBgBrush,
-        SolidColorBrush badgeFgBrush,
         SolidColorBrush moveButtonFgBrush,
         CheckBox includeCheckBox,
         TextBlock modeLabel,
-        Border defaultBadge,
-        TextBlock defaultBadgeText,
         Button moveLeftButton,
         Button moveRightButton)
     {
@@ -1632,20 +1427,14 @@ public sealed partial class BatteryPage : Page
         public Border Card { get; } = card;
         public SolidColorBrush CardBackgroundBrush { get; } = cardBackgroundBrush;
         public SolidColorBrush CardBorderBrush { get; } = cardBorderBrush;
-        public SolidColorBrush IconBrush { get; } = iconBrush;
         public SolidColorBrush LabelBrush { get; } = labelBrush;
-        public SolidColorBrush BadgeBgBrush { get; } = badgeBgBrush;
-        public SolidColorBrush BadgeFgBrush { get; } = badgeFgBrush;
         public SolidColorBrush MoveButtonFgBrush { get; } = moveButtonFgBrush;
         public CheckBox IncludeCheckBox { get; } = includeCheckBox;
         public TextBlock ModeLabel { get; } = modeLabel;
-        public Border DefaultBadge { get; } = defaultBadge;
-        public TextBlock DefaultBadgeText { get; } = defaultBadgeText;
         public Button MoveLeftButton { get; } = moveLeftButton;
         public Button MoveRightButton { get; } = moveRightButton;
         public bool HasInitializedVisuals { get; set; }
         public bool LastIncluded { get; set; }
-        public bool LastDefault { get; set; }
         public bool LastDark { get; set; }
         public Storyboard? ActiveStateStoryboard { get; set; }
     }

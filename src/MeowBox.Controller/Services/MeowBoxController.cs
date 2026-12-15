@@ -47,8 +47,7 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
     private bool _batteryControlBusy;
     private bool _batteryStateKnown;
     private bool _batteryControlSupported;
-    private bool _isBatterySaverEnabled;
-    private bool _isBatterySaverPaused;
+    private bool _syncWindowsEnergySaver = true;
     private bool? _isAcPowered;
     private int _currentBatteryLevelPercent = -1;
     private string _batteryControlStatusMessage = ResourceStringService.GetString("Battery.Status.DefaultMessage", "Start the background service to view or change the current power status.");
@@ -277,16 +276,10 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         private set => SetProperty(ref _currentPerformanceSelectionKey, value);
     }
 
-    public bool IsBatterySaverEnabled
+    public bool SyncWindowsEnergySaver
     {
-        get => _isBatterySaverEnabled;
-        private set => SetProperty(ref _isBatterySaverEnabled, value);
-    }
-
-    public bool IsBatterySaverPaused
-    {
-        get => _isBatterySaverPaused;
-        private set => SetProperty(ref _isBatterySaverPaused, value);
+        get => _syncWindowsEnergySaver;
+        private set => SetProperty(ref _syncWindowsEnergySaver, value);
     }
 
     public int SwitchToBatteryModeOnDcThresholdPercent
@@ -817,7 +810,6 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
                 throw new InvalidOperationException(response?.Error ?? ResourceStringService.GetString("Battery.Status.CouldNotChangePerformance", "Could not change the performance mode."));
             }
 
-            _configuration.Preferences.PreferredPerformanceModeKey = normalizedModeKey;
             ApplyWorkerSnapshot(response.Status);
             BatteryControlStatusMessage = ResourceStringService.GetString("Battery.Status.PerformanceUpdated", "Performance mode updated.");
         }
@@ -832,25 +824,12 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         }
     }
 
-    public async Task ExitBatterySaverAsync()
+    public void SetSyncWindowsEnergySaver(bool enabled)
     {
-        BatteryControlBusy = true;
-        try
-        {
-            var response = await _workerPipeClient.SendAsync(
-                new WorkerRequest { Command = WorkerCommandType.ExitBatterySaver }, 2500);
-            if (response is not { Success: true, Battery: { } battery })
-            {
-                throw new InvalidOperationException(response?.Error ??
-                    ResourceStringService.GetString("Battery.Error.EnergySaver", "Windows could not switch Energy Saver."));
-            }
-
-            ApplyBatteryState(battery);
-        }
-        finally
-        {
-            BatteryControlBusy = false;
-        }
+        _configuration.Preferences.SyncWindowsEnergySaver = enabled;
+        SyncWindowsEnergySaver = enabled;
+        SaveConfiguration();
+        _ = ReloadWorkerAsync();
     }
 
     public void SetSwitchToBatteryModeOnDcThresholdPercent(int percent)
@@ -1531,6 +1510,7 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
             ShowEasterEggs = _configuration.Preferences.ShowEasterEggs;
             SwitchToBatteryModeOnDcThresholdPercent = BatteryControlCatalog.NormalizeBatteryModeOnDcThresholdPercent(
                 _configuration.Preferences.SwitchToBatteryModeOnDcThresholdPercent);
+            SyncWindowsEnergySaver = _configuration.Preferences.SyncWindowsEnergySaver;
             ResetChargeLimitToFullOnStartup = _configuration.Preferences.ResetChargeLimitToFullOnStartup;
             ReloadPerformanceCycleModeItems();
             Touchpad = new TouchpadConfigurationViewModel(_configuration.Touchpad);
@@ -1887,9 +1867,6 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         }
 
         CurrentPerformanceSelectionKey = BatteryControlCatalog.NormalizeSelectedPerformanceModeKey(state.SelectedPerformanceModeKey);
-        _configuration.Preferences.PreferredPerformanceModeKey = CurrentPerformanceSelectionKey;
-        IsBatterySaverEnabled = state.IsBatterySaverEnabled;
-        IsBatterySaverPaused = state.IsBatterySaverPaused;
         _configuration.Preferences.SwitchToBatteryModeOnDcThresholdPercent = state.EnergySaverThresholdPercent;
         SwitchToBatteryModeOnDcThresholdPercent = state.EnergySaverThresholdPercent;
 

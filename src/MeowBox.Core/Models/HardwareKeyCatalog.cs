@@ -27,7 +27,7 @@ public static class HardwareKeyCatalog
     {
         return keyId switch
         {
-            DefaultKeyIds.PerformanceModePress => ResourceStringService.GetString("HardwareKey.Desc.PerformanceMode", "Press the performance mode key (Fn + K). This entry runs on key press."),
+            DefaultKeyIds.PerformanceModePress => ResourceStringService.GetString("HardwareKey.Desc.PerformanceMode", "Press the performance mode key. This entry runs on key press."),
             DefaultKeyIds.FnLockToggle => ResourceStringService.GetString("HardwareKey.Desc.FnLock", "Press Fn + Esc to toggle Fn Lock. This entry runs whenever the firmware reports the new Fn Lock state."),
             DefaultKeyIds.CapsLockToggle => ResourceStringService.GetString("HardwareKey.Desc.CapsLock", "Press Caps Lock to toggle capitalization. This entry runs whenever the firmware reports the new Caps Lock state."),
             DefaultKeyIds.MicrophoneMuteOn => ResourceStringService.GetString("HardwareKey.Desc.MicMutedOn", "Press the F4 microphone key to toggle mute. This entry runs when microphone mute switches to On."),

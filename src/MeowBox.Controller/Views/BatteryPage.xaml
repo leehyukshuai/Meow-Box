@@ -160,6 +160,16 @@
                                 x:Name="PerformanceModeButtonStackPanel"
                                 Spacing="8">
                                 <Button
+                                    x:Name="PerformanceBatteryButton"
+                                    AutomationProperties.AutomationId="PerformanceBatteryButton"
+                                    Click="OnPerformanceModeButtonClick"
+                                    HorizontalContentAlignment="Stretch"
+                                    HorizontalAlignment="Stretch"
+                                    Padding="0"
+                                    Style="{StaticResource SubtleButtonStyle}"
+                                    Visibility="Collapsed"
+                                    Tag="battery" />
+                                <Button
                                     x:Name="PerformanceSilentButton"
                                     AutomationProperties.AutomationId="PerformanceSilentButton"
                                     Click="OnPerformanceModeButtonClick"
@@ -252,12 +262,12 @@
                             <TextBlock
                                 x:Uid="PerformanceCycleTitleTextBlock"
                                 Style="{StaticResource CardTitleTextBlockStyle}"
-                                Text="Fn+K cycle order"
+                                Text="Cycle order"
                                 TextWrapping="WrapWholeWords" />
                             <TextBlock
                                 x:Uid="PerformanceCycleDescriptionTextBlock"
                                 Style="{StaticResource CaptionTextBlockStyle}"
-                                Text="Check modes to include in cycling and use arrows to reorder. The first enabled mode is the default."
+                                Text="Select and order modes. Skip Power Saver on AC and Extreme on battery."
                                 TextWrapping="WrapWholeWords" />
 
                             <Grid
@@ -267,9 +277,8 @@
                                 ColumnSpacing="4">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                             </Grid>
@@ -283,75 +292,17 @@
                 AutomationProperties.AutomationId="BatterySaverCard"
                 Style="{StaticResource PanelCardStyle}">
                 <StackPanel Spacing="12">
-                    <Grid ColumnSpacing="12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-
-                        <StackPanel Spacing="3">
-                            <TextBlock
-                                x:Uid="BatterySaverCardTitleText"
-                                Style="{StaticResource SectionTitleTextBlockStyle}"
-                                Text="Auto Energy Saver" />
-                            <TextBlock
-                                x:Uid="BatterySaverCardSubtitleText"
-                                Style="{StaticResource CaptionTextBlockStyle}"
-                                Text="Turn on Energy Saver at or below the selected level and turn it off when plugged in."
-                                TextWrapping="WrapWholeWords" />
-                        </StackPanel>
-
-                        <StackPanel
-                            Grid.Column="1"
-                            Orientation="Horizontal"
-                            Spacing="8"
-                            VerticalAlignment="Center">
-                            <Border
-                                x:Name="BatterySaverCustomValuePill"
-                                Padding="8,3"
-                                Background="{ThemeResource ControlFillColorDefaultBrush}"
-                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                                BorderThickness="1"
-                                CornerRadius="6"
-                                Visibility="Collapsed">
-                                <TextBlock
-                                    x:Name="BatterySaverCustomValueTextBlock"
-                                    FontSize="12"
-                                    FontWeight="SemiBold"
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                            </Border>
-
-                            <Border
-                                x:Name="BatterySaverCardActiveBadge"
-                                VerticalAlignment="Center"
-                                Padding="9,4"
-                                BorderThickness="1"
-                                CornerRadius="14"
-                                Visibility="Collapsed">
-                                <StackPanel Orientation="Horizontal" Spacing="5">
-                                    <FontIcon
-                                        x:Name="BatterySaverCardActiveBadgeIcon"
-                                        FontFamily="Segoe Fluent Icons"
-                                        FontSize="11"
-                                        Glyph="&#xEBB5;"
-                                        VerticalAlignment="Center" />
-                                    <TextBlock
-                                        x:Name="BatterySaverCardActiveBadgeTextBlock"
-                                        FontSize="12"
-                                        FontWeight="SemiBold"
-                                        VerticalAlignment="Center" />
-                                </StackPanel>
-                            </Border>
-                            <Button
-                                x:Name="ExitBatterySaverButton"
-                                AutomationProperties.AutomationId="ExitBatterySaverButton"
-                                Click="OnExitBatterySaverClick"
-                                VerticalAlignment="Center"
-                                Padding="10,4"
-                                FontSize="13"
-                                Visibility="Collapsed" />
-                        </StackPanel>
-                    </Grid>
+                    <StackPanel Spacing="3">
+                        <TextBlock
+                            x:Uid="BatterySaverCardTitleText"
+                            Style="{StaticResource SectionTitleTextBlockStyle}"
+                            Text="Auto Power Saver" />
+                        <TextBlock
+                            x:Uid="BatterySaverCardSubtitleText"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="Turn on Power Saver at or below this battery level."
+                            TextWrapping="WrapWholeWords" />
+                    </StackPanel>
 
                     <Border
                         x:Name="BatterySaverSegmentedTrack"
@@ -485,6 +436,23 @@
                                 Content="Always" />
                         </Grid>
                     </Border>
+
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="3" VerticalAlignment="Center">
+                            <TextBlock x:Name="SyncWindowsEnergySaverLabel" x:Uid="SyncWindowsEnergySaverLabel"
+                                Style="{StaticResource CardTitleTextBlockStyle}" Text="Sync Windows Energy Saver" TextWrapping="WrapWholeWords" />
+                            <TextBlock x:Uid="SyncWindowsEnergySaverDescription"
+                                Style="{StaticResource CaptionTextBlockStyle}" Text="Turn Windows Energy Saver on and off with this mode." TextWrapping="WrapWholeWords" />
+                        </StackPanel>
+                        <ToggleSwitch x:Name="SyncWindowsEnergySaverToggle" Grid.Column="1"
+                            Style="{StaticResource AlignedToggleSwitchStyle}"
+                            AutomationProperties.LabeledBy="{Binding ElementName=SyncWindowsEnergySaverLabel}"
+                            Toggled="OnSyncWindowsEnergySaverToggled" VerticalAlignment="Center" />
+                    </Grid>
                 </StackPanel>
             </Border>
 
