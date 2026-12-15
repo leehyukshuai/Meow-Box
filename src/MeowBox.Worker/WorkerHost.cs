@@ -1534,6 +1534,7 @@ internal sealed class WorkerHost : IDisposable
         _trayIconService ??= new TrayIconService(
             OpenController,
             ToggleQuickHub,
+            () => GetOsdService().ResolveDarkTheme(_configuration.Theme),
             GetCachedTrayBattery,
             RefreshTrayBatteryAsync,
             SelectPerformanceModeFromTray,
