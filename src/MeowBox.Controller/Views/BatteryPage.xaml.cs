@@ -11,10 +11,13 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
+using Microsoft.UI.Xaml.Shapes;
 using MeowBox.Controller.Services;
 using MeowBox.Controller.ViewModels;
 using MeowBox.Core.Models;
 using MeowBox.Core.Services;
+using Windows.Foundation;
+using ShapePath = Microsoft.UI.Xaml.Shapes.Path;
 
 namespace MeowBox.Controller.Views;
 
@@ -303,16 +306,16 @@ public sealed partial class BatteryPage : Page
 
         PerformanceBatteryButton.Content = CreatePerformanceModeButtonContent(
             BatteryControlCatalog.GetPerformanceModeLabel(BatteryControlCatalog.Battery),
-            "\uE7E8");
+            BatteryControlCatalog.Battery);
         PerformanceSilentButton.Content = CreatePerformanceModeButtonContent(
             ResourceStringService.GetString("PerformanceSilentInfoBar.Title", "Quiet Mode"),
-            "\uE708");
+            BatteryControlCatalog.Silent);
         PerformanceSmartButton.Content = CreatePerformanceModeButtonContent(
             ResourceStringService.GetString("PerformanceSmartInfoBar.Title", "Smart Mode"),
-            "\uF1BA");
+            BatteryControlCatalog.Smart);
         PerformanceExtremeButton.Content = CreatePerformanceModeButtonContent(
             ResourceStringService.GetString("PerformanceExtremeInfoBar.Title", "Extreme Mode"),
-            "\uE945");
+            BatteryControlCatalog.Extreme);
     }
 
     private void SyncState()
@@ -708,14 +711,7 @@ public sealed partial class BatteryPage : Page
             IsHitTestVisible = false
         };
 
-        var modeIcon = new FontIcon
-        {
-            FontFamily = new FontFamily("Segoe Fluent Icons"),
-            Glyph = GetPerformanceModeGlyph(item.Key),
-            FontSize = 13,
-            Foreground = labelBrush,
-            VerticalAlignment = VerticalAlignment.Center
-        };
+        var modeIcon = CreatePerformanceModeIcon(item.Key, 13, labelBrush);
         centerContent.Children.Add(modeIcon);
 
         var modeLabel = new TextBlock
@@ -1129,12 +1125,131 @@ public sealed partial class BatteryPage : Page
         AnimateCycleCardReorder(modeKey, () => Controller.MovePerformanceCycleModeDown(modeKey));
     }
 
+    private static UIElement CreatePerformanceModeIcon(string? modeKey, double fontSize, Brush? foreground = null)
+    {
+        var normalized = BatteryControlCatalog.NormalizeSelectedPerformanceModeKey(modeKey);
+        if (string.Equals(normalized, BatteryControlCatalog.Battery, StringComparison.OrdinalIgnoreCase))
+        {
+            return CreatePowerSaverBatteryLeafIcon(fontSize + 2d, foreground);
+        }
+
+        var icon = new FontIcon
+        {
+            FontFamily = new FontFamily("Segoe Fluent Icons"),
+            Glyph = GetPerformanceModeGlyph(normalized),
+            FontSize = fontSize,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        if (foreground is not null)
+        {
+            icon.Foreground = foreground;
+        }
+
+        return icon;
+    }
+
+    private static Viewbox CreatePowerSaverBatteryLeafIcon(double size, Brush? strokeBrush = null)
+    {
+        var canvas = new Canvas
+        {
+            Width = 24,
+            Height = 24
+        };
+
+        var body = new Rectangle
+        {
+            Width = 16.4,
+            Height = 11.6,
+            RadiusX = 2.5,
+            RadiusY = 2.5,
+            Stroke = strokeBrush,
+            StrokeThickness = 1.65,
+            StrokeLineJoin = PenLineJoin.Round
+        };
+        Canvas.SetLeft(body, 2.4);
+        Canvas.SetTop(body, 6.2);
+        canvas.Children.Add(body);
+
+        var terminal = new Line
+        {
+            X1 = 21.1,
+            Y1 = 9.9,
+            X2 = 21.1,
+            Y2 = 14.1,
+            Stroke = strokeBrush,
+            StrokeThickness = 1.75,
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round
+        };
+        canvas.Children.Add(terminal);
+
+        var leafFigure = new PathFigure
+        {
+            StartPoint = new Point(7.7, 14.3),
+            IsClosed = true,
+            IsFilled = false
+        };
+        leafFigure.Segments.Add(new BezierSegment
+        {
+            Point1 = new Point(7.9, 10.8),
+            Point2 = new Point(10.4, 9.0),
+            Point3 = new Point(14.1, 9.0)
+        });
+        leafFigure.Segments.Add(new BezierSegment
+        {
+            Point1 = new Point(14.0, 12.7),
+            Point2 = new Point(12.1, 14.8),
+            Point3 = new Point(8.9, 14.8)
+        });
+        leafFigure.Segments.Add(new BezierSegment
+        {
+            Point1 = new Point(8.35, 14.8),
+            Point2 = new Point(7.95, 14.6),
+            Point3 = new Point(7.7, 14.3)
+        });
+
+        var leafGeometry = new PathGeometry();
+        leafGeometry.Figures.Add(leafFigure);
+
+        var leaf = new ShapePath
+        {
+            Data = leafGeometry,
+            Stroke = strokeBrush,
+            StrokeThickness = 1.45,
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round,
+            StrokeLineJoin = PenLineJoin.Round
+        };
+        canvas.Children.Add(leaf);
+
+        var stem = new Line
+        {
+            X1 = 7.2,
+            Y1 = 14.8,
+            X2 = 7.8,
+            Y2 = 14.2,
+            Stroke = strokeBrush,
+            StrokeThickness = 1.35,
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round
+        };
+        canvas.Children.Add(stem);
+
+        return new Viewbox
+        {
+            Width = size,
+            Height = size,
+            Stretch = Stretch.Uniform,
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = canvas
+        };
+    }
+
     private static string GetPerformanceModeGlyph(string? modeKey)
     {
         var normalized = BatteryControlCatalog.NormalizeSelectedPerformanceModeKey(modeKey);
         return normalized switch
         {
-            BatteryControlCatalog.Battery => "\uE7E8",
             var key when string.Equals(key, BatteryControlCatalog.Silent, StringComparison.OrdinalIgnoreCase) => "\uE708",
             var key when string.Equals(key, BatteryControlCatalog.Extreme, StringComparison.OrdinalIgnoreCase) => "\uE945",
             _ => "\uF1BA"
@@ -1332,7 +1447,7 @@ public sealed partial class BatteryPage : Page
         }
     }
 
-    private static object CreatePerformanceModeButtonContent(string label, string glyph)
+    private static object CreatePerformanceModeButtonContent(string label, string modeKey)
     {
         var content = new Grid { ColumnSpacing = 0 };
         content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(6) });
@@ -1354,13 +1469,7 @@ public sealed partial class BatteryPage : Page
             Margin = new Thickness(6, 8, 12, 8)
         };
         Grid.SetColumn(body, 1);
-        body.Children.Add(new FontIcon
-        {
-            FontFamily = new FontFamily("Segoe Fluent Icons"),
-            Glyph = glyph,
-            FontSize = 14,
-            VerticalAlignment = VerticalAlignment.Center
-        });
+        body.Children.Add(CreatePerformanceModeIcon(modeKey, 14));
         body.Children.Add(new TextBlock
         {
             Text = label,
@@ -1414,6 +1523,8 @@ public sealed partial class BatteryPage : Page
 
             foreach (var child in body.Children)
             {
+                var iconBrush = !enabled ? disabledBrush
+                    : active ? activeAccentBrush : neutralSecondaryBrush;
                 switch (child)
                 {
                     case TextBlock textBlock:
@@ -1422,8 +1533,13 @@ public sealed partial class BatteryPage : Page
                             : active ? activeTextBrush : neutralPrimaryBrush;
                         break;
                     case FontIcon icon:
-                        icon.Foreground = !enabled ? disabledBrush
-                            : active ? activeAccentBrush : neutralSecondaryBrush;
+                        icon.Foreground = iconBrush;
+                        break;
+                    case Viewbox { Child: Canvas vectorCanvas }:
+                        foreach (var shape in vectorCanvas.Children.OfType<Shape>())
+                        {
+                            shape.Stroke = iconBrush;
+                        }
                         break;
                 }
             }
