@@ -221,6 +221,255 @@ public sealed class NfcTests
     }
 
     [Fact]
+    public void NdefCodec_WifiWsc_RoundTripsAllAuthModesMasksPasswordAndValidatesLimits()
+    {
+        var cases = new[]
+        {
+            new NfcWifiConfig("MeowHome_5G", "P@ssw0rd!2026", NfcWifiAuthType.Wpa2Wpa3),
+            new NfcWifiConfig("客厅WiFi", "12345678", NfcWifiAuthType.Wpa),
+            new NfcWifiConfig("LegacyAP", "abcde12345", NfcWifiAuthType.Wep),
+            new NfcWifiConfig("GuestOpen", "", NfcWifiAuthType.Open)
+        };
+
+        foreach (var expected in cases)
+        {
+            var rawPayload = NdefCodec.EncodeWifiWscPayload(expected);
+            Assert.True(NdefCodec.TryParseWscPayload(rawPayload, out var decodedPayload));
+            Assert.Equal(expected.Ssid, decodedPayload.Ssid);
+            Assert.Equal(expected.Password, decodedPayload.Password);
+            Assert.Equal(expected.AuthType, decodedPayload.AuthType);
+
+            var image = NdefCodec.EncodeType5WifiImage(expected);
+            var parsed = NdefCodec.ParseType5Image(image);
+            Assert.Single(parsed.Records);
+            var rec = parsed.Records[0];
+            Assert.Equal(NfcRecordKind.Wifi, rec.Kind);
+            Assert.Equal(NdefCodec.WifiWscMimeType, rec.Type);
+            Assert.Equal(expected.Ssid, rec.Value);
+            Assert.Equal(expected.AuthType, rec.WifiAuthType);
+            Assert.Equal(!string.IsNullOrEmpty(expected.Password), rec.WifiHasPassword);
+            Assert.Equal(NdefCodec.MeasureEncodedType5WifiSize(expected), parsed.UsedBytes);
+
+            // Plaintext password must never leak into summary, record value, or preview hex.
+            if (!string.IsNullOrEmpty(expected.Password))
+            {
+                Assert.DoesNotContain(expected.Password, rec.Value);
+                Assert.DoesNotContain(expected.Password, parsed.SummaryText);
+                Assert.Equal(string.Empty, rec.PreviewHex);
+            }
+
+            var scenario = NdefCodec.DetectScenario(parsed.Records);
+            Assert.Equal(NfcTagScenarioKind.Wifi, scenario.Kind);
+            Assert.Equal(expected.Ssid, scenario.PrimaryDetail);
+            Assert.Equal(expected.AuthType, scenario.WifiConfig?.AuthType);
+            if (!string.IsNullOrEmpty(expected.Password))
+            {
+                Assert.DoesNotContain(expected.Password, scenario.SecondaryDetail);
+                Assert.DoesNotContain(expected.Password, scenario.WifiConfig?.Password ?? string.Empty);
+            }
+        }
+
+        // Validation guards.
+        Assert.Throws<ArgumentException>(() => NdefCodec.EncodeType5WifiImage(new NfcWifiConfig("", "12345678", NfcWifiAuthType.Wpa2Wpa3)));
+        Assert.Throws<ArgumentException>(() => NdefCodec.EncodeType5WifiImage(new NfcWifiConfig("SecuredNoPass", "", NfcWifiAuthType.Wpa2Wpa3)));
+        Assert.Throws<ArgumentException>(() => NdefCodec.EncodeType5WifiImage(new NfcWifiConfig(new string('A', 33), "12345678", NfcWifiAuthType.Wpa2Wpa3)));
+        Assert.Throws<ArgumentException>(() => NdefCodec.EncodeType5WifiImage(new NfcWifiConfig("ValidSsid", new string('P', 65), NfcWifiAuthType.Wpa2Wpa3)));
+    }
+
+    [Fact]
+    public void NdefCodec_WifiQrText_ParsesEscapedFieldsAndDetectsScenario()
+    {
+        var qrText = @"WIFI:T:WPA;S:Cafe\;Lobby\:5G;P:pass\\word;H:false;;";
+        var image = NdefCodec.EncodeType5TextImage(qrText, "en");
+        var parsed = NdefCodec.ParseType5Image(image);
+        var scenario = NdefCodec.DetectScenario(parsed.Records);
+
+        Assert.Equal(NfcTagScenarioKind.Wifi, scenario.Kind);
+        Assert.Equal("Cafe;Lobby:5G", scenario.PrimaryDetail);
+        Assert.DoesNotContain("pass\\word", scenario.SecondaryDetail);
+
+        Assert.True(NdefCodec.TryParseWifiQrText("WIFI:T:nopass;S:AirportFree;;", out var openWifi));
+        Assert.Equal("AirportFree", openWifi.Ssid);
+        Assert.Equal(string.Empty, openWifi.Password);
+        Assert.Equal(NfcWifiAuthType.Open, openWifi.AuthType);
+    }
+
+    [Fact]
+    public void NdefCodec_VCard30_RoundTripsEscapingLongPayloadAndRejectsOversized()
+    {
+        var contact = new NfcVCardContact(
+            Name: "张小明;测试,名片",
+            Phone: "+86 138-0013-8000",
+            Email: "xiaoming@example.com",
+            Website: "github.com/leehyukshuai",
+            Organization: "Meow Studio");
+
+        var image = NdefCodec.EncodeType5VCardImage(contact);
+        var parsed = NdefCodec.ParseType5Image(image);
+        Assert.Single(parsed.Records);
+        Assert.Equal(NfcRecordKind.VCard, parsed.Records[0].Kind);
+        Assert.Equal(NdefCodec.VCardMimeType, parsed.Records[0].Type);
+        Assert.Equal(NdefCodec.MeasureEncodedType5VCardSize(contact), parsed.UsedBytes);
+
+        var scenario = NdefCodec.DetectScenario(parsed.Records);
+        Assert.Equal(NfcTagScenarioKind.ContactCard, scenario.Kind);
+        Assert.NotNull(scenario.Contact);
+        Assert.Equal("张小明;测试,名片", scenario.Contact.Name);
+        Assert.Equal("+86 138-0013-8000", scenario.Contact.Phone);
+        Assert.Equal("xiaoming@example.com", scenario.Contact.Email);
+        Assert.Equal("https://github.com/leehyukshuai", scenario.Contact.Website);
+        Assert.Equal("Meow Studio", scenario.Contact.Organization);
+
+        // Long (>255 byte) vCard uses extended NDEF length + extended TLV.
+        var longContact = new NfcVCardContact(
+            Name: "Long Name " + new string('N', 120),
+            Phone: "+8613800138000",
+            Email: "long.user@example.com",
+            Website: "https://example.com/" + new string('p', 180));
+        var longImage = NdefCodec.EncodeType5VCardImage(longContact);
+        var parsedLong = NdefCodec.ParseType5Image(longImage);
+        Assert.Equal(NdefCodec.MeasureEncodedType5VCardSize(longContact), parsedLong.UsedBytes);
+        Assert.Equal(NfcTagScenarioKind.ContactCard, NdefCodec.DetectScenario(parsedLong.Records).Kind);
+
+        // Empty and oversized vCards are rejected cleanly.
+        Assert.Throws<ArgumentException>(() => NdefCodec.EncodeType5VCardImage(new NfcVCardContact("")));
+        Assert.Throws<InvalidOperationException>(() => NdefCodec.EncodeType5VCardImage(new NfcVCardContact(new string('X', 2100))));
+    }
+
+    [Fact]
+    public void NdefCodec_UrlTelMailtoNormalizationAndScenarioDetectionWork()
+    {
+        Assert.Equal("https://github.com/leehyukshuai", NdefCodec.NormalizeWebUrl("github.com/leehyukshuai"));
+        Assert.Equal("http://localhost:8080", NdefCodec.NormalizeWebUrl("http://localhost:8080"));
+        Assert.Equal("https://example.com", NdefCodec.NormalizeWebUrl("  https://example.com  "));
+        Assert.Equal("tel:+8613800138000", NdefCodec.NormalizeTelUri("+86 138 0013 8000"));
+        Assert.Equal("mailto:hello@example.com", NdefCodec.NormalizeMailtoUri(" hello@example.com "));
+
+        var webScenario = NdefCodec.DetectScenario(NdefCodec.EncodeType5UriImage(NdefCodec.NormalizeWebUrl("example.com/demo")));
+        Assert.Equal(NfcTagScenarioKind.WebUrl, webScenario.Kind);
+        Assert.Equal("https://example.com/demo", webScenario.PrimaryDetail);
+
+        var telScenario = NdefCodec.DetectScenario(NdefCodec.EncodeType5UriImage(NdefCodec.NormalizeTelUri("+86 138 0000 1111")));
+        Assert.Equal(NfcTagScenarioKind.PhoneCall, telScenario.Kind);
+        Assert.Equal("+8613800001111", telScenario.PrimaryDetail);
+
+        var mailScenario = NdefCodec.DetectScenario(NdefCodec.EncodeType5UriImage(NdefCodec.NormalizeMailtoUri("user@example.com")));
+        Assert.Equal(NfcTagScenarioKind.Email, mailScenario.Kind);
+        Assert.Equal("user@example.com", mailScenario.PrimaryDetail);
+
+        var textScenario = NdefCodec.DetectScenario(NdefCodec.EncodeType5TextImage("Lost laptop contact", "en"));
+        Assert.Equal(NfcTagScenarioKind.TextNote, textScenario.Kind);
+        Assert.Equal("Lost laptop contact", textScenario.PrimaryDetail);
+
+        var emptyScenario = NdefCodec.DetectScenario(new byte[Ntag5Memory.UserByteCount]);
+        Assert.Equal(NfcTagScenarioKind.Empty, emptyScenario.Kind);
+    }
+
+    [Fact]
+    public void NdefCodec_DetectScenario_RecognizesXiaomiShareFactoryTag()
+    {
+        // Build a realistic 2-record NDEF message: vendor binary record + Android Application Record for com.xiaomi.mi_connect_service.
+        var vendorType = System.Text.Encoding.ASCII.GetBytes("xiaomi.com:miconnect");
+        var vendorPayload = new byte[] { 0x01, 0x02, 0xAA, 0xBB };
+        var aarType = System.Text.Encoding.ASCII.GetBytes("android.com:pkg");
+        var aarPayload = System.Text.Encoding.ASCII.GetBytes("com.xiaomi.mi_connect_service");
+
+        var msg = new List<byte>();
+        // Record 1: MB=1, ME=0, SR=1, TNF=4 (0x94)
+        msg.Add(0x94);
+        msg.Add((byte)vendorType.Length);
+        msg.Add((byte)vendorPayload.Length);
+        msg.AddRange(vendorType);
+        msg.AddRange(vendorPayload);
+        // Record 2: MB=0, ME=1, SR=1, TNF=4 (0x54)
+        msg.Add(0x54);
+        msg.Add((byte)aarType.Length);
+        msg.Add((byte)aarPayload.Length);
+        msg.AddRange(aarType);
+        msg.AddRange(aarPayload);
+
+        var image = new byte[Ntag5Memory.UserByteCount];
+        image[0] = 0xE1;
+        image[1] = 0x40;
+        image[2] = 0xFF;
+        image[3] = 0x01;
+        image[4] = 0x03;
+        image[5] = (byte)msg.Count;
+        msg.CopyTo(image, 6);
+        image[6 + msg.Count] = 0xFE;
+
+        var scenario = NdefCodec.DetectScenario(image);
+        Assert.Equal(NfcTagScenarioKind.XiaomiShare, scenario.Kind);
+
+        // Also verify real single-record Xiaomi Book external type format (TNF=4 com.xiaomi.mi_connect_service:externaltype).
+        var realType = System.Text.Encoding.ASCII.GetBytes("com.xiaomi.mi_connect_service:externaltype");
+        var realPayload = System.Text.Encoding.ASCII.GetBytes("MI-NFCTAG8\0TAG_DISCOVERED\0MIRROR");
+        var single = new byte[Ntag5Memory.UserByteCount];
+        single[0] = 0xE1;
+        single[1] = 0x40;
+        single[2] = 0x80;
+        single[3] = 0x09;
+        var singleNdefLen = 3 + realType.Length + realPayload.Length;
+        single[4] = 0x03;
+        single[5] = (byte)singleNdefLen;
+        single[6] = 0xD4;
+        single[7] = (byte)realType.Length;
+        single[8] = (byte)realPayload.Length;
+        Buffer.BlockCopy(realType, 0, single, 9, realType.Length);
+        Buffer.BlockCopy(realPayload, 0, single, 9 + realType.Length, realPayload.Length);
+        single[6 + singleNdefLen] = 0xFE;
+
+        var realScenario = NdefCodec.DetectScenario(single);
+        Assert.Equal(NfcTagScenarioKind.XiaomiShare, realScenario.Kind);
+    }
+
+    [Fact]
+    public void NfcTagService_WifiAndVCardWritePreserveFactoryBackupVerifyReadBackAndRestore()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "MeowBoxNfcScenarios-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var initialFactoryImage = NdefCodec.EncodeType5TextImage("FactoryPlaceholder", "en");
+            var mockDevice = new MockNtag5Device(initialFactoryImage);
+            var service = new NfcTagService(
+                deviceFactory: () => mockDevice,
+                backupDirectory: tempDir,
+                hardwareProbe: () => (true, true),
+                blockWriteDelayMs: 0);
+
+            // Write WSC Wi-Fi image via RestoreImage path (preserves immutable factory backup + read-back verification).
+            var wifiImage = NdefCodec.EncodeType5WifiImage(new NfcWifiConfig("Office_5G", "secret123", NfcWifiAuthType.Wpa2Wpa3), initialFactoryImage);
+            var wifiWrite = service.RestoreImage(wifiImage);
+            Assert.True(wifiWrite.Verified);
+            Assert.True(wifiWrite.FactoryBackupCreated);
+            Assert.Equal(initialFactoryImage, File.ReadAllBytes(service.FactoryBackupPath));
+            Assert.Equal(NfcTagScenarioKind.Wifi, NdefCodec.DetectScenario(wifiWrite.ReadBack?.Records).Kind);
+
+            // Write vCard 3.0 image next; factory backup must remain untouched.
+            var vcardImage = NdefCodec.EncodeType5VCardImage(new NfcVCardContact("Alice", "+8613900001111", "alice@example.com"), wifiImage);
+            var vcardWrite = service.RestoreImage(vcardImage);
+            Assert.True(vcardWrite.Verified);
+            Assert.False(vcardWrite.FactoryBackupCreated);
+            Assert.Equal(initialFactoryImage, File.ReadAllBytes(service.FactoryBackupPath));
+            var vcardScenario = NdefCodec.DetectScenario(vcardWrite.ReadBack?.Records);
+            Assert.Equal(NfcTagScenarioKind.ContactCard, vcardScenario.Kind);
+            Assert.Equal("Alice", vcardScenario.Contact?.Name);
+
+            // Restore factory settings brings back original bytes identically.
+            var restore = service.RestoreFactoryBackup();
+            Assert.True(restore.Verified);
+            Assert.Equal(initialFactoryImage, mockDevice.Memory);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
     public void SpbNtag5Device_ReadOnlyHardwareProbe_SucceedsWithoutWritingHardware()
     {
         var (hardwarePresent, driverRunning) = SpbNtag5Device.ProbeHardwareAndDriver();

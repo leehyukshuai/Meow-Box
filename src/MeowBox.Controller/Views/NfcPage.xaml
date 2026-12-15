@@ -7,7 +7,7 @@
     mc:Ignorable="d">
 
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Padding="{StaticResource AppPagePadding}" Spacing="16">
+        <StackPanel Padding="20,12,20,16" Spacing="12">
             <InfoBar
                 x:Name="NfcNoticeInfoBar"
                 IsClosable="False"
@@ -23,219 +23,587 @@
                 </InfoBar.ActionButton>
             </InfoBar>
 
-            <!-- Card 1: Device & Safety Status -->
-            <Border x:Name="NfcDeviceCard" Style="{StaticResource PanelCardStyle}">
-                <StackPanel Spacing="12">
+            <!-- Card 1: Current Tag Content (Plain-Language Status) -->
+            <Border x:Name="NfcCurrentCard" Padding="16,14" Style="{StaticResource PanelCardStyle}">
+                <StackPanel Spacing="10">
                     <Grid ColumnSpacing="12">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock
-                            x:Uid="NfcDeviceCardTitleText"
-                            Style="{StaticResource SectionTitleTextBlockStyle}"
-                            Text="Built-in NFC tag" />
-                        <Button
-                            x:Name="RefreshNfcStatusButton"
-                            Grid.Column="1"
-                            Click="OnRefreshStatusClick"
-                            Style="{StaticResource SubtleButtonStyle}">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon FontFamily="Segoe Fluent Icons" FontSize="12" Glyph="&#xE72C;" />
-                                <TextBlock x:Uid="NfcRefreshButtonText" Text="Refresh" />
-                            </StackPanel>
-                        </Button>
-                    </Grid>
-
-                    <Border Padding="0,12,0,0" Style="{StaticResource FlatPanelStyle}">
-                        <Grid ColumnSpacing="16" RowSpacing="8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-
-                            <StackPanel Grid.Column="0" Spacing="2">
-                                <TextBlock x:Uid="NfcHardwareLabelText" Style="{StaticResource CaptionTextBlockStyle}" Text="Hardware (NTAG5332)" />
-                                <TextBlock x:Name="NfcHardwareValueText" FontSize="14" FontWeight="SemiBold" Text="--" TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
-
-                            <StackPanel Grid.Column="1" Spacing="2">
-                                <TextBlock x:Uid="NfcDriverLabelText" Style="{StaticResource CaptionTextBlockStyle}" Text="Driver (NTAG5Driver)" />
-                                <TextBlock x:Name="NfcDriverValueText" FontSize="14" FontWeight="SemiBold" Text="--" TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
-
-                            <StackPanel Grid.Column="2" Spacing="2">
-                                <TextBlock x:Uid="NfcMappingLabelText" Style="{StaticResource CaptionTextBlockStyle}" Text="Memory mapping" />
-                                <TextBlock x:Name="NfcMappingValueText" FontSize="14" FontWeight="SemiBold" Text="--" TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-
-                    <TextBlock
-                        x:Uid="NfcSafetyNoticeText"
-                        Style="{StaticResource CaptionTextBlockStyle}"
-                        Text="RF read-only flags only affect wireless NFC readers. Over I2C, Meow Box strictly reads and writes user EEPROM 0x0000-0x01FE (2044 B) and never touches configuration, lock, or password blocks."
-                        TextWrapping="WrapWholeWords" />
-                </StackPanel>
-            </Border>
-
-            <!-- Card 2: Current Tag Content -->
-            <Border x:Name="NfcReadCard" Style="{StaticResource PanelCardStyle}">
-                <StackPanel Spacing="12">
-                    <Grid ColumnSpacing="12">
-                        <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
 
-                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                        <Border
+                            x:Name="NfcHeroIconBadge"
+                            Grid.Column="0"
+                            Width="44"
+                            Height="44"
+                            VerticalAlignment="Top"
+                            Background="{ThemeResource LayerFillColorAltBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="10">
+                            <FontIcon
+                                x:Name="NfcHeroIcon"
+                                FontFamily="Segoe Fluent Icons"
+                                FontSize="20"
+                                Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                Glyph="&#xE8EC;" />
+                        </Border>
+
+                        <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock
+                                    x:Uid="NfcCurrentEyebrowText"
+                                    Style="{StaticResource SectionEyebrowTextBlockStyle}"
+                                    Text="CURRENT CONTENT"
+                                    VerticalAlignment="Center" />
+                                <Border
+                                    x:Name="NfcStatusPill"
+                                    Padding="7,2"
+                                    CornerRadius="6"
+                                    Style="{StaticResource BadgeBorderStyle}"
+                                    Visibility="Collapsed">
+                                    <TextBlock
+                                        x:Name="NfcStatusPillText"
+                                        FontSize="11"
+                                        FontWeight="SemiBold" />
+                                </Border>
+                            </StackPanel>
+
                             <TextBlock
-                                x:Uid="NfcReadCardTitleText"
+                                x:Name="NfcHeroTitleText"
                                 Style="{StaticResource SectionTitleTextBlockStyle}"
-                                Text="Tag content" />
+                                Text="Built-in NFC tag"
+                                TextWrapping="WrapWholeWords" />
+
                             <TextBlock
-                                x:Name="NfcReadSummaryText"
-                                Style="{StaticResource CaptionTextBlockStyle}"
+                                x:Name="NfcHeroDescriptionText"
+                                Style="{StaticResource CardBodyTextBlockStyle}"
                                 TextWrapping="WrapWholeWords" />
                         </StackPanel>
 
                         <Button
                             x:Name="ReadNfcButton"
-                            Grid.Column="1"
+                            Grid.Column="2"
+                            VerticalAlignment="Top"
                             AutomationProperties.AutomationId="ReadNfcButton"
                             Click="OnReadTagClick"
-                            Style="{StaticResource AccentButtonStyle}"
-                            VerticalAlignment="Center">
+                            Style="{StaticResource SubtleButtonStyle}">
                             <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon FontFamily="Segoe Fluent Icons" FontSize="13" Glyph="&#xE8EC;" />
+                                <FontIcon FontFamily="Segoe Fluent Icons" FontSize="12" Glyph="&#xE72C;" />
                                 <TextBlock x:Uid="NfcReadButtonText" Text="Read tag" />
                             </StackPanel>
                         </Button>
                     </Grid>
 
+                    <!-- Parsed detail box (SSID / URL / Contact / Note preview) -->
                     <Border
-                        x:Name="NfcReadMetricsPanel"
-                        Padding="12,10"
+                        x:Name="NfcHeroDetailBorder"
+                        Padding="12,9"
                         Style="{StaticResource InsetPanelCardStyle}"
                         Visibility="Collapsed">
-                        <Grid ColumnSpacing="16">
+                        <StackPanel Spacing="2">
+                            <TextBlock
+                                x:Name="NfcHeroDetailPrimaryText"
+                                FontSize="13.5"
+                                FontWeight="SemiBold"
+                                IsTextSelectionEnabled="True"
+                                TextWrapping="WrapWholeWords" />
+                            <TextBlock
+                                x:Name="NfcHeroDetailSecondaryText"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                TextWrapping="WrapWholeWords"
+                                Visibility="Collapsed" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Factory backup assurance strip -->
+                    <Border Padding="0,8,0,0" Style="{StaticResource FlatPanelStyle}">
+                        <Grid ColumnSpacing="8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-
-                            <StackPanel Grid.Column="0" Spacing="2">
-                                <TextBlock x:Uid="NfcUsedBytesLabelText" Style="{StaticResource CaptionTextBlockStyle}" Text="Used space" />
-                                <TextBlock x:Name="NfcUsedBytesValueText" FontSize="14" FontWeight="SemiBold" />
-                            </StackPanel>
-
-                            <StackPanel Grid.Column="1" Spacing="2">
-                                <TextBlock x:Uid="NfcSha256LabelText" Style="{StaticResource CaptionTextBlockStyle}" Text="SHA-256" />
-                                <TextBlock
-                                    x:Name="NfcSha256ValueText"
-                                    FontFamily="Consolas"
-                                    FontSize="12.5"
-                                    IsTextSelectionEnabled="True"
-                                    TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
+                            <FontIcon
+                                x:Name="NfcAssuranceIcon"
+                                Grid.Column="0"
+                                VerticalAlignment="Center"
+                                FontFamily="Segoe Fluent Icons"
+                                FontSize="13"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Glyph="&#xE83D;" />
+                            <TextBlock
+                                x:Name="NfcAssuranceText"
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                TextWrapping="WrapWholeWords" />
                         </Grid>
                     </Border>
-
-                    <ItemsControl x:Name="NfcRecordsList" Visibility="Collapsed">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border
-                                    Margin="0,0,0,8"
-                                    Padding="12,10"
-                                    Style="{StaticResource InsetPanelCardStyle}">
-                                    <StackPanel Spacing="4">
-                                        <Grid ColumnSpacing="8">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <Border Style="{StaticResource BadgeBorderStyle}">
-                                                <TextBlock FontSize="11.5" FontWeight="SemiBold" Text="{Binding KindLabel}" />
-                                            </Border>
-                                            <TextBlock
-                                                Grid.Column="1"
-                                                VerticalAlignment="Center"
-                                                Style="{StaticResource CaptionTextBlockStyle}"
-                                                Text="{Binding TypeSummary}"
-                                                TextTrimming="CharacterEllipsis" />
-                                            <TextBlock
-                                                Grid.Column="2"
-                                                VerticalAlignment="Center"
-                                                Style="{StaticResource CaptionTextBlockStyle}"
-                                                Text="{Binding SizeLabel}" />
-                                        </Grid>
-
-                                        <TextBlock
-                                            IsTextSelectionEnabled="True"
-                                            Style="{StaticResource CardBodyTextBlockStyle}"
-                                            Text="{Binding PrimaryValue}"
-                                            TextWrapping="WrapWholeWords" />
-
-                                        <TextBlock
-                                            FontFamily="Consolas"
-                                            FontSize="11.5"
-                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                            Text="{Binding HexPreview}"
-                                            TextWrapping="Wrap"
-                                            Visibility="{Binding HexPreviewVisibility}" />
-                                    </StackPanel>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
                 </StackPanel>
             </Border>
 
-            <!-- Card 3: Write NDEF -->
-            <Border x:Name="NfcWriteCard" Style="{StaticResource PanelCardStyle}">
-                <StackPanel Spacing="12">
-                    <TextBlock
-                        x:Uid="NfcWriteCardTitleText"
-                        Style="{StaticResource SectionTitleTextBlockStyle}"
-                        Text="Write NDEF record" />
+            <!-- Card 2: Write Content (4 Practical Templates) -->
+            <Border x:Name="NfcWriteCard" Padding="16,14" Style="{StaticResource PanelCardStyle}">
+                <StackPanel Spacing="10">
+                    <StackPanel Spacing="2">
+                        <TextBlock
+                            x:Uid="NfcWriteSectionTitleText"
+                            Style="{StaticResource SectionTitleTextBlockStyle}"
+                            Text="Write content" />
+                        <TextBlock
+                            x:Uid="NfcWriteSectionSubtitleText"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="Choose a content type below, fill in the details, and write it to the touchpad NFC tag."
+                            TextWrapping="WrapWholeWords" />
+                    </StackPanel>
 
-                    <Grid ColumnSpacing="12">
+                    <!-- 4 Scenario Selector Tiles (4x1 wide / 2x2 compact) -->
+                    <Grid x:Name="NfcScenarioGrid" ColumnSpacing="10" RowSpacing="10">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="160" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
 
-                        <ComboBox
-                            x:Name="NfcWriteKindComboBox"
+                        <Button
+                            x:Name="ScenarioWifiButton"
+                            Grid.Row="0"
                             Grid.Column="0"
                             HorizontalAlignment="Stretch"
-                            SelectionChanged="OnWriteInputChanged">
-                            <ComboBoxItem x:Uid="NfcWriteKindTextItem" Content="Text" Tag="Text" />
-                            <ComboBoxItem x:Uid="NfcWriteKindUriItem" Content="URL / URI" Tag="Uri" />
-                        </ComboBox>
+                            VerticalAlignment="Stretch"
+                            HorizontalContentAlignment="Stretch"
+                            VerticalContentAlignment="Top"
+                            Padding="12,10"
+                            AutomationProperties.AutomationId="NfcScenarioWifiButton"
+                            Click="OnScenarioTileClick"
+                            CornerRadius="10"
+                            Style="{StaticResource SubtleButtonStyle}"
+                            Tag="Wifi">
+                            <StackPanel Spacing="6">
+                                <FontIcon
+                                    x:Name="ScenarioWifiIcon"
+                                    HorizontalAlignment="Left"
+                                    FontFamily="Segoe Fluent Icons"
+                                    FontSize="16"
+                                    Glyph="&#xE701;" />
+                                <StackPanel Spacing="2">
+                                    <TextBlock
+                                        x:Uid="NfcScenarioWifiTitleText"
+                                        Style="{StaticResource CardTitleTextBlockStyle}"
+                                        Text="Wi-Fi" />
+                                    <TextBlock
+                                        x:Uid="NfcScenarioWifiSubtitleText"
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Text="Tap to join Wi-Fi"
+                                        TextWrapping="WrapWholeWords" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Button>
 
-                        <TextBox
-                            x:Name="NfcWriteContentTextBox"
+                        <Button
+                            x:Name="ScenarioUrlButton"
+                            Grid.Row="0"
                             Grid.Column="1"
-                            TextChanged="OnWriteInputChanged" />
+                            HorizontalAlignment="Stretch"
+                            VerticalAlignment="Stretch"
+                            HorizontalContentAlignment="Stretch"
+                            VerticalContentAlignment="Top"
+                            Padding="12,10"
+                            AutomationProperties.AutomationId="NfcScenarioUrlButton"
+                            Click="OnScenarioTileClick"
+                            CornerRadius="10"
+                            Style="{StaticResource SubtleButtonStyle}"
+                            Tag="Url">
+                            <StackPanel Spacing="6">
+                                <FontIcon
+                                    x:Name="ScenarioUrlIcon"
+                                    HorizontalAlignment="Left"
+                                    FontFamily="Segoe Fluent Icons"
+                                    FontSize="16"
+                                    Glyph="&#xE774;" />
+                                <StackPanel Spacing="2">
+                                    <TextBlock
+                                        x:Uid="NfcScenarioUrlTitleText"
+                                        Style="{StaticResource CardTitleTextBlockStyle}"
+                                        Text="Website" />
+                                    <TextBlock
+                                        x:Uid="NfcScenarioUrlSubtitleText"
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Text="Tap to open a link"
+                                        TextWrapping="WrapWholeWords" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Button>
+
+                        <Button
+                            x:Name="ScenarioContactButton"
+                            Grid.Row="0"
+                            Grid.Column="2"
+                            HorizontalAlignment="Stretch"
+                            VerticalAlignment="Stretch"
+                            HorizontalContentAlignment="Stretch"
+                            VerticalContentAlignment="Top"
+                            Padding="12,10"
+                            AutomationProperties.AutomationId="NfcScenarioContactButton"
+                            Click="OnScenarioTileClick"
+                            CornerRadius="10"
+                            Style="{StaticResource SubtleButtonStyle}"
+                            Tag="Contact">
+                            <StackPanel Spacing="6">
+                                <FontIcon
+                                    x:Name="ScenarioContactIcon"
+                                    HorizontalAlignment="Left"
+                                    FontFamily="Segoe Fluent Icons"
+                                    FontSize="16"
+                                    Glyph="&#xE77B;" />
+                                <StackPanel Spacing="2">
+                                    <TextBlock
+                                        x:Uid="NfcScenarioContactTitleText"
+                                        Style="{StaticResource CardTitleTextBlockStyle}"
+                                        Text="Contact" />
+                                    <TextBlock
+                                        x:Uid="NfcScenarioContactSubtitleText"
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Text="Card, phone, or email"
+                                        TextWrapping="WrapWholeWords" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Button>
+
+                        <Button
+                            x:Name="ScenarioNoteButton"
+                            Grid.Row="0"
+                            Grid.Column="3"
+                            HorizontalAlignment="Stretch"
+                            VerticalAlignment="Stretch"
+                            HorizontalContentAlignment="Stretch"
+                            VerticalContentAlignment="Top"
+                            Padding="12,10"
+                            AutomationProperties.AutomationId="NfcScenarioNoteButton"
+                            Click="OnScenarioTileClick"
+                            CornerRadius="10"
+                            Style="{StaticResource SubtleButtonStyle}"
+                            Tag="Note">
+                            <StackPanel Spacing="6">
+                                <FontIcon
+                                    x:Name="ScenarioNoteIcon"
+                                    HorizontalAlignment="Left"
+                                    FontFamily="Segoe Fluent Icons"
+                                    FontSize="16"
+                                    Glyph="&#xE70B;" />
+                                <StackPanel Spacing="2">
+                                    <TextBlock
+                                        x:Uid="NfcScenarioNoteTitleText"
+                                        Style="{StaticResource CardTitleTextBlockStyle}"
+                                        Text="Text" />
+                                    <TextBlock
+                                        x:Uid="NfcScenarioNoteSubtitleText"
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Text="Show custom text"
+                                        TextWrapping="WrapWholeWords" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Button>
                     </Grid>
 
-                    <Grid ColumnSpacing="12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
+                    <!-- Dynamic Form Container -->
+                    <Border Padding="12,10" Style="{StaticResource InsetPanelCardStyle}">
+                        <StackPanel Spacing="8">
+                            <!-- Form 1: Wi-Fi -->
+                            <StackPanel x:Name="WifiFormPanel" Spacing="10">
+                                <Grid x:Name="WifiFormTopGrid" ColumnSpacing="12" RowSpacing="10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="180" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
 
-                        <TextBlock
-                            x:Name="NfcWriteByteCountText"
-                            VerticalAlignment="Center"
-                            Style="{StaticResource CaptionTextBlockStyle}" />
+                                    <StackPanel x:Name="WifiSsidField" Grid.Row="0" Grid.Column="0" Spacing="4">
+                                        <TextBlock
+                                            x:Uid="NfcWifiSsidLabelText"
+                                            Style="{StaticResource CaptionTextBlockStyle}"
+                                            Text="Network name (SSID)" />
+                                        <TextBox
+                                            x:Name="NfcWifiSsidTextBox"
+                                            x:Uid="NfcWifiSsidTextBox"
+                                            PlaceholderText="Home_5G"
+                                            TextChanged="OnFormInputChanged" />
+                                    </StackPanel>
+
+                                    <StackPanel x:Name="WifiAuthField" Grid.Row="0" Grid.Column="1" Spacing="4">
+                                        <TextBlock
+                                            x:Uid="NfcWifiAuthLabelText"
+                                            Style="{StaticResource CaptionTextBlockStyle}"
+                                            Text="Security" />
+                                        <ComboBox
+                                            x:Name="NfcWifiAuthComboBox"
+                                            HorizontalAlignment="Stretch"
+                                            SelectionChanged="OnWifiAuthSelectionChanged">
+                                            <ComboBoxItem x:Uid="NfcWifiAuthWpa2Item" Content="WPA / WPA2 / WPA3" Tag="Wpa2Wpa3" />
+                                            <ComboBoxItem x:Uid="NfcWifiAuthWpaItem" Content="WPA" Tag="Wpa" />
+                                            <ComboBoxItem x:Uid="NfcWifiAuthWepItem" Content="WEP" Tag="Wep" />
+                                            <ComboBoxItem x:Uid="NfcWifiAuthOpenItem" Content="None (Open)" Tag="Open" />
+                                        </ComboBox>
+                                    </StackPanel>
+                                </Grid>
+
+                                <StackPanel x:Name="WifiPasswordField" Spacing="4">
+                                    <TextBlock
+                                        x:Uid="NfcWifiPasswordLabelText"
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Text="Password" />
+                                    <PasswordBox
+                                        x:Name="NfcWifiPasswordBox"
+                                        x:Uid="NfcWifiPasswordBox"
+                                        PasswordChanged="OnFormInputChanged"
+                                        PasswordRevealMode="Peek"
+                                        PlaceholderText="Enter Wi-Fi password" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!-- Form 2: Website / URL -->
+                            <StackPanel x:Name="UrlFormPanel" Spacing="10" Visibility="Collapsed">
+                                <StackPanel Spacing="6">
+                                    <TextBlock
+                                        x:Uid="NfcUrlPresetsLabelText"
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Text="Quick prefixes" />
+                                    <Grid ColumnSpacing="8" RowSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Button
+                                            Grid.Column="0"
+                                            Padding="10,4"
+                                            Click="OnUrlPresetClick"
+                                            Content="https://"
+                                            Style="{StaticResource SubtleButtonStyle}"
+                                            Tag="https://" />
+                                        <Button
+                                            Grid.Column="1"
+                                            Padding="10,4"
+                                            Click="OnUrlPresetClick"
+                                            Content="GitHub"
+                                            Style="{StaticResource SubtleButtonStyle}"
+                                            Tag="https://github.com/" />
+                                        <Button
+                                            x:Uid="NfcUrlPresetSocialButton"
+                                            Grid.Column="2"
+                                            Padding="10,4"
+                                            Click="OnUrlPresetClick"
+                                            Content="Bilibili"
+                                            Style="{StaticResource SubtleButtonStyle}"
+                                            Tag="https://space.bilibili.com/" />
+                                        <Button
+                                            x:Uid="NfcUrlPresetDocsButton"
+                                            Grid.Column="3"
+                                            Padding="10,4"
+                                            Click="OnUrlPresetClick"
+                                            Content="Docs"
+                                            Style="{StaticResource SubtleButtonStyle}"
+                                            Tag="https://docs.qq.com/" />
+                                    </Grid>
+                                </StackPanel>
+
+                                <StackPanel Spacing="4">
+                                    <TextBlock
+                                        x:Uid="NfcUrlAddressLabelText"
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Text="Web address (https:// is added automatically)" />
+                                    <TextBox
+                                        x:Name="NfcUrlTextBox"
+                                        x:Uid="NfcUrlTextBox"
+                                        PlaceholderText="example.com"
+                                        TextChanged="OnFormInputChanged" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!-- Form 3: Contact (vCard / Phone / Email) -->
+                            <StackPanel x:Name="ContactFormPanel" Spacing="10" Visibility="Collapsed">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button
+                                        x:Name="ContactModeVCardButton"
+                                        x:Uid="NfcContactModeVCardButton"
+                                        Padding="10,5"
+                                        Click="OnContactModeClick"
+                                        Content="Contact card"
+                                        Style="{StaticResource SubtleButtonStyle}"
+                                        Tag="VCard" />
+                                    <Button
+                                        x:Name="ContactModeTelButton"
+                                        x:Uid="NfcContactModeTelButton"
+                                        Padding="10,5"
+                                        Click="OnContactModeClick"
+                                        Content="Phone"
+                                        Style="{StaticResource SubtleButtonStyle}"
+                                        Tag="Tel" />
+                                    <Button
+                                        x:Name="ContactModeMailButton"
+                                        x:Uid="NfcContactModeMailButton"
+                                        Padding="10,5"
+                                        Click="OnContactModeClick"
+                                        Content="Email"
+                                        Style="{StaticResource SubtleButtonStyle}"
+                                        Tag="Mailto" />
+                                </StackPanel>
+
+                                <!-- vCard 3.0 fields -->
+                                <Grid x:Name="ContactVCardGrid" ColumnSpacing="12" RowSpacing="10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+
+                                    <StackPanel x:Name="ContactNameField" Grid.Row="0" Grid.Column="0" Spacing="4">
+                                        <TextBlock x:Uid="NfcContactNameLabelText" Style="{StaticResource CaptionTextBlockStyle}" Text="Name" />
+                                        <TextBox x:Name="NfcContactNameTextBox" x:Uid="NfcContactNameTextBox" PlaceholderText="Your name" TextChanged="OnFormInputChanged" />
+                                    </StackPanel>
+
+                                    <StackPanel x:Name="ContactPhoneField" Grid.Row="0" Grid.Column="1" Spacing="4">
+                                        <TextBlock x:Uid="NfcContactPhoneLabelText" Style="{StaticResource CaptionTextBlockStyle}" Text="Phone" />
+                                        <TextBox x:Name="NfcContactPhoneTextBox" x:Uid="NfcContactPhoneTextBox" PlaceholderText="+86 138 0000 0000" TextChanged="OnFormInputChanged" />
+                                    </StackPanel>
+
+                                    <StackPanel x:Name="ContactEmailField" Grid.Row="1" Grid.Column="0" Spacing="4">
+                                        <TextBlock x:Uid="NfcContactEmailLabelText" Style="{StaticResource CaptionTextBlockStyle}" Text="Email" />
+                                        <TextBox x:Name="NfcContactEmailTextBox" x:Uid="NfcContactEmailTextBox" PlaceholderText="name@example.com" TextChanged="OnFormInputChanged" />
+                                    </StackPanel>
+
+                                    <StackPanel x:Name="ContactWebsiteField" Grid.Row="1" Grid.Column="1" Spacing="4">
+                                        <TextBlock x:Uid="NfcContactWebsiteLabelText" Style="{StaticResource CaptionTextBlockStyle}" Text="Website (optional)" />
+                                        <TextBox x:Name="NfcContactWebsiteTextBox" x:Uid="NfcContactWebsiteTextBox" PlaceholderText="example.com" TextChanged="OnFormInputChanged" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <!-- Phone-only field -->
+                                <StackPanel x:Name="ContactTelPanel" Spacing="4" Visibility="Collapsed">
+                                    <TextBlock x:Uid="NfcContactPhoneLabelText" Style="{StaticResource CaptionTextBlockStyle}" Text="Phone" />
+                                    <TextBox x:Name="NfcPhoneOnlyTextBox" x:Uid="NfcContactPhoneTextBox" PlaceholderText="+86 138 0000 0000" TextChanged="OnFormInputChanged" />
+                                </StackPanel>
+
+                                <!-- Email-only field -->
+                                <StackPanel x:Name="ContactMailPanel" Spacing="4" Visibility="Collapsed">
+                                    <TextBlock x:Uid="NfcContactEmailLabelText" Style="{StaticResource CaptionTextBlockStyle}" Text="Email" />
+                                    <TextBox x:Name="NfcEmailOnlyTextBox" x:Uid="NfcContactEmailTextBox" PlaceholderText="name@example.com" TextChanged="OnFormInputChanged" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!-- Form 4: Text -->
+                            <StackPanel x:Name="NoteFormPanel" Spacing="10" Visibility="Collapsed">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button
+                                        x:Uid="NfcNoteTemplateLostButton"
+                                        Padding="10,4"
+                                        Click="OnNoteTemplateClick"
+                                        Content="Lost &amp; found"
+                                        Style="{StaticResource SubtleButtonStyle}"
+                                        Tag="Lost" />
+                                    <Button
+                                        x:Uid="NfcNoteTemplateDeviceButton"
+                                        Padding="10,4"
+                                        Click="OnNoteTemplateClick"
+                                        Content="Device note"
+                                        Style="{StaticResource SubtleButtonStyle}"
+                                        Tag="Device" />
+                                </StackPanel>
+
+                                <StackPanel Spacing="4">
+                                    <TextBlock
+                                        x:Uid="NfcNoteContentLabelText"
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Text="Text content" />
+                                    <TextBox
+                                        x:Name="NfcNoteTextBox"
+                                        x:Uid="NfcNoteTextBox"
+                                        MinHeight="76"
+                                        MaxHeight="136"
+                                        AcceptsReturn="True"
+                                        PlaceholderText="Enter text to display when tapped"
+                                        ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                        TextChanged="OnFormInputChanged"
+                                        TextWrapping="Wrap" />
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Live Tap Behavior Preview -->
+                    <Border
+                        Padding="12,8"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{StaticResource SmallCardCornerRadius}">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <FontIcon
+                                Grid.Column="0"
+                                VerticalAlignment="Center"
+                                FontFamily="Segoe Fluent Icons"
+                                FontSize="15"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Glyph="&#xE8EA;" />
+
+                            <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                <TextBlock
+                                    x:Uid="NfcPreviewLabelText"
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Text="Tap preview" />
+                                <TextBlock
+                                    x:Name="NfcLivePreviewText"
+                                    FontSize="13"
+                                    TextWrapping="WrapWholeWords" />
+                            </StackPanel>
+
+                            <TextBlock
+                                x:Name="NfcWriteByteCountText"
+                                Grid.Column="2"
+                                VerticalAlignment="Center"
+                                Style="{StaticResource CaptionTextBlockStyle}" />
+                        </Grid>
+                    </Border>
+
+                    <!-- Action Bar: Write + Restore Factory Settings -->
+                    <Grid x:Name="NfcActionBarGrid" ColumnSpacing="10" RowSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
 
                         <Button
                             x:Name="WriteNfcButton"
-                            Grid.Column="1"
+                            Grid.Row="0"
+                            Grid.Column="0"
                             AutomationProperties.AutomationId="WriteNfcButton"
                             Click="OnWriteTagClick"
                             Style="{StaticResource AccentButtonStyle}">
@@ -244,52 +612,232 @@
                                 <TextBlock x:Uid="NfcWriteButtonText" Text="Write tag" />
                             </StackPanel>
                         </Button>
+
+                        <Button
+                            x:Name="RestoreFactoryNfcButton"
+                            Grid.Row="0"
+                            Grid.Column="1"
+                            AutomationProperties.AutomationId="RestoreFactoryNfcButton"
+                            Click="OnRestoreFactoryClick"
+                            Style="{StaticResource SubtleButtonStyle}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon FontFamily="Segoe Fluent Icons" FontSize="13" Glyph="&#xE777;" />
+                                <TextBlock x:Uid="NfcRestoreFactoryButtonText" Text="Restore factory settings" />
+                            </StackPanel>
+                        </Button>
                     </Grid>
                 </StackPanel>
             </Border>
 
-            <!-- Card 4: Backup & Restore -->
-            <Border x:Name="NfcBackupCard" Style="{StaticResource PanelCardStyle}">
-                <StackPanel Spacing="12">
-                    <StackPanel Spacing="2">
+            <!-- Card 3: Collapsed Advanced & Backup Options -->
+            <Expander
+                x:Name="NfcAdvancedExpander"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Stretch"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                CornerRadius="{StaticResource CardCornerRadius}"
+                IsExpanded="False">
+                <Expander.Header>
+                    <Grid ColumnSpacing="10" Padding="0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon
+                            Grid.Column="0"
+                            VerticalAlignment="Center"
+                            FontFamily="Segoe Fluent Icons"
+                            FontSize="15"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Glyph="&#xE90F;" />
+                        <StackPanel Grid.Column="1" Spacing="1">
+                            <TextBlock
+                                x:Uid="NfcAdvancedHeaderTitleText"
+                                Style="{StaticResource CardTitleTextBlockStyle}"
+                                Text="Advanced options &amp; backups" />
+                            <TextBlock
+                                x:Uid="NfcAdvancedHeaderSubtitleText"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Text="Hardware details, raw records, and 2044B image backups"
+                                TextWrapping="WrapWholeWords" />
+                        </StackPanel>
+                    </Grid>
+                </Expander.Header>
+
+                <StackPanel Spacing="14" Padding="2,4">
+                    <!-- Hardware & Driver Diagnostics -->
+                    <StackPanel Spacing="10">
+                        <Grid x:Name="NfcHardwareMetricsGrid" ColumnSpacing="16" RowSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <StackPanel x:Name="NfcHardwareCell" Grid.Row="0" Grid.Column="0" Spacing="2">
+                                <TextBlock x:Uid="NfcHardwareLabelText" Style="{StaticResource CaptionTextBlockStyle}" Text="Hardware (NTAG5332)" />
+                                <TextBlock x:Name="NfcHardwareValueText" FontSize="13.5" FontWeight="SemiBold" Text="--" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+
+                            <StackPanel x:Name="NfcDriverCell" Grid.Row="0" Grid.Column="1" Spacing="2">
+                                <TextBlock x:Uid="NfcDriverLabelText" Style="{StaticResource CaptionTextBlockStyle}" Text="Driver (NTAG5Driver)" />
+                                <TextBlock x:Name="NfcDriverValueText" FontSize="13.5" FontWeight="SemiBold" Text="--" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+
+                            <StackPanel x:Name="NfcMappingCell" Grid.Row="0" Grid.Column="2" Spacing="2">
+                                <TextBlock x:Uid="NfcMappingLabelText" Style="{StaticResource CaptionTextBlockStyle}" Text="Memory mapping" />
+                                <TextBlock x:Name="NfcMappingValueText" FontSize="13.5" FontWeight="SemiBold" Text="--" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Grid>
+
                         <TextBlock
-                            x:Uid="NfcBackupCardTitleText"
-                            Style="{StaticResource SectionTitleTextBlockStyle}"
-                            Text="Backup and restore" />
-                        <TextBlock
-                            x:Name="NfcBackupStatusText"
+                            x:Uid="NfcSafetyNoticeText"
                             Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="RF read-only flags only affect wireless NFC readers. Over I2C, Meow Box strictly reads and writes user EEPROM 0x0000-0x01FE (2044 B) and never touches configuration, lock, or password blocks."
                             TextWrapping="WrapWholeWords" />
                     </StackPanel>
 
-                    <StackPanel Orientation="Horizontal" Spacing="10">
-                        <Button
-                            x:Name="ExportNfcImageButton"
-                            x:Uid="NfcExportButton"
-                            Click="OnExportImageClick"
-                            Content="Export 2044B image"
-                            Style="{StaticResource SubtleButtonStyle}" />
-                        <Button
-                            x:Name="ImportNfcImageButton"
-                            x:Uid="NfcImportButton"
-                            Click="OnImportImageClick"
-                            Content="Import &amp; restore"
-                            Style="{StaticResource SubtleButtonStyle}" />
-                        <Button
-                            x:Name="RestoreFactoryNfcButton"
-                            x:Uid="NfcRestoreFactoryButton"
-                            Click="OnRestoreFactoryClick"
-                            Content="Restore original backup"
-                            Style="{StaticResource DangerButtonStyle}" />
-                        <Button
-                            x:Name="OpenNfcBackupFolderButton"
-                            x:Uid="NfcOpenBackupFolderButton"
-                            Click="OnOpenBackupFolderClick"
-                            Content="Backup folder"
-                            Style="{StaticResource SubtleButtonStyle}" />
-                    </StackPanel>
+                    <!-- Raw Metrics & NDEF Records -->
+                    <Border
+                        x:Name="NfcAdvancedRawSection"
+                        Padding="0,12,0,0"
+                        Style="{StaticResource FlatPanelStyle}"
+                        Visibility="Collapsed">
+                        <StackPanel Spacing="10">
+                            <Border
+                                x:Name="NfcReadMetricsPanel"
+                                Padding="12,10"
+                                Style="{StaticResource InsetPanelCardStyle}"
+                                Visibility="Collapsed">
+                                <Grid ColumnSpacing="16">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock x:Uid="NfcUsedBytesLabelText" Style="{StaticResource CaptionTextBlockStyle}" Text="Used space" />
+                                        <TextBlock x:Name="NfcUsedBytesValueText" FontSize="13.5" FontWeight="SemiBold" />
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="1" Spacing="2">
+                                        <TextBlock x:Uid="NfcSha256LabelText" Style="{StaticResource CaptionTextBlockStyle}" Text="SHA-256" />
+                                        <TextBlock
+                                            x:Name="NfcSha256ValueText"
+                                            FontFamily="Consolas"
+                                            FontSize="12"
+                                            IsTextSelectionEnabled="True"
+                                            TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <ItemsControl x:Name="NfcRecordsList" Visibility="Collapsed">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border
+                                            Margin="0,0,0,8"
+                                            Padding="12,10"
+                                            Style="{StaticResource InsetPanelCardStyle}">
+                                            <StackPanel Spacing="4">
+                                                <Grid ColumnSpacing="8">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Border Style="{StaticResource BadgeBorderStyle}">
+                                                        <TextBlock FontSize="11.5" FontWeight="SemiBold" Text="{Binding KindLabel}" />
+                                                    </Border>
+                                                    <TextBlock
+                                                        Grid.Column="1"
+                                                        VerticalAlignment="Center"
+                                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                                        Text="{Binding TypeSummary}"
+                                                        TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock
+                                                        Grid.Column="2"
+                                                        VerticalAlignment="Center"
+                                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                                        Text="{Binding SizeLabel}" />
+                                                </Grid>
+
+                                                <TextBlock
+                                                    IsTextSelectionEnabled="True"
+                                                    Style="{StaticResource CardBodyTextBlockStyle}"
+                                                    Text="{Binding PrimaryValue}"
+                                                    TextWrapping="WrapWholeWords" />
+
+                                                <TextBlock
+                                                    FontFamily="Consolas"
+                                                    FontSize="11.5"
+                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                    Text="{Binding HexPreview}"
+                                                    TextWrapping="Wrap"
+                                                    Visibility="{Binding HexPreviewVisibility}" />
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Image Export / Import / Backup Folder -->
+                    <Border Padding="0,12,0,0" Style="{StaticResource FlatPanelStyle}">
+                        <StackPanel Spacing="10">
+                            <TextBlock
+                                x:Name="NfcBackupStatusText"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                TextWrapping="WrapWholeWords" />
+
+                            <Grid x:Name="NfcBackupActionsGrid" ColumnSpacing="8" RowSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <Button
+                                    x:Name="ExportNfcImageButton"
+                                    x:Uid="NfcExportButton"
+                                    Grid.Row="0"
+                                    Grid.Column="0"
+                                    Click="OnExportImageClick"
+                                    Content="Export 2044B image"
+                                    Style="{StaticResource SubtleButtonStyle}" />
+                                <Button
+                                    x:Name="ImportNfcImageButton"
+                                    x:Uid="NfcImportButton"
+                                    Grid.Row="0"
+                                    Grid.Column="1"
+                                    Click="OnImportImageClick"
+                                    Content="Import &amp; restore"
+                                    Style="{StaticResource SubtleButtonStyle}" />
+                                <Button
+                                    x:Name="OpenNfcBackupFolderButton"
+                                    x:Uid="NfcOpenBackupFolderButton"
+                                    Grid.Row="0"
+                                    Grid.Column="2"
+                                    Click="OnOpenBackupFolderClick"
+                                    Content="Backup folder"
+                                    Style="{StaticResource SubtleButtonStyle}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
-            </Border>
+            </Expander>
         </StackPanel>
     </ScrollViewer>
 </Page>
