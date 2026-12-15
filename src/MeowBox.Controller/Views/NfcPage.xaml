@@ -119,14 +119,14 @@
                         <TextBlock x:Name="Validation" Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap"
                                    Foreground="{ThemeResource SystemFillColorCriticalBrush}" Visibility="Collapsed" />
                     </Grid>
+
+                    <InfoBar
+                        x:Uid="NfcCompatibilityInfoBar"
+                        IsClosable="False"
+                        IsOpen="True"
+                        Severity="Informational" />
                 </StackPanel>
             </Border>
-
-            <InfoBar
-                x:Uid="NfcCompatibilityInfoBar"
-                IsClosable="False"
-                IsOpen="True"
-                Severity="Informational" />
         </StackPanel>
     </ScrollViewer>
 </Page>
