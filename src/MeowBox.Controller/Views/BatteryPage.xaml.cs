@@ -4,10 +4,12 @@ using System.Globalization;
 using System.Numerics;
 using Microsoft.UI;
 using Microsoft.UI.Dispatching;
+using Microsoft.UI.Input;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
@@ -572,11 +574,11 @@ public sealed partial class BatteryPage : Page
                 var connector = new FontIcon
                 {
                     FontFamily = new FontFamily("Segoe Fluent Icons"),
-                    Glyph = "\uE72A",
-                    FontSize = 11,
+                    Glyph = "\uE76C",
+                    FontSize = 10.5,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(2, 0, 2, 0),
+                    Margin = new Thickness(6, 0, 6, 0),
                     IsHitTestVisible = false
                 };
                 Grid.SetColumn(connector, (i * 2) + 1);
@@ -622,7 +624,27 @@ public sealed partial class BatteryPage : Page
         var arrowBrush = ThemeResourceHelper.GetBrush(theme, "AppCycleConnectorColor");
         for (var i = 0; i < _cycleConnectorIcons.Count; i++)
         {
-            _cycleConnectorIcons[i].Foreground = arrowBrush;
+            var connector = _cycleConnectorIcons[i];
+            connector.Foreground = arrowBrush;
+            var targetConnectorOpacity = (i + 1 < count && items[i + 1].IsIncluded) ? 0.92 : 0.28;
+            if (animateChanges && Math.Abs(connector.Opacity - targetConnectorOpacity) > 0.01)
+            {
+                var connectorStoryboard = new Storyboard();
+                var opacityAnim = new DoubleAnimation
+                {
+                    To = targetConnectorOpacity,
+                    Duration = new Duration(TimeSpan.FromMilliseconds(180)),
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                };
+                Storyboard.SetTarget(opacityAnim, connector);
+                Storyboard.SetTargetProperty(opacityAnim, nameof(UIElement.Opacity));
+                connectorStoryboard.Children.Add(opacityAnim);
+                connectorStoryboard.Begin();
+            }
+            else
+            {
+                connector.Opacity = targetConnectorOpacity;
+            }
         }
 
         _isSyncingCycleCards = true;
@@ -654,24 +676,29 @@ public sealed partial class BatteryPage : Page
 
     private CycleModeCardSlot CreateCycleModeCardSlot(PerformanceCycleModeItemViewModel item)
     {
+        var isFixedEnd = string.Equals(item.Key, BatteryControlCatalog.Battery, StringComparison.OrdinalIgnoreCase);
+
         // UpdateCycleCardSlot applies the current theme before the card is shown.
         var cardBgBrush = new SolidColorBrush();
         var cardBorderBrush = new SolidColorBrush();
+        var checkCircleFillBrush = new SolidColorBrush();
+        var checkCircleStrokeBrush = new SolidColorBrush();
+        var checkMarkBrush = new SolidColorBrush();
         var labelBrush = new SolidColorBrush();
         var badgeBgBrush = new SolidColorBrush();
+        var badgeBorderBrush = new SolidColorBrush();
         var badgeFgBrush = new SolidColorBrush();
         var moveButtonFgBrush = new SolidColorBrush();
 
         var card = new Border
         {
             Tag = item.Key,
-            MinHeight = 42,
-            Padding = new Thickness(6, 5, 4, 5),
+            Height = 44,
+            Padding = new Thickness(0),
             CornerRadius = new CornerRadius(8),
             BorderThickness = new Thickness(1),
             Background = cardBgBrush,
             BorderBrush = cardBorderBrush,
-            Opacity = item.IsIncluded ? 1.0 : 0.78,
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
         ElementCompositionPreview.SetIsTranslationEnabled(card, true);
@@ -679,49 +706,52 @@ public sealed partial class BatteryPage : Page
 
         var layout = new Grid
         {
-            ColumnSpacing = 3,
-            VerticalAlignment = VerticalAlignment.Center
+            VerticalAlignment = VerticalAlignment.Stretch
         };
-        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var checkBox = new CheckBox
+        var checkIndicator = new Grid
         {
-            Tag = item.Key,
-            IsChecked = item.IsIncluded,
-            IsEnabled = item.CanChangeInclusion,
-            MinWidth = 0,
-            MinHeight = 0,
-            Padding = new Thickness(0),
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        AutomationProperties.SetAutomationId(checkBox, "PerformanceCycleCheckBox_" + item.Key);
-        AutomationProperties.SetName(checkBox, item.Label);
-        checkBox.Checked += OnCycleCheckBoxChanged;
-        checkBox.Unchecked += OnCycleCheckBoxChanged;
-        Grid.SetColumn(checkBox, 0);
-        layout.Children.Add(checkBox);
-
-        var centerContent = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 3,
+            Width = 16,
+            Height = 16,
             VerticalAlignment = VerticalAlignment.Center,
             IsHitTestVisible = false
         };
 
+        var checkCircle = new Ellipse
+        {
+            Width = 16,
+            Height = 16,
+            Fill = checkCircleFillBrush,
+            Stroke = checkCircleStrokeBrush,
+            StrokeThickness = 1.25
+        };
+        checkIndicator.Children.Add(checkCircle);
+
+        var checkMarkPath = new ShapePath
+        {
+            Data = CreateCheckMarkGeometry(),
+            Stroke = checkMarkBrush,
+            StrokeThickness = 1.65,
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round,
+            StrokeLineJoin = PenLineJoin.Round,
+            Opacity = item.IsIncluded ? 1.0 : 0.0,
+            IsHitTestVisible = false
+        };
+        checkIndicator.Children.Add(checkMarkPath);
+
         var modeLabel = new TextBlock
         {
             Text = item.Label,
-            FontSize = 13,
+            FontSize = 13.5,
             FontWeight = item.IsIncluded ? FontWeights.SemiBold : FontWeights.Normal,
             Foreground = labelBrush,
             MaxLines = 1,
             TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center
         };
-        centerContent.Children.Add(modeLabel);
 
         var defaultBadgeText = new TextBlock
         {
@@ -734,32 +764,76 @@ public sealed partial class BatteryPage : Page
 
         var defaultBadge = new Border
         {
-            Padding = new Thickness(4, 1, 4, 1),
-            CornerRadius = new CornerRadius(4),
+            Margin = new Thickness(7, 0, 0, 0),
+            Padding = new Thickness(6, 1, 6, 2),
+            CornerRadius = new CornerRadius(5),
+            BorderThickness = new Thickness(1),
             Background = badgeBgBrush,
+            BorderBrush = badgeBorderBrush,
             VerticalAlignment = VerticalAlignment.Center,
             Visibility = Visibility.Collapsed,
             Opacity = 0,
             Child = defaultBadgeText
         };
-        centerContent.Children.Add(defaultBadge);
 
-        var center = new Viewbox { Child = centerContent, MaxHeight = 20, HorizontalAlignment = HorizontalAlignment.Center };
-        Grid.SetColumn(center, 1);
-        layout.Children.Add(center);
+        var labelRow = new Grid
+        {
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        labelRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        labelRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(modeLabel, 0);
+        Grid.SetColumn(defaultBadge, 1);
+        labelRow.Children.Add(modeLabel);
+        labelRow.Children.Add(defaultBadge);
+
+        var toggleContent = new Grid
+        {
+            ColumnSpacing = 10,
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+        toggleContent.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        toggleContent.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        Grid.SetColumn(checkIndicator, 0);
+        Grid.SetColumn(labelRow, 1);
+        toggleContent.Children.Add(checkIndicator);
+        toggleContent.Children.Add(labelRow);
+
+        var toggleButton = new CycleToggleButton
+        {
+            Tag = item.Key,
+            Style = (Style)Resources["CycleToggleAreaButtonStyle"],
+            Padding = isFixedEnd ? new Thickness(13, 0, 13, 0) : new Thickness(13, 0, 6, 0),
+            CornerRadius = isFixedEnd ? new CornerRadius(7) : new CornerRadius(7, 0, 0, 7),
+            IsChecked = item.IsIncluded,
+            IsEnabled = item.CanChangeInclusion,
+            Content = toggleContent
+        };
+        toggleButton.SetInteractiveCursor(item.CanChangeInclusion);
+        AutomationProperties.SetAutomationId(toggleButton, "PerformanceCycleCheckBox_" + item.Key);
+        AutomationProperties.SetName(toggleButton, item.Label);
+        toggleButton.Click += OnCycleToggleClick;
+        Grid.SetColumn(toggleButton, 0);
+        layout.Children.Add(toggleButton);
 
         var moveButtonsPanel = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 2,
-            VerticalAlignment = VerticalAlignment.Center
+            Spacing = 1,
+            Margin = new Thickness(0, 0, 6, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Visibility = isFixedEnd ? Visibility.Collapsed : Visibility.Visible
         };
 
+        var moveButtonStyle = (Style)Resources["CycleMoveIconButtonStyle"];
         var moveLeftButton = CreateCycleMoveButton(
             item.Key,
             "\uE76B",
             ResourceStringService.GetString("Battery.Cycle.MoveLeftTooltip", "Move earlier"),
             "PerformanceCycleMoveLeft_" + item.Key,
+            moveButtonStyle,
             moveButtonFgBrush,
             item.CanMoveUp,
             OnCycleMoveLeftClick);
@@ -769,6 +843,7 @@ public sealed partial class BatteryPage : Page
             "\uE76C",
             ResourceStringService.GetString("Battery.Cycle.MoveRightTooltip", "Move later"),
             "PerformanceCycleMoveRight_" + item.Key,
+            moveButtonStyle,
             moveButtonFgBrush,
             item.CanMoveDown,
             OnCycleMoveRightClick);
@@ -776,26 +851,211 @@ public sealed partial class BatteryPage : Page
         moveButtonsPanel.Children.Add(moveLeftButton);
         moveButtonsPanel.Children.Add(moveRightButton);
 
-        Grid.SetColumn(moveButtonsPanel, 2);
+        Grid.SetColumn(moveButtonsPanel, 1);
         layout.Children.Add(moveButtonsPanel);
 
         card.Child = layout;
 
-        return new CycleModeCardSlot(
+        var slot = new CycleModeCardSlot(
             item.Key,
             card,
             cardBgBrush,
             cardBorderBrush,
+            checkCircleFillBrush,
+            checkCircleStrokeBrush,
+            checkMarkBrush,
             labelBrush,
             badgeBgBrush,
+            badgeBorderBrush,
             badgeFgBrush,
             moveButtonFgBrush,
-            checkBox,
+            toggleButton,
+            checkMarkPath,
             modeLabel,
             defaultBadge,
             defaultBadgeText,
             moveLeftButton,
             moveRightButton);
+
+        toggleButton.PointerEntered += (_, _) =>
+        {
+            if (slot.ToggleButton.IsEnabled)
+            {
+                slot.IsToggleHovered = true;
+                ApplyCycleCardInteractiveVisuals(slot);
+            }
+        };
+        toggleButton.PointerExited += (_, _) =>
+        {
+            if (slot.IsToggleHovered || slot.IsTogglePressed)
+            {
+                slot.IsToggleHovered = false;
+                slot.IsTogglePressed = false;
+                ApplyCycleCardInteractiveVisuals(slot);
+            }
+        };
+        toggleButton.PointerPressed += (_, _) =>
+        {
+            if (slot.ToggleButton.IsEnabled)
+            {
+                slot.IsTogglePressed = true;
+                ApplyCycleCardInteractiveVisuals(slot);
+            }
+        };
+        toggleButton.PointerReleased += (_, _) =>
+        {
+            if (slot.IsTogglePressed)
+            {
+                slot.IsTogglePressed = false;
+                ApplyCycleCardInteractiveVisuals(slot);
+            }
+        };
+        toggleButton.PointerCanceled += (_, _) =>
+        {
+            if (slot.IsTogglePressed || slot.IsToggleHovered)
+            {
+                slot.IsTogglePressed = false;
+                slot.IsToggleHovered = false;
+                ApplyCycleCardInteractiveVisuals(slot);
+            }
+        };
+        toggleButton.PointerCaptureLost += (_, _) =>
+        {
+            if (slot.IsTogglePressed)
+            {
+                slot.IsTogglePressed = false;
+                ApplyCycleCardInteractiveVisuals(slot);
+            }
+        };
+
+        return slot;
+    }
+
+    private static PathGeometry CreateCheckMarkGeometry()
+    {
+        var figure = new PathFigure
+        {
+            StartPoint = new Point(4.4, 8.2),
+            IsClosed = false,
+            IsFilled = false
+        };
+        figure.Segments.Add(new LineSegment { Point = new Point(6.9, 10.7) });
+        figure.Segments.Add(new LineSegment { Point = new Point(11.6, 5.4) });
+
+        var geometry = new PathGeometry();
+        geometry.Figures.Add(figure);
+        return geometry;
+    }
+
+    private static (
+        Windows.UI.Color CardBg,
+        Windows.UI.Color CardBorder,
+        Windows.UI.Color CircleFill,
+        Windows.UI.Color CircleStroke,
+        Windows.UI.Color LabelColor) ResolveCycleCardColors(
+        ElementTheme theme,
+        bool included,
+        bool hovered,
+        bool pressed)
+    {
+        var dark = theme == ElementTheme.Dark;
+        var primary = ThemeResourceHelper.GetColor(theme, "AppTextPrimaryColor");
+        var secondary = ThemeResourceHelper.GetColor(theme, "AppTextSecondaryColor");
+        var accent = ThemeResourceHelper.GetColor(theme, "SystemAccentColor");
+
+        Windows.UI.Color cardBg;
+        Windows.UI.Color cardBorder;
+        if (dark)
+        {
+            if (included)
+            {
+                var subtleHover = ThemeResourceHelper.GetColor(theme, "AppSubtleBackgroundPointerOverColor");
+                var subtlePressed = ThemeResourceHelper.GetColor(theme, "AppSubtleBackgroundPressedColor");
+                cardBg = pressed
+                    ? subtlePressed
+                    : hovered
+                        ? ThemeResourceHelper.WithAlpha(subtleHover, 0x9E)
+                        : ThemeResourceHelper.WithAlpha(subtleHover, 0x7A);
+                cardBorder = hovered
+                    ? ThemeResourceHelper.GetColor(theme, "AppStrokePointerOverColor")
+                    : ThemeResourceHelper.GetColor(theme, "AppCycleCardBorderColor");
+            }
+            else
+            {
+                var subtle = ThemeResourceHelper.GetColor(theme, "AppSubtleBackgroundColor");
+                var stroke = ThemeResourceHelper.GetColor(theme, "AppStrokeColor");
+                cardBg = pressed
+                    ? ThemeResourceHelper.WithAlpha(subtle, 0x3D)
+                    : hovered
+                        ? ThemeResourceHelper.WithAlpha(subtle, 0x4E)
+                        : ThemeResourceHelper.WithAlpha(subtle, 0x2B);
+                cardBorder = hovered
+                    ? ThemeResourceHelper.WithAlpha(stroke, 0x30)
+                    : ThemeResourceHelper.WithAlpha(stroke, 0x1A);
+            }
+        }
+        else
+        {
+            if (included)
+            {
+                var white = ThemeResourceHelper.GetColor(theme, "AppBackgroundColor");
+                cardBg = pressed
+                    ? ThemeResourceHelper.GetColor(theme, "AppButtonBackgroundColor")
+                    : hovered
+                        ? white
+                        : ThemeResourceHelper.WithAlpha(white, 0xEA);
+                cardBorder = hovered
+                    ? ThemeResourceHelper.GetColor(theme, "AppStrokePointerOverColor")
+                    : ThemeResourceHelper.GetColor(theme, "AppCycleCardBorderColor");
+            }
+            else
+            {
+                var subtle = ThemeResourceHelper.GetColor(theme, "AppSubtleBackgroundColor");
+                var stroke = ThemeResourceHelper.GetColor(theme, "AppStrokeColor");
+                cardBg = pressed
+                    ? ThemeResourceHelper.GetColor(theme, "AppSubtleBackgroundPressedColor")
+                    : hovered
+                        ? ThemeResourceHelper.WithAlpha(subtle, 0xB8)
+                        : ThemeResourceHelper.WithAlpha(subtle, 0x6E);
+                cardBorder = hovered
+                    ? ThemeResourceHelper.GetColor(theme, "AppCycleCardBorderColor")
+                    : ThemeResourceHelper.WithAlpha(stroke, 0xAD);
+            }
+        }
+
+        var circleFill = included ? accent : Colors.Transparent;
+        var circleStroke = included
+            ? accent
+            : hovered
+                ? ThemeResourceHelper.WithAlpha(secondary, 0xCC)
+                : ThemeResourceHelper.WithAlpha(secondary, dark ? (byte)0x72 : (byte)0x7A);
+        var labelColor = included
+            ? primary
+            : ThemeResourceHelper.WithAlpha(secondary, 0xBA);
+
+        return (cardBg, cardBorder, circleFill, circleStroke, labelColor);
+    }
+
+    private void ApplyCycleCardInteractiveVisuals(CycleModeCardSlot slot)
+    {
+        if (!slot.HasInitializedVisuals)
+        {
+            return;
+        }
+
+        var theme = slot.LastDark ? ElementTheme.Dark : ElementTheme.Light;
+        var colors = ResolveCycleCardColors(
+            theme,
+            slot.LastIncluded,
+            slot.IsToggleHovered && slot.ToggleButton.IsEnabled,
+            slot.IsTogglePressed && slot.ToggleButton.IsEnabled);
+
+        slot.ActiveStateStoryboard?.Stop();
+        slot.ActiveStateStoryboard = null;
+        slot.CardBackgroundBrush.Color = colors.CardBg;
+        slot.CardBorderBrush.Color = colors.CardBorder;
+        slot.CheckCircleFillBrush.Color = colors.CircleFill;
+        slot.CheckCircleStrokeBrush.Color = colors.CircleStroke;
     }
 
     private void UpdateCycleCardSlot(
@@ -806,40 +1066,55 @@ public sealed partial class BatteryPage : Page
         bool animate)
     {
         var theme = dark ? ElementTheme.Dark : ElementTheme.Light;
-        var primary = ThemeResourceHelper.GetColor(theme, "AppTextPrimaryColor");
         var secondary = ThemeResourceHelper.GetColor(theme, "AppTextSecondaryColor");
-        var targetBg = ThemeResourceHelper.GetColor(theme, "AppCycleCardBackgroundColor");
-        var targetBorder = ThemeResourceHelper.GetColor(theme, "AppCycleCardBorderColor");
-        var targetOpacity = item.IsIncluded ? 1.0 : 0.78;
-        var targetLabelColor = item.IsIncluded ? primary : secondary;
 
-        // Only mutate properties that actually changed so untouched cards never flicker!
-        if (slot.IncludeCheckBox.IsChecked != item.IsIncluded)
+        if (!item.CanChangeInclusion)
         {
-            slot.IncludeCheckBox.IsChecked = item.IsIncluded;
+            slot.IsToggleHovered = false;
+            slot.IsTogglePressed = false;
         }
 
-        if (slot.IncludeCheckBox.IsEnabled != item.CanChangeInclusion)
+        var colors = ResolveCycleCardColors(
+            theme,
+            item.IsIncluded,
+            slot.IsToggleHovered && item.CanChangeInclusion,
+            slot.IsTogglePressed && item.CanChangeInclusion);
+
+        // Only mutate properties that actually changed so untouched cards never flicker!
+        if (slot.ToggleButton.IsChecked != item.IsIncluded)
         {
-            slot.IncludeCheckBox.IsEnabled = item.CanChangeInclusion;
-            ToolTipService.SetToolTip(
-                slot.IncludeCheckBox,
-                item.CanChangeInclusion
-                    ? null
-                    : ResourceStringService.GetString("Battery.Cycle.KeepOneTooltip", "At least one mode must remain enabled"));
+            slot.ToggleButton.IsChecked = item.IsIncluded;
+        }
+
+        if (slot.ToggleButton.IsEnabled != item.CanChangeInclusion || !slot.HasInitializedVisuals)
+        {
+            slot.ToggleButton.IsEnabled = item.CanChangeInclusion;
+            slot.ToggleButton.SetInteractiveCursor(item.CanChangeInclusion);
+            var lockTip = item.CanChangeInclusion
+                ? null
+                : ResourceStringService.GetString("Battery.Cycle.KeepOneTooltip", "At least one mode must remain enabled");
+            ToolTipService.SetToolTip(slot.Card, lockTip);
+            AutomationProperties.SetHelpText(slot.ToggleButton, lockTip ?? string.Empty);
         }
 
         slot.ModeLabel.Text = item.Label;
+        AutomationProperties.SetName(slot.ToggleButton, item.Label);
         slot.ModeLabel.FontWeight = item.IsIncluded ? FontWeights.SemiBold : FontWeights.Normal;
+        slot.CheckMarkBrush.Color = ThemeResourceHelper.GetColor(theme, "AppTextOnAccentPrimaryColor");
+
         slot.DefaultBadgeText.Text = ResourceStringService.GetString("Battery.Cycle.DefaultBadge", "Default");
-        slot.BadgeBgBrush.Color = ThemeResourceHelper.GetColor(theme, "AppCycleDefaultBadgeBackgroundColor");
-        slot.BadgeFgBrush.Color = primary;
-        slot.MoveButtonFgBrush.Color = secondary;
+        slot.BadgeBgBrush.Color = ThemeResourceHelper.GetColor(theme, "AppAccentTintSubtleColor");
+        slot.BadgeBorderBrush.Color = ThemeResourceHelper.GetColor(theme, "AppAccentBorderSubtleColor");
+        slot.BadgeFgBrush.Color = ThemeResourceHelper.GetColor(theme, "AppAccentTextColor");
+
+        slot.MoveButtonFgBrush.Color = item.IsIncluded
+            ? ThemeResourceHelper.WithAlpha(secondary, dark ? (byte)0xB8 : (byte)0xC8)
+            : ThemeResourceHelper.WithAlpha(secondary, dark ? (byte)0x8C : (byte)0x94);
 
         slot.MoveLeftButton.IsEnabled = item.CanMoveUp;
-        slot.MoveLeftButton.Opacity = item.CanMoveUp ? 1.0 : 0.28;
+        slot.MoveLeftButton.SetInteractiveCursor(item.CanMoveUp);
         slot.MoveRightButton.IsEnabled = item.CanMoveDown;
-        slot.MoveRightButton.Opacity = item.CanMoveDown ? 1.0 : 0.28;
+        slot.MoveRightButton.SetInteractiveCursor(item.CanMoveDown);
 
         var visualStateChanged = !slot.HasInitializedVisuals ||
             slot.LastIncluded != item.IsIncluded ||
@@ -862,31 +1137,36 @@ public sealed partial class BatteryPage : Page
 
         if (!shouldAnimate)
         {
-            slot.Card.Opacity = targetOpacity;
-            slot.CardBackgroundBrush.Color = targetBg;
-            slot.CardBorderBrush.Color = targetBorder;
-            slot.LabelBrush.Color = targetLabelColor;
+            slot.CardBackgroundBrush.Color = colors.CardBg;
+            slot.CardBorderBrush.Color = colors.CardBorder;
+            slot.CheckCircleFillBrush.Color = colors.CircleFill;
+            slot.CheckCircleStrokeBrush.Color = colors.CircleStroke;
+            slot.CheckMarkPath.Opacity = item.IsIncluded ? 1.0 : 0.0;
+            slot.LabelBrush.Color = colors.LabelColor;
             slot.DefaultBadge.Visibility = isDefault ? Visibility.Visible : Visibility.Collapsed;
             slot.DefaultBadge.Opacity = isDefault ? 1.0 : 0.0;
             return;
         }
 
-        // The neutral surface and border only change with the theme.
-        var duration = new Duration(TimeSpan.FromMilliseconds(200));
+        var duration = new Duration(TimeSpan.FromMilliseconds(180));
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
         var storyboard = new Storyboard();
 
-        var opacityAnim = new DoubleAnimation
+        AddColorAnimation(storyboard, slot.CardBackgroundBrush, colors.CardBg, duration, ease);
+        AddColorAnimation(storyboard, slot.CardBorderBrush, colors.CardBorder, duration, ease);
+        AddColorAnimation(storyboard, slot.CheckCircleFillBrush, colors.CircleFill, duration, ease);
+        AddColorAnimation(storyboard, slot.CheckCircleStrokeBrush, colors.CircleStroke, duration, ease);
+        AddColorAnimation(storyboard, slot.LabelBrush, colors.LabelColor, duration, ease);
+
+        var checkOpacityAnim = new DoubleAnimation
         {
-            To = targetOpacity,
+            To = item.IsIncluded ? 1.0 : 0.0,
             Duration = duration,
             EasingFunction = ease
         };
-        Storyboard.SetTarget(opacityAnim, slot.Card);
-        Storyboard.SetTargetProperty(opacityAnim, nameof(UIElement.Opacity));
-        storyboard.Children.Add(opacityAnim);
-
-        AddColorAnimation(storyboard, slot.LabelBrush, targetLabelColor, duration, ease);
+        Storyboard.SetTarget(checkOpacityAnim, slot.CheckMarkPath);
+        Storyboard.SetTargetProperty(checkOpacityAnim, nameof(UIElement.Opacity));
+        storyboard.Children.Add(checkOpacityAnim);
 
         if (isDefault)
         {
@@ -906,7 +1186,7 @@ public sealed partial class BatteryPage : Page
             var badgeOut = new DoubleAnimation
             {
                 To = 0.0,
-                Duration = new Duration(TimeSpan.FromMilliseconds(160)),
+                Duration = new Duration(TimeSpan.FromMilliseconds(150)),
                 EasingFunction = ease
             };
             Storyboard.SetTarget(badgeOut, slot.DefaultBadge);
@@ -1042,29 +1322,22 @@ public sealed partial class BatteryPage : Page
         }
     }
 
-    private static Button CreateCycleMoveButton(
+    private static CycleActionButton CreateCycleMoveButton(
         string modeKey,
         string glyph,
         string tooltip,
         string automationId,
+        Style style,
         SolidColorBrush foregroundBrush,
         bool isEnabled,
         RoutedEventHandler clickHandler)
     {
-        var button = new Button
+        var button = new CycleActionButton
         {
             Tag = modeKey,
-            Width = 20,
-            Height = 24,
-            Padding = new Thickness(0),
-            CornerRadius = new CornerRadius(6),
-            BorderThickness = new Thickness(0),
-            Background = new SolidColorBrush(Colors.Transparent),
+            Style = style,
             Foreground = foregroundBrush,
             IsEnabled = isEnabled,
-            Opacity = isEnabled ? 1.0 : 0.28,
-            VerticalAlignment = VerticalAlignment.Center,
-            UseSystemFocusVisuals = false,
             Content = new FontIcon
             {
                 FontFamily = new FontFamily("Segoe Fluent Icons"),
@@ -1072,6 +1345,7 @@ public sealed partial class BatteryPage : Page
                 FontSize = 10
             }
         };
+        button.SetInteractiveCursor(isEnabled);
         AutomationProperties.SetAutomationId(button, automationId);
         AutomationProperties.SetName(button, tooltip);
         ToolTipService.SetToolTip(button, tooltip);
@@ -1079,10 +1353,10 @@ public sealed partial class BatteryPage : Page
         return button;
     }
 
-    private void OnCycleCheckBoxChanged(object sender, RoutedEventArgs e)
+    private void OnCycleToggleClick(object sender, RoutedEventArgs e)
     {
         if (_isLoading || _isMutatingCycleItems || _isSyncingCycleCards || Controller.BatteryControlBusy ||
-            sender is not CheckBox { Tag: string modeKey } checkBox)
+            sender is not ToggleButton { Tag: string modeKey } toggleButton)
         {
             return;
         }
@@ -1090,7 +1364,7 @@ public sealed partial class BatteryPage : Page
         _isMutatingCycleItems = true;
         try
         {
-            Controller.SetPerformanceCycleModeIncluded(modeKey, checkBox.IsChecked == true);
+            Controller.SetPerformanceCycleModeIncluded(modeKey, toggleButton.IsChecked == true);
         }
         finally
         {
@@ -1616,40 +1890,84 @@ public sealed partial class BatteryPage : Page
         await dialog.ShowAsync();
     }
 
+    private sealed class CycleToggleButton : ToggleButton
+    {
+        private bool _isHandCursor;
+
+        public void SetInteractiveCursor(bool interactive)
+        {
+            if (_isHandCursor == interactive)
+            {
+                return;
+            }
+
+            _isHandCursor = interactive;
+            ProtectedCursor = interactive ? InputSystemCursor.Create(InputSystemCursorShape.Hand) : null;
+        }
+    }
+
+    private sealed class CycleActionButton : Button
+    {
+        private bool _isHandCursor;
+
+        public void SetInteractiveCursor(bool interactive)
+        {
+            if (_isHandCursor == interactive)
+            {
+                return;
+            }
+
+            _isHandCursor = interactive;
+            ProtectedCursor = interactive ? InputSystemCursor.Create(InputSystemCursorShape.Hand) : null;
+        }
+    }
+
     private sealed class CycleModeCardSlot(
         string key,
         Border card,
         SolidColorBrush cardBackgroundBrush,
         SolidColorBrush cardBorderBrush,
+        SolidColorBrush checkCircleFillBrush,
+        SolidColorBrush checkCircleStrokeBrush,
+        SolidColorBrush checkMarkBrush,
         SolidColorBrush labelBrush,
         SolidColorBrush badgeBgBrush,
+        SolidColorBrush badgeBorderBrush,
         SolidColorBrush badgeFgBrush,
         SolidColorBrush moveButtonFgBrush,
-        CheckBox includeCheckBox,
+        CycleToggleButton toggleButton,
+        ShapePath checkMarkPath,
         TextBlock modeLabel,
         Border defaultBadge,
         TextBlock defaultBadgeText,
-        Button moveLeftButton,
-        Button moveRightButton)
+        CycleActionButton moveLeftButton,
+        CycleActionButton moveRightButton)
     {
         public string Key { get; } = key;
         public Border Card { get; } = card;
         public SolidColorBrush CardBackgroundBrush { get; } = cardBackgroundBrush;
         public SolidColorBrush CardBorderBrush { get; } = cardBorderBrush;
+        public SolidColorBrush CheckCircleFillBrush { get; } = checkCircleFillBrush;
+        public SolidColorBrush CheckCircleStrokeBrush { get; } = checkCircleStrokeBrush;
+        public SolidColorBrush CheckMarkBrush { get; } = checkMarkBrush;
         public SolidColorBrush LabelBrush { get; } = labelBrush;
         public SolidColorBrush BadgeBgBrush { get; } = badgeBgBrush;
+        public SolidColorBrush BadgeBorderBrush { get; } = badgeBorderBrush;
         public SolidColorBrush BadgeFgBrush { get; } = badgeFgBrush;
         public SolidColorBrush MoveButtonFgBrush { get; } = moveButtonFgBrush;
-        public CheckBox IncludeCheckBox { get; } = includeCheckBox;
+        public CycleToggleButton ToggleButton { get; } = toggleButton;
+        public ShapePath CheckMarkPath { get; } = checkMarkPath;
         public TextBlock ModeLabel { get; } = modeLabel;
         public Border DefaultBadge { get; } = defaultBadge;
         public TextBlock DefaultBadgeText { get; } = defaultBadgeText;
-        public Button MoveLeftButton { get; } = moveLeftButton;
-        public Button MoveRightButton { get; } = moveRightButton;
+        public CycleActionButton MoveLeftButton { get; } = moveLeftButton;
+        public CycleActionButton MoveRightButton { get; } = moveRightButton;
         public bool HasInitializedVisuals { get; set; }
         public bool LastIncluded { get; set; }
         public bool LastDefault { get; set; }
         public bool LastDark { get; set; }
+        public bool IsToggleHovered { get; set; }
+        public bool IsTogglePressed { get; set; }
         public Storyboard? ActiveStateStoryboard { get; set; }
     }
 }
