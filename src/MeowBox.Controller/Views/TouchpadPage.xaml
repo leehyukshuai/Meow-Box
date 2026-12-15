@@ -10,11 +10,12 @@
 
     <Page.Resources>
         <DataTemplate x:Key="TouchpadActionEditorTemplate">
-            <Border
-                HorizontalAlignment="Stretch"
-                Style="{StaticResource SubtlePanelCardStyle}">
-                <StackPanel Spacing="14">
-                    <StackPanel Spacing="8">
+            <StackPanel HorizontalAlignment="Stretch" Spacing="14">
+                <Border
+                    Padding="0,0,0,12"
+                    BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                    BorderThickness="0,0,0,1">
+                    <StackPanel Spacing="6">
                         <TextBlock
                             Style="{StaticResource CardTitleTextBlockStyle}"
                             Text="{Binding Title}" />
@@ -36,70 +37,74 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </StackPanel>
+                </Border>
 
-                    <StackPanel Orientation="Horizontal" Spacing="12">
-                        <StackPanel
-                            Orientation="Horizontal"
-                            Spacing="12"
-                            Visibility="{Binding StandardActionPickerVisibility}">
-                        <Button
-                            Click="OnChooseTouchpadActionClick"
-                            Style="{StaticResource SubtleButtonStyle}">
-                            <TextBlock x:Uid="TouchpadChooseActionButtonText" Text="Choose action" />
-                        </Button>
-                        <Button
-                            x:Uid="TouchpadClearActionButtonText"
-                            Click="OnClearTouchpadActionClick"
-                            Content="Clear action"
-                            IsEnabled="{Binding Action.HasAssignedAction}"
-                            Style="{StaticResource SubtleButtonStyle}" />
-                        </StackPanel>
-                        <StackPanel
-                            Spacing="10"
-                            Visibility="{Binding SimpleEdgeSlideMappingVisibility}">
-                            <RadioButton Content="{Binding EdgeSlideMappingOffLabel}" IsChecked="{Binding IsEdgeSlideMappingOff, Mode=TwoWay}" />
-                            <RadioButton Content="{Binding EdgeSlideMappingVolumeLabel}" IsChecked="{Binding IsEdgeSlideMappingVolume, Mode=TwoWay}" />
-                            <RadioButton Content="{Binding EdgeSlideMappingBrightnessLabel}" IsChecked="{Binding IsEdgeSlideMappingBrightness, Mode=TwoWay}" />
-                        </StackPanel>
-                    </StackPanel>
+                <StackPanel
+                    Spacing="10"
+                    Visibility="{Binding SimpleEdgeSlideMappingVisibility}">
+                    <RadioButton Content="{Binding EdgeSlideMappingOffLabel}" IsChecked="{Binding IsEdgeSlideMappingOff, Mode=TwoWay}" />
+                    <RadioButton Content="{Binding EdgeSlideMappingVolumeLabel}" IsChecked="{Binding IsEdgeSlideMappingVolume, Mode=TwoWay}" />
+                    <RadioButton Content="{Binding EdgeSlideMappingBrightnessLabel}" IsChecked="{Binding IsEdgeSlideMappingBrightness, Mode=TwoWay}" />
+                </StackPanel>
 
-                    <Border
-                        Style="{StaticResource SubtlePanelCardStyle}"
-                        Visibility="{Binding StandardActionPickerVisibility}">
-                        <StackPanel Spacing="12">
-                            <Grid ColumnSpacing="12">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
+                <Border
+                    Style="{StaticResource SubtlePanelCardStyle}"
+                    Visibility="{Binding StandardActionPickerVisibility}">
+                    <StackPanel Spacing="14">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
 
-                                <Border
-                                    Width="32"
-                                    Height="32"
-                                    Background="{StaticResource ShellInfoSoftBrush}"
-                                    CornerRadius="8">
-                                    <FontIcon
-                                        HorizontalAlignment="Center"
-                                        VerticalAlignment="Center"
-                                        FontFamily="Segoe Fluent Icons"
-                                        FontSize="14"
-                                        Glyph="{Binding ActionIconGlyph}" />
-                                </Border>
+                            <Border
+                                Width="36"
+                                Height="36"
+                                VerticalAlignment="Center"
+                                Background="{StaticResource ShellInfoSoftBrush}"
+                                CornerRadius="9">
+                                <FontIcon
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    FontFamily="Segoe Fluent Icons"
+                                    FontSize="15"
+                                    Glyph="{Binding ActionIconGlyph}" />
+                            </Border>
 
-                                <StackPanel Grid.Column="1" Spacing="4">
-                                    <TextBlock
-                                        Style="{StaticResource CardTitleTextBlockStyle}"
-                                        Text="{Binding ActionSummary}" />
-                                    <TextBlock
-                                        Style="{StaticResource CardBodyTextBlockStyle}"
-                                        Text="{Binding ActionDescription}"
-                                        TextWrapping="WrapWholeWords" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                <TextBlock
+                                    Style="{StaticResource CardTitleTextBlockStyle}"
+                                    Text="{Binding ActionSummary}" />
+                                <TextBlock
+                                    Style="{StaticResource CardBodyTextBlockStyle}"
+                                    Text="{Binding ActionDescription}"
+                                    TextWrapping="WrapWholeWords" />
+                            </StackPanel>
+                        </Grid>
+
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Button
+                                Click="OnChooseTouchpadActionClick"
+                                Style="{StaticResource SubtleButtonStyle}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon FontFamily="Segoe Fluent Icons" FontSize="13" Glyph="&#xE71D;" />
+                                    <TextBlock x:Uid="TouchpadChooseActionButtonText" Text="Choose action" />
                                 </StackPanel>
-                            </Grid>
+                            </Button>
+                            <Button
+                                x:Uid="TouchpadClearActionButtonText"
+                                Click="OnClearTouchpadActionClick"
+                                Content="Clear action"
+                                IsEnabled="{Binding Action.HasAssignedAction}"
+                                Style="{StaticResource SubtleButtonStyle}" />
+                        </StackPanel>
 
-                            <StackPanel
-                                Spacing="12"
-                                Visibility="{Binding Action.TargetVisibility}">
+                        <Border
+                            Padding="0,12,0,0"
+                            BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                            BorderThickness="0,1,0,0"
+                            Visibility="{Binding Action.TargetVisibility}">
+                            <StackPanel Spacing="12">
                                 <Border
                                     Padding="12,10"
                                     Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
@@ -135,7 +140,7 @@
                                 </Border>
                                 <StackPanel
                                     Orientation="Horizontal"
-                                    Spacing="12"
+                                    Spacing="10"
                                     Visibility="{Binding Action.InstalledAppPickerVisibility}">
                                     <Button
                                         x:Uid="TouchpadChooseAppButton"
@@ -162,92 +167,20 @@
                                     Text="{Binding Action.Arguments, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                     Visibility="{Binding Action.ArgumentsVisibility}" />
                             </StackPanel>
+                        </Border>
 
-                            <StackPanel
-                                Spacing="10"
-                                Visibility="{Binding Action.KeyChordEditorVisibility}">
-                                <controls:ShortcutRecorderControl
-                                    Action="{Binding Action, Mode=OneWay}"
-                                    RecordButtonAutomationId="RecordShortcutButton" />
-
-                                <Grid RowSpacing="8">
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="Auto" />
-                                    </Grid.RowDefinitions>
-
-                                    <StackPanel Spacing="4">
-                                        <TextBlock
-                                            Style="{StaticResource CaptionTextBlockStyle}"
-                                            Text="{Binding Action.KeyChordEditor.ModifiersHeader}" />
-                                        <Grid ColumnSpacing="8">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="*" />
-                                            </Grid.ColumnDefinitions>
-
-                                            <CheckBox
-                                                Grid.Column="0"
-                                                MinWidth="0"
-                                                Content="{Binding Action.KeyChordEditor.ControlModifier.Label}"
-                                                IsChecked="{Binding Action.KeyChordEditor.ControlModifier.IsSelected, Mode=TwoWay}" />
-                                            <CheckBox
-                                                Grid.Column="1"
-                                                MinWidth="0"
-                                                Content="{Binding Action.KeyChordEditor.ShiftModifier.Label}"
-                                                IsChecked="{Binding Action.KeyChordEditor.ShiftModifier.IsSelected, Mode=TwoWay}" />
-                                            <CheckBox
-                                                Grid.Column="2"
-                                                MinWidth="0"
-                                                Content="{Binding Action.KeyChordEditor.AltModifier.Label}"
-                                                IsChecked="{Binding Action.KeyChordEditor.AltModifier.IsSelected, Mode=TwoWay}" />
-                                            <CheckBox
-                                                Grid.Column="3"
-                                                MinWidth="0"
-                                                Content="{Binding Action.KeyChordEditor.WindowsModifier.Label}"
-                                                IsChecked="{Binding Action.KeyChordEditor.WindowsModifier.IsSelected, Mode=TwoWay}" />
-                                        </Grid>
-                                    </StackPanel>
-
-                                    <Grid Grid.Row="1" ColumnSpacing="12">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-
-                                        <ComboBox
-                                            x:Uid="TouchpadStandardKeyGroupComboBox"
-                                            DisplayMemberPath="Label"
-                                            Header="Primary key group"
-                                            ItemsSource="{Binding Action.KeyChordEditor.Groups}"
-                                            SelectedItem="{Binding Action.KeyChordEditor.SelectedGroup, Mode=TwoWay}" />
-                                        <ComboBox
-                                            x:Uid="TouchpadStandardKeyComboBox"
-                                            Grid.Column="1"
-                                            DisplayMemberPath="Label"
-                                            Header="Primary key"
-                                            ItemsSource="{Binding Action.KeyChordEditor.FilteredPrimaryKeys}"
-                                            SelectedItem="{Binding Action.KeyChordEditor.SelectedPrimaryKey, Mode=TwoWay}" />
-                                    </Grid>
-
-                                    <StackPanel Grid.Row="2" Spacing="4">
-                                        <TextBlock
-                                            Style="{StaticResource CaptionTextBlockStyle}"
-                                            Text="{Binding Action.KeyChordEditor.PreviewHeader}" />
-                                        <TextBlock
-                                            Style="{StaticResource CardBodyTextBlockStyle}"
-                                            Text="{Binding Action.KeyChordDisplayText}"
-                                            TextWrapping="WrapWholeWords" />
-                                    </StackPanel>
-                                </Grid>
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-            </Border>
+                        <Border
+                            Padding="0,12,0,0"
+                            BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                            BorderThickness="0,1,0,0"
+                            Visibility="{Binding Action.KeyChordEditorVisibility}">
+                            <controls:ShortcutRecorderControl
+                                Action="{Binding Action, Mode=OneWay}"
+                                RecordButtonAutomationId="RecordShortcutButton" />
+                        </Border>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
         </DataTemplate>
     </Page.Resources>
 

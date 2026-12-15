@@ -6,28 +6,214 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <StackPanel Spacing="6">
+    <UserControl.Resources>
+        <Style x:Key="ModifierCapsuleToggleStyle" TargetType="ToggleButton" BasedOn="{StaticResource DefaultToggleButtonStyle}">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Padding" Value="8,6" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="UseSystemFocusVisuals" Value="False" />
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel Spacing="8">
         <Button
             x:Name="RecordButton"
+            MinHeight="56"
+            Padding="14,10"
+            HorizontalAlignment="Stretch"
+            HorizontalContentAlignment="Stretch"
+            VerticalContentAlignment="Center"
+            CornerRadius="10"
             Click="OnRecordButtonClick"
-            PreviewKeyDown="OnRecordButtonPreviewKeyDown"
             KeyUp="OnRecordButtonKeyUp"
             LostFocus="OnRecordButtonLostFocus"
-            HorizontalAlignment="Left"
+            PreviewKeyDown="OnRecordButtonPreviewKeyDown"
             Style="{StaticResource SubtleButtonStyle}">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <FontIcon
-                    x:Name="RecordButtonIcon"
-                    FontFamily="Segoe Fluent Icons"
-                    FontSize="13"
-                    Glyph="&#xE765;" />
-                <TextBlock x:Name="RecordButtonLabel" />
-            </StackPanel>
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <Viewbox
+                    x:Name="KeycapsViewbox"
+                    Grid.Column="0"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Center"
+                    Stretch="Uniform"
+                    StretchDirection="DownOnly">
+                    <StackPanel
+                        x:Name="KeycapsPanel"
+                        Orientation="Horizontal"
+                        Spacing="6"
+                        VerticalAlignment="Center" />
+                </Viewbox>
+
+                <StackPanel
+                    x:Name="PlaceholderPanel"
+                    Grid.Column="0"
+                    Orientation="Horizontal"
+                    Spacing="8"
+                    VerticalAlignment="Center"
+                    Visibility="Collapsed">
+                    <FontIcon
+                        FontFamily="Segoe Fluent Icons"
+                        FontSize="14"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Glyph="&#xE765;"
+                        Opacity="0.78" />
+                    <TextBlock
+                        x:Name="PlaceholderText"
+                        FontSize="13"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+
+                <Border
+                    x:Name="StatusPillBorder"
+                    Grid.Column="1"
+                    Padding="9,4"
+                    VerticalAlignment="Center"
+                    BorderThickness="1"
+                    CornerRadius="12">
+                    <StackPanel
+                        Orientation="Horizontal"
+                        Spacing="6"
+                        VerticalAlignment="Center">
+                        <Ellipse
+                            x:Name="RecordingDot"
+                            Width="6"
+                            Height="6"
+                            VerticalAlignment="Center"
+                            Visibility="Collapsed" />
+                        <FontIcon
+                            x:Name="RecordButtonIcon"
+                            FontFamily="Segoe Fluent Icons"
+                            FontSize="12"
+                            Glyph="&#xE765;" />
+                        <TextBlock
+                            x:Name="RecordButtonLabel"
+                            FontSize="12"
+                            FontWeight="Medium" />
+                    </StackPanel>
+                </Border>
+            </Grid>
         </Button>
 
         <TextBlock
-            x:Name="RecorderHintText"
+            x:Name="ErrorStatusText"
+            Foreground="{ThemeResource SystemFillColorCautionBrush}"
             Style="{StaticResource CaptionTextBlockStyle}"
-            TextWrapping="WrapWholeWords" />
+            TextWrapping="WrapWholeWords"
+            Visibility="Collapsed" />
+
+        <Button
+            x:Name="ManualToggleButton"
+            Padding="4,2"
+            HorizontalAlignment="Left"
+            Background="Transparent"
+            BorderThickness="0"
+            Click="OnManualToggleClick"
+            UseSystemFocusVisuals="False">
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <FontIcon
+                    FontFamily="Segoe Fluent Icons"
+                    FontSize="11"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Glyph="&#xE9E9;" />
+                <TextBlock
+                    x:Name="ManualToggleLabel"
+                    FontWeight="SemiBold"
+                    Style="{StaticResource CaptionTextBlockStyle}" />
+                <FontIcon
+                    x:Name="ManualToggleChevron"
+                    FontFamily="Segoe Fluent Icons"
+                    FontSize="10"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Glyph="&#xE70D;" />
+            </StackPanel>
+        </Button>
+
+        <Border
+            x:Name="ManualEditorPanel"
+            Padding="12"
+            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="8"
+            Visibility="Collapsed">
+            <StackPanel Spacing="10">
+                <StackPanel Spacing="6">
+                    <TextBlock
+                        x:Name="ModifiersHeaderText"
+                        Style="{StaticResource CaptionTextBlockStyle}" />
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <ToggleButton
+                            x:Name="CtrlModifierButton"
+                            Grid.Column="0"
+                            Click="OnModifierToggleClick"
+                            Style="{StaticResource ModifierCapsuleToggleStyle}"
+                            Tag="Control" />
+                        <ToggleButton
+                            x:Name="ShiftModifierButton"
+                            Grid.Column="1"
+                            Click="OnModifierToggleClick"
+                            Style="{StaticResource ModifierCapsuleToggleStyle}"
+                            Tag="Shift" />
+                        <ToggleButton
+                            x:Name="AltModifierButton"
+                            Grid.Column="2"
+                            Click="OnModifierToggleClick"
+                            Style="{StaticResource ModifierCapsuleToggleStyle}"
+                            Tag="Alt" />
+                        <ToggleButton
+                            x:Name="WinModifierButton"
+                            Grid.Column="3"
+                            Click="OnModifierToggleClick"
+                            Style="{StaticResource ModifierCapsuleToggleStyle}"
+                            Tag="Windows" />
+                    </Grid>
+                </StackPanel>
+
+                <Grid ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <ComboBox
+                        x:Name="PrimaryKeyGroupComboBox"
+                        x:Uid="StandardKeyGroupComboBox"
+                        Grid.Column="0"
+                        HorizontalAlignment="Stretch"
+                        DisplayMemberPath="Label"
+                        Header="Primary key group"
+                        SelectionChanged="OnPrimaryKeyGroupSelectionChanged" />
+                    <ComboBox
+                        x:Name="PrimaryKeyComboBox"
+                        x:Uid="StandardKeyComboBox"
+                        Grid.Column="1"
+                        HorizontalAlignment="Stretch"
+                        DisplayMemberPath="Label"
+                        Header="Primary key"
+                        SelectionChanged="OnPrimaryKeySelectionChanged" />
+                </Grid>
+
+                <TextBlock
+                    x:Name="ManualHintText"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    TextWrapping="WrapWholeWords" />
+            </StackPanel>
+        </Border>
     </StackPanel>
 </UserControl>
