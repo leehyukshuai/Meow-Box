@@ -673,22 +673,24 @@ internal sealed class WorkerHost : IDisposable
             ResolveEdgeSlideTarget(TouchpadEdgeSlideSide.Right) != TouchpadEdgeSlideService.TouchpadEdgeSlideTarget.None);
     }
 
-    private void SyncWindowsEnergySaver(bool enabled)
+    private bool SyncWindowsEnergySaver(bool enabled)
     {
         // Configuration can be reloaded while the WMI write settles.
-        if (_shutdown.Running.IsCancellationRequested || !_configuration.Preferences.SyncWindowsEnergySaver)
+        if (_shutdown.Running.IsCancellationRequested || (enabled && !_configuration.Preferences.SyncWindowsEnergySaver))
         {
-            return;
+            return false;
         }
 
         try
         {
             _windowsPowerModeService.SetEnergySaverEnabled(enabled);
+            return true;
         }
         catch (InvalidOperationException exception)
         {
             // A Windows sync failure must not discard the confirmed firmware state.
             _stateMessage = exception.Message;
+            return false;
         }
     }
 
@@ -1394,6 +1396,11 @@ internal sealed class WorkerHost : IDisposable
             if (Interlocked.Exchange(ref _acConnected, 0) != 0)
             {
                 _batterySaver.OnAcConnected();
+            }
+            else if (!_configuration.Preferences.SyncWindowsEnergySaver)
+            {
+                // Release immediately even if the following firmware query stalls or fails.
+                _batterySaver.ReleaseWindowsSaver();
             }
 
             var state = request is null

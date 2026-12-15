@@ -316,10 +316,10 @@
     <value>仅标题</value>
   </data>
   <data name="OsdDurationNumberBox.Header" xml:space="preserve">
-    <value>OSD 持续时间（毫秒）</value>
+    <value>OSD 持续时间</value>
   </data>
   <data name="OsdScaleNumberBox.Header" xml:space="preserve">
-    <value>OSD 大小（%）</value>
+    <value>OSD 大小</value>
   </data>
   <data name="CapsLockOsdTitleText.Text" xml:space="preserve">
     <value>大小写切换提示</value>
@@ -1182,6 +1182,10 @@
   <data name="PerformanceCycleDescriptionTextBlock.Text" xml:space="preserve">
     <value>切换性能模式时，会按从上到下的顺序切换被勾选的模式。首条模式会被设为默认的性能模式。</value>
   </data>
+  <data name="Battery.Cycle.DefaultBadge" xml:space="preserve"><value>默认</value></data>
+  <data name="Battery.Cycle.MoveLeftTooltip" xml:space="preserve"><value>前移一位</value></data>
+  <data name="Battery.Cycle.MoveRightTooltip" xml:space="preserve"><value>后移一位</value></data>
+  <data name="Battery.Cycle.KeepOneTooltip" xml:space="preserve"><value>至少保留一个参与循环的模式</value></data>
   <data name="PerformanceExtremeInfoBar.Title" xml:space="preserve">
     <value>极限模式</value>
   </data>
@@ -1270,10 +1274,10 @@
     <value>OSD 内容</value>
   </data>
   <data name="OsdDurationSettingLabel.Text" xml:space="preserve">
-    <value>OSD 持续时间（毫秒）</value>
+    <value>OSD 持续时间</value>
   </data>
   <data name="OsdScaleSettingLabel.Text" xml:space="preserve">
-    <value>OSD 大小（%）</value>
+    <value>OSD 大小</value>
   </data>
   <data name="DecreaseValueButton.AutomationProperties.Name" xml:space="preserve"><value>减少数值</value></data>
   <data name="IncreaseValueButton.AutomationProperties.Name" xml:space="preserve"><value>增加数值</value></data>

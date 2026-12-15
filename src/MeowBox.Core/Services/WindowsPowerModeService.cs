@@ -130,7 +130,8 @@ public sealed class WindowsPowerModeService
     {
         // SystemStatusFlag misses standard Energy Saver on Windows 11 24H2 and later.
         bool Matches() => EnergySaverEnabled == enabled;
-        if (Matches())
+        // Always publish OFF to release the override even if the status still predates ON.
+        if (enabled && Matches())
         {
             return;
         }

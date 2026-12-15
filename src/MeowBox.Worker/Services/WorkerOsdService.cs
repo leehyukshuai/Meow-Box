@@ -187,6 +187,7 @@ internal sealed class OsdForm : Form
     private const int DwmwaSystemBackdropType = 38;
     private const int DwmwcpRound = 2;
     private const int DwmsbtTransientWindow = 3;
+    internal const int BpbfTopDownDib = 2;
     private const int WcaAccentPolicy = 19;
     private const int AccentEnableAcrylicBlurBehind = 4;
 
@@ -211,6 +212,7 @@ internal sealed class OsdForm : Form
 
     private bool _darkTheme = true;
     private bool? _appliedMaterialDark;
+    private bool _systemBackdrop;
     private AnimationPhase _animationPhase = AnimationPhase.Hidden;
     private int _animationDurationMs;
     private int _animationStartTop;
@@ -260,12 +262,8 @@ internal sealed class OsdForm : Form
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.Manual;
         AutoScaleMode = AutoScaleMode.None;
-        DoubleBuffered = true;
-        BackColor = Color.Black;
-
         SetStyle(
             ControlStyles.AllPaintingInWmPaint |
-            ControlStyles.OptimizedDoubleBuffer |
             ControlStyles.ResizeRedraw |
             ControlStyles.UserPaint,
             true);
@@ -287,8 +285,15 @@ internal sealed class OsdForm : Form
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
+        BufferedPaintInit();
         ApplyWindowMaterial(force: true);
         ApplyFallbackRoundedRegionIfNeeded();
+    }
+
+    protected override void OnHandleDestroyed(EventArgs e)
+    {
+        BufferedPaintUnInit();
+        base.OnHandleDestroyed(e);
     }
 
     protected override void OnSizeChanged(EventArgs e)
@@ -326,20 +331,71 @@ internal sealed class OsdForm : Form
 
     protected override void OnPaint(PaintEventArgs e)
     {
-        e.Graphics.Clear(Color.Transparent);
-        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        e.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
-        e.Graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
-        e.Graphics.CompositingQuality = CompositingQuality.HighQuality;
+        // Paint directly into the DIB so WinForms never copies an RGB-only buffer over glass.
+        var dc = e.Graphics.GetHdc();
+        try
+        {
+            if (TryPaintGlass(dc))
+            {
+                return;
+            }
+        }
+        finally
+        {
+            e.Graphics.ReleaseHdc(dc);
+        }
+
+        e.Graphics.Clear(_darkTheme ? Color.FromArgb(14, 15, 20) : Color.FromArgb(243, 245, 248));
+        DrawContent(e.Graphics);
+    }
+
+    internal bool TryPaintGlass(IntPtr dc)
+    {
+        var bounds = ClientRectangle;
+        var buffer = BeginBufferedPaint(dc, ref bounds, BpbfTopDownDib, IntPtr.Zero, out _);
+        if (buffer == IntPtr.Zero)
+        {
+            return false;
+        }
+
+        var painted = false;
+        int result;
+        try
+        {
+            if (GetBufferedPaintBits(buffer, out var pixels, out var stride) != 0)
+            {
+                return false;
+            }
+
+            using var bitmap = new Bitmap(bounds.Width, bounds.Height, stride * 4, PixelFormat.Format32bppPArgb, pixels);
+            using var graphics = Graphics.FromImage(bitmap);
+            graphics.Clear(Color.FromArgb(0, 0, 0, 0));
+            DrawContent(graphics);
+            painted = true;
+        }
+        finally
+        {
+            result = EndBufferedPaint(buffer, painted);
+        }
+
+        return result == 0;
+    }
+
+    private void DrawContent(Graphics graphics)
+    {
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        graphics.CompositingQuality = CompositingQuality.HighQuality;
 
         if (ShouldShowIcon() && _currentIconBitmap is not null && !_iconBounds.IsEmpty)
         {
-            e.Graphics.DrawImage(_currentIconBitmap, _iconBounds);
+            graphics.DrawImage(_currentIconBitmap, _iconBounds);
         }
 
         if (ShouldShowText() && !_titleBounds.IsEmpty && !string.IsNullOrWhiteSpace(_titleText))
         {
-            DrawTitle(e.Graphics);
+            DrawTitle(graphics);
         }
     }
 
@@ -395,7 +451,8 @@ internal sealed class OsdForm : Form
         }
 
         var clampedOpacity = Math.Clamp(opacity, 0d, 1d);
-        if (Math.Abs(Opacity - clampedOpacity) > 0.002d)
+        // Changing Form.Opacity toggles WS_EX_LAYERED and interrupts the system backdrop.
+        if (!_systemBackdrop && Math.Abs(Opacity - clampedOpacity) > 0.002d)
         {
             Opacity = clampedOpacity;
         }
@@ -530,6 +587,7 @@ internal sealed class OsdForm : Form
         }
 
         _appliedMaterialDark = _darkTheme;
+        _systemBackdrop = false;
 
         if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
         {
@@ -538,14 +596,21 @@ internal sealed class OsdForm : Form
                 var dark = _darkTheme ? 1 : 0;
                 _ = DwmSetWindowAttribute(Handle, DwmwaUseImmersiveDarkMode, ref dark, sizeof(int));
 
-                var backdrop = DwmsbtTransientWindow;
-                _ = DwmSetWindowAttribute(Handle, DwmwaSystemBackdropType, ref backdrop, sizeof(int));
-
                 var corner = DwmwcpRound;
                 _ = DwmSetWindowAttribute(Handle, DwmwaWindowCornerPreference, ref corner, sizeof(int));
 
                 var borderColor = ToColorRef(ResolveBorderColor(_darkTheme));
                 _ = DwmSetWindowAttribute(Handle, DwmwaBorderColor, ref borderColor, sizeof(int));
+
+                var margins = new Margins(-1, -1, -1, -1);
+                var backdrop = DwmsbtTransientWindow;
+                if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22621) &&
+                    DwmExtendFrameIntoClientArea(Handle, ref margins) == 0 &&
+                    DwmSetWindowAttribute(Handle, DwmwaSystemBackdropType, ref backdrop, sizeof(int)) == 0)
+                {
+                    _systemBackdrop = true;
+                    return;
+                }
             }
             catch
             {
@@ -645,7 +710,10 @@ internal sealed class OsdForm : Form
         var nextOpacity = _animationStartOpacity + ((_animationTargetOpacity - _animationStartOpacity) * eased);
 
         Top = nextTop;
-        Opacity = Math.Clamp(nextOpacity, 0d, 1d);
+        if (!_systemBackdrop)
+        {
+            Opacity = Math.Clamp(nextOpacity, 0d, 1d);
+        }
 
         if (progress < 1d)
         {
@@ -795,8 +863,7 @@ internal sealed class OsdForm : Form
 
     internal static Color ResolveAcrylicTint(bool darkTheme)
     {
-        // The Acrylic accent needs a nonzero alpha even at 0% extra tint.
-        return darkTheme ? Color.FromArgb(1, 14, 15, 20) : Color.FromArgb(1, 249, 250, 253);
+        return darkTheme ? Color.FromArgb(1, 14, 15, 20) : Color.FromArgb(0x80, 243, 245, 248);
     }
 
     internal static Color ResolveBorderColor(bool darkTheme)
@@ -962,6 +1029,27 @@ internal sealed class OsdForm : Form
 
     [DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private readonly record struct Margins(int Left, int Right, int Top, int Bottom);
+
+    [DllImport("uxtheme.dll")]
+    private static extern int BufferedPaintInit();
+
+    [DllImport("uxtheme.dll")]
+    private static extern int BufferedPaintUnInit();
+
+    [DllImport("uxtheme.dll")]
+    internal static extern IntPtr BeginBufferedPaint(IntPtr dc, ref Rectangle bounds, int format, IntPtr parameters, out IntPtr bufferDc);
+
+    [DllImport("uxtheme.dll")]
+    internal static extern int GetBufferedPaintBits(IntPtr buffer, out IntPtr pixels, out int pixelsPerRow);
+
+    [DllImport("uxtheme.dll")]
+    internal static extern int EndBufferedPaint(IntPtr buffer, bool update);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref Margins margins);
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int valueSize);

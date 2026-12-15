@@ -34,7 +34,13 @@ public sealed class BatterySaverTests
                 IsAcPowered = _state.IsAcPowered,
                 BatteryLevelPercent = _state.BatteryLevelPercent
             };
-        }, _windowsWrites.Add, _osds.Add);
+        }, RecordWindowsWrite, _osds.Add);
+    }
+
+    private bool RecordWindowsWrite(bool enabled)
+    {
+        _windowsWrites.Add(enabled);
+        return true;
     }
 
     private void Apply(string? request = null)
@@ -179,7 +185,7 @@ public sealed class BatterySaverTests
     }
 
     [Fact]
-    public async Task EnablingSyncDuringSaverPublishesOnceAndDisablingNeverWrites()
+    public async Task DisablingSyncReleasesSaverImmediatelyAndNeverReenablesIt()
     {
         _preferences.SyncWindowsEnergySaver = false;
         _state.BatteryLevelPercent = 10;
@@ -188,11 +194,50 @@ public sealed class BatterySaverTests
         Apply();
         Apply();
         await _coordinator.WindowsSync;
+        Assert.Equal([true], _windowsWrites);
         _preferences.SyncWindowsEnergySaver = false;
+        Apply();
+        await _coordinator.WindowsSync;
+        Assert.True(_state.IsBatterySaverEnabled);
+        Assert.Equal([true, false], _windowsWrites);
+
+        Apply();
+        _state.IsAcPowered = true;
+        Apply();
+        Apply(HotkeyActionType.CyclePerformanceMode);
+        _state.IsAcPowered = false;
         Apply();
         Apply(WorkerCommandType.ExitBatterySaver);
         await _coordinator.WindowsSync;
-        Assert.Equal([true], _windowsWrites);
+        Assert.Equal([true, false], _windowsWrites);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AcRetriesAnUnconfirmedReleaseEvenAfterSyncIsDisabled(bool confirmedOn)
+    {
+        var coordinator = new BatterySaverCoordinator(mode => new BatteryControlState
+        {
+            Supported = true, PerformanceModeKey = mode, BatteryLevelPercent = 10
+        }, enabled =>
+        {
+            _windowsWrites.Add(enabled);
+            return enabled ? confirmedOn : _windowsWrites.Count > 2;
+        }, _osds.Add);
+        _state.BatteryLevelPercent = 10;
+        _state = coordinator.Apply(_state, _preferences);
+        await coordinator.WindowsSync;
+        _preferences.SyncWindowsEnergySaver = false;
+        coordinator.Apply(_state, _preferences);
+        await coordinator.WindowsSync;
+        Assert.Equal([true, false], _windowsWrites);
+
+        coordinator.OnAcConnected();
+        await coordinator.WindowsSync;
+        coordinator.OnAcConnected();
+        await coordinator.WindowsSync;
+        Assert.Equal([true, false, false], _windowsWrites);
     }
 
     [Theory]
@@ -271,6 +316,7 @@ public sealed class BatterySaverTests
             _windowsWrites.Add(enabled);
             started.TrySetResult();
             release.Wait(TimeSpan.FromSeconds(5));
+            return true;
         }, _osds.Add);
         _state.BatteryLevelPercent = 15;
         try
@@ -301,7 +347,7 @@ public sealed class BatterySaverTests
     {
         _state.BatteryLevelPercent = 20;
         var coordinator = new BatterySaverCoordinator(
-            _ => throw new InvalidOperationException(), _windowsWrites.Add, _osds.Add);
+            _ => throw new InvalidOperationException(), RecordWindowsWrite, _osds.Add);
         Assert.Throws<InvalidOperationException>(() => coordinator.Apply(_state, _preferences));
         Assert.Empty(_osds);
         Assert.Empty(_windowsWrites);

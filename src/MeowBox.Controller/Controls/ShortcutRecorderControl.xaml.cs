@@ -623,22 +623,22 @@ public sealed partial class ShortcutRecorderControl : UserControl
 
         return isLight
             ? new KeycapPalette(
-                CapFace: ColorHelper.FromArgb(255, 255, 253, 249),
-                CapLip: ColorHelper.FromArgb(255, 222, 212, 198),
-                CapBorder: ColorHelper.FromArgb(255, 206, 194, 178),
-                CapText: ColorHelper.FromArgb(255, 34, 38, 45),
+                CapFace: ColorHelper.FromArgb(255, 249, 252, 255),
+                CapLip: ColorHelper.FromArgb(255, 208, 224, 243),
+                CapBorder: ColorHelper.FromArgb(255, 166, 188, 215),
+                CapText: ColorHelper.FromArgb(255, 22, 35, 55),
                 ActiveCapFace: ColorHelper.FromArgb(255, 236, 246, 254),
                 ActiveCapLip: ColorHelper.FromArgb(255, 178, 212, 240),
                 ActiveCapBorder: ColorHelper.FromArgb(255, 76, 152, 218),
-                PlaceholderCapFace: ColorHelper.FromArgb(255, 245, 240, 232),
-                PlaceholderCapLip: ColorHelper.FromArgb(255, 224, 215, 202),
-                PlaceholderCapBorder: ColorHelper.FromArgb(255, 206, 195, 180),
-                PlusColor: ColorHelper.FromArgb(255, 114, 108, 98),
-                SubtleText: ColorHelper.FromArgb(255, 96, 104, 115),
+                PlaceholderCapFace: ColorHelper.FromArgb(255, 234, 241, 250),
+                PlaceholderCapLip: ColorHelper.FromArgb(255, 203, 219, 238),
+                PlaceholderCapBorder: ColorHelper.FromArgb(255, 172, 193, 218),
+                PlusColor: ColorHelper.FromArgb(255, 70, 89, 114),
+                SubtleText: ColorHelper.FromArgb(255, 70, 89, 114),
                 AccentText: ColorHelper.FromArgb(255, 0, 95, 178),
                 AccentDot: ColorHelper.FromArgb(255, 0, 120, 212),
-                StatusPillBackground: ColorHelper.FromArgb(140, 238, 231, 220),
-                StatusPillBorder: ColorHelper.FromArgb(255, 216, 206, 192),
+                StatusPillBackground: ColorHelper.FromArgb(140, 229, 238, 249),
+                StatusPillBorder: ColorHelper.FromArgb(255, 198, 214, 233),
                 StatusPillActiveBackground: ColorHelper.FromArgb(40, 0, 120, 212),
                 StatusPillActiveBorder: ColorHelper.FromArgb(120, 0, 120, 212))
             : new KeycapPalette(

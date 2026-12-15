@@ -7,18 +7,46 @@ namespace MeowBox.Worker.Services;
 // WorkerHost serializes selection, hardware writes and delayed firmware checks.
 internal sealed class BatterySaverCoordinator(
     Func<string, BatteryControlState> setHardware,
-    Action<bool> setWindowsSaver,
+    Func<bool, bool> setWindowsSaver,
     Action<BuiltInOsdDefinition> showOsd)
 {
     private int? _threshold;
     private string? _mode;
     private bool _exitedOnDc;
-    private bool _syncEnabled;
+    private bool _windowsSaverRequested;
+    private bool _releasePending;
     private int _syncVersion;
 
     internal Task WindowsSync { get; private set; } = Task.CompletedTask;
 
-    public void OnAcConnected() => _exitedOnDc = false;
+    public void OnAcConnected()
+    {
+        _exitedOnDc = false;
+        ReleaseWindowsSaver();
+    }
+
+    public void ReleaseWindowsSaver() => SyncWindowsSaver(false);
+
+    private void SyncWindowsSaver(bool enabled)
+    {
+        // A timed-out ON may still take effect. Keep ownership until OFF is confirmed.
+        var retryRelease = !enabled && WindowsSync.IsCompleted && _releasePending;
+        if (_windowsSaverRequested == enabled && !retryRelease)
+        {
+            return;
+        }
+
+        _windowsSaverRequested = enabled;
+        var version = Interlocked.Increment(ref _syncVersion);
+        WindowsSync = WindowsSync.ContinueWith(_ =>
+        {
+            if (version == Volatile.Read(ref _syncVersion))
+            {
+                var confirmed = setWindowsSaver(enabled);
+                _releasePending = enabled || !confirmed;
+            }
+        }, TaskScheduler.Default);
+    }
 
     public static BatteryControlState Describe(BatteryControlState state, AppPreferences preferences)
     {
@@ -42,6 +70,11 @@ internal sealed class BatterySaverCoordinator(
         // Retain just the current session's logical mode across transient firmware readings.
         var current = _mode ?? state.SelectedPerformanceModeKey;
         var saving = current == Battery;
+        if (ac || !preferences.SyncWindowsEnergySaver)
+        {
+            ReleaseWindowsSaver();
+        }
+
         var exit = request == WorkerCommandType.ExitBatterySaver;
         if (request == Battery || (exit && !saving) || (saving && request is not null && !exit))
         {
@@ -77,25 +110,11 @@ internal sealed class BatterySaverCoordinator(
             _exitedOnDc = true;
         }
 
-        var sync = preferences.SyncWindowsEnergySaver;
-        if (!sync && _syncEnabled)
+        if (!ac && preferences.SyncWindowsEnergySaver)
         {
-            Interlocked.Increment(ref _syncVersion);
-        }
-        else if (sync && (saving != enteringSaver || (!_syncEnabled && enteringSaver)))
-        {
-            // Serialize WNF overrides independently of key handling. Skip superseded queued requests.
-            var version = Interlocked.Increment(ref _syncVersion);
-            WindowsSync = WindowsSync.ContinueWith(_ =>
-            {
-                if (version == Volatile.Read(ref _syncVersion))
-                {
-                    setWindowsSaver(enteringSaver);
-                }
-            }, TaskScheduler.Default);
+            SyncWindowsSaver(enteringSaver);
         }
 
-        _syncEnabled = sync;
         return Describe(updated, preferences);
     }
 }

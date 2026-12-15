@@ -14,7 +14,7 @@ public sealed partial class MappingsPage : Page
     private const double CompactListThresholdDip = 880d;
     private const double CompactListWidthDip = 260d;
     private const double RegularListWidthDip = 300d;
-    private const string PeekCatLightFill = "#4F463E";
+    private const string PeekCatLightFill = "#465972";
     private const string PeekCatDarkFill = "#CBD4E0";
     private const double PeekCatLightOpacity = 0.24;
     private const double PeekCatDarkOpacity = 0.30;

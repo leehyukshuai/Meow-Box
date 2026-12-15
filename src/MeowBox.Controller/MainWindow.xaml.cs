@@ -141,7 +141,6 @@ public sealed partial class MainWindow : Window
             {
                 SystemBackdrop = new DesktopAcrylicBackdrop();
                 _micaSupported = true;
-                RootGrid.Background = new SolidColorBrush(Colors.Transparent);
                 return;
             }
 
@@ -149,7 +148,6 @@ public sealed partial class MainWindow : Window
             {
                 SystemBackdrop = new MicaBackdrop();
                 _micaSupported = true;
-                RootGrid.Background = new SolidColorBrush(Colors.Transparent);
                 return;
             }
         }
@@ -265,7 +263,7 @@ public sealed partial class MainWindow : Window
         var isDark = RootGrid.ActualTheme == ElementTheme.Dark;
         var activeBg = new SolidColorBrush(isDark
             ? Color.FromArgb(36, 152, 206, 255)
-            : Color.FromArgb(172, 255, 255, 255));
+            : Color.FromArgb(196, 249, 252, 255));
         var activeBorder = new SolidColorBrush(isDark
             ? Color.FromArgb(46, 224, 242, 255)
             : Color.FromArgb(42, 35, 77, 124));
@@ -301,7 +299,11 @@ public sealed partial class MainWindow : Window
     {
         var isDark = theme == ElementTheme.Dark;
 
-        if (!_micaSupported)
+        if (_micaSupported)
+        {
+            RootGrid.Background = new SolidColorBrush(isDark ? Colors.Transparent : Color.FromArgb(96, 224, 237, 253));
+        }
+        else
         {
             UpdateFallbackRootBackground();
         }
@@ -340,12 +342,12 @@ public sealed partial class MainWindow : Window
         }
         else
         {
-            titleBar.ButtonForegroundColor = Color.FromArgb(255, 34, 38, 45);
-            titleBar.ButtonHoverForegroundColor = Colors.Black;
-            titleBar.ButtonHoverBackgroundColor = Color.FromArgb(18, 0, 0, 0);
-            titleBar.ButtonPressedForegroundColor = Color.FromArgb(255, 68, 74, 84);
-            titleBar.ButtonPressedBackgroundColor = Color.FromArgb(12, 0, 0, 0);
-            titleBar.ButtonInactiveForegroundColor = Color.FromArgb(255, 134, 140, 150);
+            titleBar.ButtonForegroundColor = Color.FromArgb(255, 22, 35, 55);
+            titleBar.ButtonHoverForegroundColor = Color.FromArgb(255, 12, 30, 53);
+            titleBar.ButtonHoverBackgroundColor = Color.FromArgb(24, 36, 66, 104);
+            titleBar.ButtonPressedForegroundColor = Color.FromArgb(255, 70, 89, 114);
+            titleBar.ButtonPressedBackgroundColor = Color.FromArgb(36, 36, 66, 104);
+            titleBar.ButtonInactiveForegroundColor = Color.FromArgb(255, 101, 123, 149);
         }
     }
 

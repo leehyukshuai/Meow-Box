@@ -303,10 +303,10 @@ public sealed partial class ActionPickerDialog : ContentDialog
                       (RequestedTheme == ElementTheme.Default && App.ThemeService.GetResolvedTheme() == ElementTheme.Light);
         var currentBadgeText = ResourceStringService.GetString("ActionPicker.CurrentBadge", "Current");
         var defaultCardBg = new SolidColorBrush(isLight
-            ? Microsoft.UI.ColorHelper.FromArgb(255, 255, 255, 255)
+            ? Microsoft.UI.ColorHelper.FromArgb(255, 249, 252, 255)
             : Microsoft.UI.ColorHelper.FromArgb(255, 36, 46, 63));
         var defaultCardBorder = new SolidColorBrush(isLight
-            ? Microsoft.UI.ColorHelper.FromArgb(255, 214, 224, 236)
+            ? Microsoft.UI.ColorHelper.FromArgb(255, 198, 214, 233)
             : Microsoft.UI.ColorHelper.FromArgb(255, 50, 65, 86));
         var currentCardBg = new SolidColorBrush(isLight
             ? Microsoft.UI.ColorHelper.FromArgb(255, 238, 246, 254)

@@ -152,7 +152,7 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel VerticalAlignment="Center" Spacing="4">
-                                    <TextBlock x:Uid="OsdDurationSettingLabel" x:Name="OsdDurationSettingLabel" Style="{StaticResource SettingLabelStyle}" Text="Duration (ms)" />
+                                    <TextBlock x:Uid="OsdDurationSettingLabel" x:Name="OsdDurationSettingLabel" Style="{StaticResource SettingLabelStyle}" Text="OSD duration" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
                                     <Slider
@@ -183,7 +183,7 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel VerticalAlignment="Center" Spacing="4">
-                                    <TextBlock x:Uid="OsdScaleSettingLabel" x:Name="OsdScaleSettingLabel" Style="{StaticResource SettingLabelStyle}" Text="Size (%)" />
+                                    <TextBlock x:Uid="OsdScaleSettingLabel" x:Name="OsdScaleSettingLabel" Style="{StaticResource SettingLabelStyle}" Text="OSD size" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
                                     <Slider

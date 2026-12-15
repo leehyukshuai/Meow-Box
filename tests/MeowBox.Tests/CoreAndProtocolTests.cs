@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using MeowBox.Core.Contracts;
 using MeowBox.Core.Models;
@@ -87,13 +88,46 @@ public sealed class CoreAndProtocolTests
     }
 
     [Fact]
-    public void AcrylicUsesMinimumTintForBothThemes()
+    public void AcrylicFallbackKeepsLightTintVisibleAndForegroundContrasting()
     {
         Assert.Equal(1, OsdForm.ResolveAcrylicTint(true).A);
-        Assert.Equal(1, OsdForm.ResolveAcrylicTint(false).A);
+        var light = OsdForm.ResolveAcrylicTint(false);
+        Assert.InRange(light.A, (byte)0x55, (byte)0x88);
+        Assert.True(light.GetBrightness() > 0.9f);
         Assert.True(OsdForm.GetContentColor(false).GetBrightness() < 0.2f);
         Assert.True(OsdForm.GetContentColor(true).GetBrightness() > 0.8f);
     }
+
+    [Fact]
+    public void OsdGlassClearsTheClientAreaToTransparentBlack()
+    {
+        using var form = new OsdForm();
+        // Inspect the native DIB directly. DrawToBitmap converts the result to opaque RGB.
+        _ = form.Handle;
+        using var surface = new Bitmap(form.Width, form.Height);
+        using var graphics = Graphics.FromImage(surface);
+        var bounds = form.ClientRectangle;
+        var dc = graphics.GetHdc();
+        var buffer = OsdForm.BeginBufferedPaint(dc, ref bounds, OsdForm.BpbfTopDownDib, IntPtr.Zero, out var target);
+        try
+        {
+            Assert.NotEqual(IntPtr.Zero, buffer);
+            Assert.Equal(0, OsdForm.GetBufferedPaintBits(buffer, out var bits, out var stride));
+            var center = (stride * (bounds.Height / 2) + bounds.Width / 2) * 4;
+            Marshal.WriteInt32(bits, center, Color.Magenta.ToArgb());
+            Assert.True(form.TryPaintGlass(target));
+            GdiFlush();
+            Assert.Equal(0, Marshal.ReadInt32(bits, center));
+        }
+        finally
+        {
+            OsdForm.EndBufferedPaint(buffer, false);
+            graphics.ReleaseHdc(dc);
+        }
+    }
+
+    [DllImport("gdi32.dll")]
+    private static extern bool GdiFlush();
 
     [Fact]
     public void OldOsdOpacityIsIgnoredAndDroppedOnSave()

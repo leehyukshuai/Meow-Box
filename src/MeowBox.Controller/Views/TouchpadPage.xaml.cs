@@ -24,7 +24,7 @@ public sealed partial class TouchpadPage : Page
     private const double CompactLayoutThresholdDip = 860d;
     private const double RegularListWidthDip = 300d;
     private const double CompactListWidthDip = 252d;
-    private const string TouchpadPawLightFill = "#4B5D73";
+    private const string TouchpadPawLightFill = "#465972";
     private const string TouchpadPawDarkFill = "#C8D6E6";
     private double _displayPressure;
     private DateTimeOffset _lastDisplayPressureAt;
@@ -1126,20 +1126,20 @@ public sealed partial class TouchpadPage : Page
     {
         return App.ThemeService.GetResolvedTheme() == ElementTheme.Light
             ? new TouchpadVisualizerPalette(
-                PadFill: ColorHelper.FromArgb(255, 232, 224, 211),
-                OverlayFill: ColorHelper.FromArgb(255, 215, 202, 185),
-                OverlayStroke: ColorHelper.FromArgb(255, 178, 162, 143),
-                SelectedOverlayFill: ColorHelper.FromArgb(255, 197, 222, 243),
-                SelectedOverlayStroke: ColorHelper.FromArgb(255, 0, 103, 192),
-                SelectedOverlayLabel: ColorHelper.FromArgb(255, 0, 82, 155),
-                Grid: ColorHelper.FromArgb(255, 206, 194, 178),
-                OverlayLabel: ColorHelper.FromArgb(255, 74, 67, 58),
-                ContactInactive: ColorHelper.FromArgb(255, 118, 128, 142),
-                ContactStroke: ColorHelper.FromArgb(255, 255, 252, 247),
+                PadFill: ColorHelper.FromArgb(255, 230, 239, 250),
+                OverlayFill: ColorHelper.FromArgb(255, 208, 224, 243),
+                OverlayStroke: ColorHelper.FromArgb(255, 126, 154, 188),
+                SelectedOverlayFill: ColorHelper.FromArgb(255, 185, 224, 253),
+                SelectedOverlayStroke: ColorHelper.FromArgb(255, 23, 112, 188),
+                SelectedOverlayLabel: ColorHelper.FromArgb(255, 14, 74, 131),
+                Grid: ColorHelper.FromArgb(255, 209, 224, 242),
+                OverlayLabel: ColorHelper.FromArgb(255, 54, 77, 106),
+                ContactInactive: ColorHelper.FromArgb(255, 86, 108, 135),
+                ContactStroke: ColorHelper.FromArgb(255, 249, 252, 255),
                 ContactLabel: Colors.White,
-                PressureLight: ColorHelper.FromArgb(255, 38, 125, 196),
-                PressureMedium: ColorHelper.FromArgb(255, 195, 103, 34),
-                PressureHigh: ColorHelper.FromArgb(255, 210, 64, 64),
+                PressureLight: ColorHelper.FromArgb(255, 10, 120, 149),
+                PressureMedium: ColorHelper.FromArgb(255, 21, 99, 186),
+                PressureHigh: ColorHelper.FromArgb(255, 43, 66, 158),
                 ContactHaloAlpha: 42)
             : new TouchpadVisualizerPalette(
                 PadFill: ColorHelper.FromArgb(255, 34, 39, 48),

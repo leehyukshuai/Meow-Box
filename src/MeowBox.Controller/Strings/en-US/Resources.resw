@@ -316,10 +316,10 @@
     <value>Title only</value>
   </data>
   <data name="OsdDurationNumberBox.Header" xml:space="preserve">
-    <value>OSD duration (ms)</value>
+    <value>OSD duration</value>
   </data>
   <data name="OsdScaleNumberBox.Header" xml:space="preserve">
-    <value>OSD size (%)</value>
+    <value>OSD size</value>
   </data>
   <data name="CapsLockOsdTitleText.Text" xml:space="preserve">
     <value>Caps Lock indicator</value>
@@ -1182,6 +1182,10 @@
   <data name="PerformanceCycleDescriptionTextBlock.Text" xml:space="preserve">
     <value>Cycle through checked modes from top to bottom. The first checked mode is the default.</value>
   </data>
+  <data name="Battery.Cycle.DefaultBadge" xml:space="preserve"><value>Default</value></data>
+  <data name="Battery.Cycle.MoveLeftTooltip" xml:space="preserve"><value>Move earlier</value></data>
+  <data name="Battery.Cycle.MoveRightTooltip" xml:space="preserve"><value>Move later</value></data>
+  <data name="Battery.Cycle.KeepOneTooltip" xml:space="preserve"><value>At least one mode must remain enabled</value></data>
   <data name="PerformanceExtremeInfoBar.Title" xml:space="preserve">
     <value>Extreme mode</value>
   </data>
@@ -1270,10 +1274,10 @@
     <value>OSD content</value>
   </data>
   <data name="OsdDurationSettingLabel.Text" xml:space="preserve">
-    <value>OSD duration (ms)</value>
+    <value>OSD duration</value>
   </data>
   <data name="OsdScaleSettingLabel.Text" xml:space="preserve">
-    <value>OSD size (%)</value>
+    <value>OSD size</value>
   </data>
   <data name="DecreaseValueButton.AutomationProperties.Name" xml:space="preserve"><value>Decrease value</value></data>
   <data name="IncreaseValueButton.AutomationProperties.Name" xml:space="preserve"><value>Increase value</value></data>

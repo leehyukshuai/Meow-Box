@@ -272,64 +272,19 @@
                                 Text="Cycle through checked modes from top to bottom. The first checked mode is the default."
                                 TextWrapping="WrapWholeWords" />
 
-                            <ItemsControl
-                                ItemsSource="{x:Bind Controller.PerformanceCycleModeItems}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Border
-                                            Margin="0,1,0,1"
-                                            Padding="8,4"
-                                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                                            BorderThickness="1"
-                                            CornerRadius="8">
-                                            <Grid
-                                                MinHeight="28"
-                                                ColumnSpacing="8">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                </Grid.ColumnDefinitions>
-
-                                                <CheckBox
-                                                    Click="OnPerformanceCycleModeIncludeClick"
-                                                    IsChecked="{Binding IsIncluded, Mode=OneWay}"
-                                                    IsEnabled="{Binding CanChangeInclusion, Mode=OneWay}"
-                                                    Tag="{Binding Key}"
-                                                    Content="{Binding Label}" />
-
-                                                <Button
-                                                    Grid.Column="1"
-                                                    Width="24"
-                                                    Height="24"
-                                                    CornerRadius="12"
-                                                    Margin="6,0,0,0"
-                                                    Padding="0"
-                                                    Click="OnPerformanceCycleMoveUpClick"
-                                                    IsEnabled="{Binding CanMoveUp, Mode=OneWay}"
-                                                    BorderThickness="1"
-                                                    Tag="{Binding Key}">
-                                                    <FontIcon FontSize="11" FontFamily="Segoe MDL2 Assets" Glyph="&#xE70E;" />
-                                                </Button>
-
-                                                <Button
-                                                    Grid.Column="2"
-                                                    Width="24"
-                                                    Height="24"
-                                                    CornerRadius="12"
-                                                    Margin="4,0,0,0"
-                                                    Padding="0"
-                                                    Click="OnPerformanceCycleMoveDownClick"
-                                                    IsEnabled="{Binding CanMoveDown, Mode=OneWay}"
-                                                    BorderThickness="1"
-                                                    Tag="{Binding Key}">
-                                                    <FontIcon FontSize="11" FontFamily="Segoe MDL2 Assets" Glyph="&#xE70D;" />
-                                                </Button>
-                                            </Grid>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                            <Grid
+                                x:Name="PerformanceCycleStripGrid"
+                                Margin="0,2,0,0"
+                                HorizontalAlignment="Stretch"
+                                ColumnSpacing="4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                            </Grid>
                         </StackPanel>
                     </Border>
                 </StackPanel>
