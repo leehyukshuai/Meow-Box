@@ -6,6 +6,7 @@ namespace MeowBox.Core.Services;
 
 public static class NdefCodec
 {
+    public const string AndroidAppType = "android.com:pkg";
     public const string WifiWscMimeType = "application/vnd.wfa.wsc";
     public const string VCardMimeType = "text/vcard";
     public const string LegacyVCardMimeType = "text/x-vcard";
@@ -119,6 +120,24 @@ public static class NdefCodec
         return parsed;
     }
 
+    public static byte[] EncodeType5BlankImage(byte[]? existingImage = null) =>
+        WrapInType5Image([], existingImage);
+
+    public static byte[] EncodeType5AndroidAppImage(string packageName, byte[]? existingImage = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(packageName);
+        var payload = Encoding.UTF8.GetBytes(packageName.Trim());
+        return WrapInType5Image(EncodeSingleRecord(0x04, AndroidAppType, payload), existingImage);
+    }
+
+    public static int MeasureEncodedType5AndroidAppSize(string packageName, byte[]? existingImage = null)
+    {
+        var ccLength = ResolveCapabilityContainer(existingImage).Length;
+        return string.IsNullOrWhiteSpace(packageName)
+            ? ccLength
+            : MeasureRecordType5Size(ccLength, AndroidAppType, Encoding.UTF8.GetByteCount(packageName.Trim()));
+    }
+
     public static byte[] EncodeType5TextImage(string text, string language = "en", byte[]? existingImage = null)
     {
         if (string.IsNullOrEmpty(text))
@@ -139,7 +158,7 @@ public static class NdefCodec
         Buffer.BlockCopy(langBytes, 0, payload, 1, langBytes.Length);
         Buffer.BlockCopy(textBytes, 0, payload, 1 + langBytes.Length, textBytes.Length);
 
-        var ndefMessage = EncodeSingleWellKnownRecord((byte)'T', payload);
+        var ndefMessage = EncodeSingleRecord(0x01, "T", payload);
         return WrapInType5Image(ndefMessage, existingImage);
     }
 
@@ -157,7 +176,7 @@ public static class NdefCodec
         {
             var candidate = UriPrefixes[i];
             if (candidate.Length > prefixLength &&
-                trimmed.StartsWith(candidate, StringComparison.OrdinalIgnoreCase))
+                trimmed.StartsWith(candidate, StringComparison.Ordinal))
             {
                 prefixIndex = (byte)i;
                 prefixLength = candidate.Length;
@@ -169,14 +188,14 @@ public static class NdefCodec
         payload[0] = prefixIndex;
         Buffer.BlockCopy(remainderBytes, 0, payload, 1, remainderBytes.Length);
 
-        var ndefMessage = EncodeSingleWellKnownRecord((byte)'U', payload);
+        var ndefMessage = EncodeSingleRecord(0x01, "U", payload);
         return WrapInType5Image(ndefMessage, existingImage);
     }
 
     public static byte[] EncodeType5WifiImage(NfcWifiConfig config, byte[]? existingImage = null)
     {
         var wscPayload = EncodeWifiWscPayload(config);
-        var ndefMessage = EncodeSingleMimeRecord(WifiWscMimeType, wscPayload);
+        var ndefMessage = EncodeSingleRecord(0x02, WifiWscMimeType, wscPayload);
         return WrapInType5Image(ndefMessage, existingImage);
     }
 
@@ -396,14 +415,14 @@ public static class NdefCodec
 
         // Credential TLV header (4) + NetworkIndex (5) + SSID (4+n) + Auth (6) + Enc (6) + [Key (4+p)] + MAC (10)
         var wscPayloadLength = 4 + 5 + (4 + ssidBytes) + 6 + 6 + (passwordBytes > 0 ? 4 + passwordBytes : 0) + 10;
-        return MeasureMimeType5Size(ccLength, WifiWscMimeType, wscPayloadLength);
+        return MeasureRecordType5Size(ccLength, WifiWscMimeType, wscPayloadLength);
     }
 
     public static byte[] EncodeType5VCardImage(NfcVCardContact contact, byte[]? existingImage = null)
     {
         var vcardText = EncodeVCardText(contact);
         var payload = Encoding.UTF8.GetBytes(vcardText);
-        var ndefMessage = EncodeSingleMimeRecord(VCardMimeType, payload);
+        var ndefMessage = EncodeSingleRecord(0x02, VCardMimeType, payload);
         return WrapInType5Image(ndefMessage, existingImage);
     }
 
@@ -547,7 +566,7 @@ public static class NdefCodec
         }
 
         var payloadLength = Encoding.UTF8.GetByteCount(EncodeVCardText(contact));
-        return MeasureMimeType5Size(ccLength, VCardMimeType, payloadLength);
+        return MeasureRecordType5Size(ccLength, VCardMimeType, payloadLength);
     }
 
     public static string NormalizeWebUrl(string? input)
@@ -558,11 +577,13 @@ public static class NdefCodec
             return string.Empty;
         }
 
-        var colonIndex = trimmed.IndexOf(':');
-        if (colonIndex > 0)
+        var colon = trimmed.IndexOf(':');
+        if (colon > 0 && Uri.CheckSchemeName(trimmed[..colon]))
         {
-            var scheme = trimmed[..colonIndex];
-            if (IsValidUriScheme(scheme))
+            // A bare host with a port, e.g. example.com:8080/path, still needs a scheme.
+            var port = trimmed[(colon + 1)..].Split(['/', '?', '#'], 2)[0];
+            if (!ushort.TryParse(port, out _) ||
+                (!trimmed[..colon].Contains('.') && !trimmed[..colon].Equals("localhost", StringComparison.OrdinalIgnoreCase)))
             {
                 return trimmed;
             }
@@ -581,6 +602,35 @@ public static class NdefCodec
 
         var compact = new string(trimmed.Where(c => !char.IsWhiteSpace(c)).ToArray());
         return string.IsNullOrEmpty(compact) ? string.Empty : "tel:" + compact;
+    }
+
+    public static string NormalizeSmsUri(string? phone, string? body)
+    {
+        var number = phone?.Trim() ?? string.Empty;
+        if (number.StartsWith("sms:", StringComparison.OrdinalIgnoreCase))
+        {
+            number = number[4..];
+        }
+
+        var compact = new string(number.Where(c => !char.IsWhiteSpace(c)).ToArray());
+        if (compact.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        return string.IsNullOrEmpty(body) ? "sms:" + compact : $"sms:{compact}?body={Uri.EscapeDataString(body)}";
+    }
+
+    public static bool IsCustomUri(string value)
+    {
+        var colon = value.IndexOf(':');
+        if (colon <= 0 || !Uri.CheckSchemeName(value[..colon]) || value.Any(char.IsWhiteSpace))
+        {
+            return false;
+        }
+
+        return value[..colon].ToLowerInvariant() is not ("http" or "https" or "tel" or "mailto" or "sms")
+            && (value[(colon + 1)..] == "//" || Uri.TryCreate(value, UriKind.Absolute, out _));
     }
 
     public static string NormalizeMailtoUri(string? email)
@@ -614,6 +664,13 @@ public static class NdefCodec
             {
                 return new NfcDetectedScenario(NfcTagScenarioKind.XiaomiShare, "com.xiaomi.mi_connect_service");
             }
+        }
+
+        var app = records.FirstOrDefault(record => record.Kind == NfcRecordKind.AndroidApp ||
+            (record.Tnf == 4 && record.Type == AndroidAppType));
+        if (app is not null)
+        {
+            return new NfcDetectedScenario(NfcTagScenarioKind.AndroidApp, app.Value);
         }
 
         // 2. Wi-Fi Simple Configuration (WSC MIME) or QR-style WIFI: payload.
@@ -681,7 +738,7 @@ public static class NdefCodec
             }
         }
 
-        // 4. URI records (tel:, mailto:, web URL).
+        // 4. URI records.
         foreach (var record in records)
         {
             if (!string.Equals(record.Kind, NfcRecordKind.Uri, StringComparison.OrdinalIgnoreCase))
@@ -708,7 +765,25 @@ public static class NdefCodec
                     Contact: new NfcVCardContact(string.Empty, Email: email));
             }
 
-            return new NfcDetectedScenario(NfcTagScenarioKind.WebUrl, PrimaryDetail: value);
+            if (value.StartsWith("sms:", StringComparison.OrdinalIgnoreCase))
+            {
+                var parts = value[4..].Split('?', 2);
+                var body = parts.Length == 2
+                    ? parts[1].Split('&').FirstOrDefault(p => p.StartsWith("body=", StringComparison.OrdinalIgnoreCase))
+                    : null;
+                return new NfcDetectedScenario(NfcTagScenarioKind.Sms, parts[0].Trim(),
+                    body is null ? string.Empty : Uri.UnescapeDataString(body[5..]));
+            }
+
+            if (Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https")
+            {
+                return new NfcDetectedScenario(NfcTagScenarioKind.WebUrl, value);
+            }
+
+            if (IsCustomUri(value))
+            {
+                return new NfcDetectedScenario(NfcTagScenarioKind.CustomUri, value);
+            }
         }
 
         // 5. Plain Text note.
@@ -743,7 +818,7 @@ public static class NdefCodec
             {
                 var candidate = UriPrefixes[i];
                 if (candidate.Length > prefixLen &&
-                    trimmed.StartsWith(candidate, StringComparison.OrdinalIgnoreCase))
+                    trimmed.StartsWith(candidate, StringComparison.Ordinal))
                 {
                     prefixLen = candidate.Length;
                 }
@@ -757,47 +832,14 @@ public static class NdefCodec
             payloadLength = 1 + langLen + Encoding.UTF8.GetByteCount(content);
         }
 
-        var recordHeaderLength = payloadLength <= 0xFF ? 4 : 7; // flags(1) + typeLen(1) + payloadLen(1|4) + type(1)
-        var ndefLength = recordHeaderLength + payloadLength;
-        var tlvHeaderLength = ndefLength < 0xFF ? 2 : 4; // 0x03 + (1|3)
-        return ccLength + tlvHeaderLength + ndefLength + 1; // + 0xFE terminator
+        return MeasureRecordType5Size(ccLength, "U", payloadLength); // Both U and T use one type byte.
     }
 
-    private static byte[] EncodeSingleWellKnownRecord(byte typeByte, byte[] payload)
+    private static byte[] EncodeSingleRecord(byte tnf, string type, byte[] payload)
     {
+        var typeBytes = Encoding.ASCII.GetBytes(type);
         var shortRecord = payload.Length <= 0xFF;
-        // MB (0x80) | ME (0x40) | [SR (0x10)] | TNF Well-Known (0x01)
-        var header = (byte)(0x80 | 0x40 | (shortRecord ? 0x10 : 0x00) | 0x01);
-        var record = new byte[(shortRecord ? 4 : 7) + payload.Length];
-        var offset = 0;
-        record[offset++] = header;
-        record[offset++] = 1; // Type length
-        if (shortRecord)
-        {
-            record[offset++] = (byte)payload.Length;
-        }
-        else
-        {
-            BinaryPrimitives.WriteUInt32BigEndian(record.AsSpan(offset, 4), (uint)payload.Length);
-            offset += 4;
-        }
-
-        record[offset++] = typeByte;
-        Buffer.BlockCopy(payload, 0, record, offset, payload.Length);
-        return record;
-    }
-
-    private static byte[] EncodeSingleMimeRecord(string mimeType, byte[] payload)
-    {
-        var typeBytes = Encoding.ASCII.GetBytes(mimeType);
-        if (typeBytes.Length > 0xFF)
-        {
-            throw new ArgumentException("MIME type is too long.", nameof(mimeType));
-        }
-
-        var shortRecord = payload.Length <= 0xFF;
-        // MB (0x80) | ME (0x40) | [SR (0x10)] | TNF Media-type (0x02)
-        var header = (byte)(0x80 | 0x40 | (shortRecord ? 0x10 : 0x00) | 0x02);
+        var header = (byte)(0x80 | 0x40 | (shortRecord ? 0x10 : 0x00) | tnf);
         var record = new byte[(shortRecord ? 3 : 6) + typeBytes.Length + payload.Length];
         var offset = 0;
         record[offset++] = header;
@@ -818,9 +860,9 @@ public static class NdefCodec
         return record;
     }
 
-    private static int MeasureMimeType5Size(int ccLength, string mimeType, int payloadLength)
+    private static int MeasureRecordType5Size(int ccLength, string type, int payloadLength)
     {
-        var typeLength = Encoding.ASCII.GetByteCount(mimeType);
+        var typeLength = Encoding.ASCII.GetByteCount(type);
         var recordHeaderLength = (payloadLength <= 0xFF ? 3 : 6) + typeLength;
         var ndefLength = recordHeaderLength + payloadLength;
         var tlvHeaderLength = ndefLength < 0xFF ? 2 : 4;
@@ -913,35 +955,16 @@ public static class NdefCodec
         return sb.ToString();
     }
 
-    private static bool IsValidUriScheme(string scheme)
-    {
-        if (string.IsNullOrEmpty(scheme) || !char.IsAsciiLetter(scheme[0]))
-        {
-            return false;
-        }
-
-        for (var i = 1; i < scheme.Length; i++)
-        {
-            var ch = scheme[i];
-            if (!char.IsAsciiLetterOrDigit(ch) && ch is not ('+' or '-' or '.'))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
     private static bool IsXiaomiShareRecord(NfcParsedRecord record)
     {
-        if (record.Type.Contains("com.xiaomi.mi_connect_service", StringComparison.OrdinalIgnoreCase) ||
-            record.Value.Contains("com.xiaomi.mi_connect_service", StringComparison.OrdinalIgnoreCase))
+        if (record.Kind == NfcRecordKind.AndroidApp || (record.Tnf == 4 && record.Type == AndroidAppType))
         {
-            return true;
+            return record.Value.Equals("com.xiaomi.mi_connect_service", StringComparison.OrdinalIgnoreCase);
         }
 
-        return record.Type.Contains("xiaomi", StringComparison.OrdinalIgnoreCase) &&
-            record.Value.Contains("mi_connect", StringComparison.OrdinalIgnoreCase);
+        return record.Type.Contains("com.xiaomi.mi_connect_service", StringComparison.OrdinalIgnoreCase) ||
+            (record.Type.Contains("xiaomi", StringComparison.OrdinalIgnoreCase) &&
+             record.Value.Contains("mi_connect", StringComparison.OrdinalIgnoreCase));
     }
 
     private static byte[] WrapInType5Image(byte[] ndefMessage, byte[]? existingImage)
@@ -1107,6 +1130,19 @@ public static class NdefCodec
             }
         }
 
+        if (tnf == 4 && typeText == AndroidAppType)
+        {
+            return new NfcParsedRecord
+            {
+                Kind = NfcRecordKind.AndroidApp,
+                Tnf = tnf,
+                Type = typeText,
+                Value = Encoding.UTF8.GetString(payload),
+                PayloadLength = payload.Length,
+                PreviewHex = previewHex
+            };
+        }
+
         if (tnf == 2 && typeText.Equals(WifiWscMimeType, StringComparison.OrdinalIgnoreCase) && !payload.IsEmpty)
         {
             if (TryParseWscPayload(payload, out var wifi))
@@ -1203,13 +1239,13 @@ public static class NdefCodec
     {
         if (parsed.Records.Count == 0)
         {
-            return ResourceStringService.GetString("Nfc.Summary.Empty", "No NDEF records found");
+            return ResourceStringService.GetString("Nfc.Summary.Empty", "Blank tag");
         }
 
         var first = parsed.Records[0];
         var label = first.Kind switch
         {
-            NfcRecordKind.Uri => $"URI: {first.Value}",
+            NfcRecordKind.AndroidApp or NfcRecordKind.Uri => first.Value,
             NfcRecordKind.Text => string.IsNullOrEmpty(first.Language)
                 ? first.Value
                 : $"[{first.Language}] {first.Value}",

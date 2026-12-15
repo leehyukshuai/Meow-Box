@@ -10,7 +10,6 @@ public sealed class NfcTests
     {
         public byte[] Memory { get; } = new byte[Ntag5Memory.UserByteCount];
         public List<int> WrittenBlocks { get; } = [];
-        public byte Config1 { get; set; } = 0x00;
         public bool CorruptNextReadBack { get; set; }
         public bool IsConnected { get; private set; }
 
@@ -37,8 +36,6 @@ public sealed class NfcTests
 
             return copy;
         }
-
-        public Ntag5RuntimeStatus ReadRuntimeStatus() => new(Config1);
 
         public void WriteBlock(int blockAddress, ReadOnlySpan<byte> data)
         {
@@ -148,6 +145,7 @@ public sealed class NfcTests
             // First write: must preserve immutable original-factory.bin and diff-write only changed blocks.
             var write1 = service.WriteNdef(NfcRecordKind.Uri, "https://github.com/leehyukshuai/Meow-Box");
             Assert.True(write1.Verified);
+            Assert.False(write1.ReadBack!.MatchesFactoryBackup);
             Assert.True(write1.FactoryBackupCreated);
             Assert.True(write1.BlocksWritten > 0 && write1.BlocksWritten < Ntag5Memory.UserBlockCount);
             Assert.All(mockDevice.WrittenBlocks, block => Assert.InRange(block, Ntag5Memory.FirstUserBlock, Ntag5Memory.LastI2cUserBlock));
@@ -173,6 +171,7 @@ public sealed class NfcTests
             // Restore original factory backup brings tag back byte-for-byte!
             var restore = service.RestoreFactoryBackup();
             Assert.True(restore.Verified);
+            Assert.True(restore.ReadBack!.MatchesFactoryBackup);
             Assert.Equal(initialFactoryImage, mockDevice.Memory);
             Assert.Equal("https://mi.com/factory-tag", restore.ReadBack?.Records[0].Value);
         }
@@ -182,6 +181,55 @@ public sealed class NfcTests
             {
                 Directory.Delete(tempDir, recursive: true);
             }
+        }
+    }
+
+    [Fact]
+    public void BlankWriteAndRestoreReachTheLastUserBlockWithoutChangingTheOriginal()
+    {
+        var directory = Directory.CreateTempSubdirectory("MeowBoxNfc-");
+        try
+        {
+            var original = NdefCodec.EncodeType5AndroidAppImage("com.xiaomi.mi_connect_service");
+            original[^1] = 0xA5;
+            var device = new MockNtag5Device(original);
+            var service = new NfcTagService(() => device, directory.FullName, () => (true, true), 0);
+            Assert.True(service.ReadTag().MatchesFactoryBackup);
+            var blank = NdefCodec.EncodeType5BlankImage(original);
+            var write = service.RestoreImage(blank);
+            Assert.True(write.Verified);
+            Assert.False(write.FactoryBackupCreated);
+            Assert.Equal(NfcTagScenarioKind.Empty, NdefCodec.DetectScenario(write.ReadBack!.Records).Kind);
+            Assert.Equal(Ntag5Memory.GetChangedBlocks(original, blank), device.WrittenBlocks);
+            Assert.Equal(0x01FE, device.WrittenBlocks[^1]);
+            Assert.Equal(original, File.ReadAllBytes(service.FactoryBackupPath));
+            var restored = service.RestoreFactoryBackup();
+            Assert.True(restored.ReadBack!.MatchesFactoryBackup);
+            Assert.Equal(original, device.Memory);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void IncompleteBackupPreventsWritingAndIsNeverOverwritten()
+    {
+        var directory = Directory.CreateTempSubdirectory("MeowBoxNfc-");
+        try
+        {
+            var device = new MockNtag5Device(NdefCodec.EncodeType5TextImage("Original"));
+            var service = new NfcTagService(() => device, directory.FullName, () => (true, true), 0);
+            byte[] incomplete = [1, 2, 3];
+            File.WriteAllBytes(service.FactoryBackupPath, incomplete);
+            Assert.Throws<IOException>(() => service.RestoreImage(NdefCodec.EncodeType5BlankImage()));
+            Assert.Empty(device.WrittenBlocks);
+            Assert.Equal(incomplete, File.ReadAllBytes(service.FactoryBackupPath));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
         }
     }
 
@@ -367,6 +415,91 @@ public sealed class NfcTests
     }
 
     [Fact]
+    public void BlankTagPreservesContainerAndClearsPreviousContent()
+    {
+        foreach (var cc in new byte[][] { [0xE1, 0x40, 0x80, 9], [0xE2, 0x40, 0, 1, 0, 0, 0, 0xFF] })
+        {
+            var previous = Enumerable.Repeat((byte)0x55, 2044).ToArray();
+            cc.CopyTo(previous, 0);
+            var blank = NdefCodec.EncodeType5BlankImage(previous);
+            Assert.Equal(2044, blank.Length);
+            Assert.Equal(cc, blank[..cc.Length]);
+            Assert.Equal(new byte[] { 3, 0, 0xFE }, blank[cc.Length..(cc.Length + 3)]);
+            Assert.All(blank[(cc.Length + 3)..], b => Assert.Equal(0, b));
+            Assert.Equal(0x55, previous[^1]);
+            var parsed = NdefCodec.ParseType5Image(blank);
+            Assert.Empty(parsed.Records);
+            Assert.Equal(cc.Length + 3, parsed.UsedBytes);
+            Assert.Equal(NfcTagScenarioKind.Empty, NdefCodec.DetectScenario(parsed.Records).Kind);
+        }
+    }
+
+    [Theory]
+    [InlineData(null, "sms:+8613800")]
+    [InlineData("", "sms:+8613800")]
+    [InlineData("你好 &+?%", "sms:+8613800?body=%E4%BD%A0%E5%A5%BD%20%26%2B%3F%25")]
+    public void SmsRoundTripsEscapedOptionalBody(string? body, string expected)
+    {
+        Assert.Empty(NdefCodec.NormalizeSmsUri(null, body));
+        var uri = NdefCodec.NormalizeSmsUri(" SMS:+86 138 00 ", body);
+        Assert.Equal(expected, uri);
+        var image = NdefCodec.EncodeType5UriImage(uri);
+        Assert.Equal(expected, Assert.Single(NdefCodec.ParseType5Image(image).Records).Value);
+        var scenario = NdefCodec.DetectScenario(image);
+        Assert.Equal(NfcTagScenarioKind.Sms, scenario.Kind);
+        Assert.Equal("+8613800", scenario.PrimaryDetail);
+        Assert.Equal(body ?? string.Empty, scenario.SecondaryDetail);
+    }
+
+    [Theory]
+    [InlineData("shortcuts://run-shortcut?name=Study%20time")]
+    [InlineData("weixin://")]
+    [InlineData("obsidian://open?vault=Notes")]
+    [InlineData("my-app+demo:foo")]
+    [InlineData("URN:example:Meow")]
+    public void CustomLinksKeepTheirScheme(string link)
+    {
+        var custom = NdefCodec.DetectScenario(NdefCodec.EncodeType5UriImage(link));
+        Assert.Equal(NfcTagScenarioKind.CustomUri, custom.Kind);
+        Assert.Equal(link, custom.PrimaryDetail);
+        Assert.False(NdefCodec.IsCustomUri("example.com"));
+        var website = NdefCodec.NormalizeWebUrl("example.com:8080/demo");
+        Assert.Equal("https://example.com:8080/demo", website);
+        Assert.Equal(NfcTagScenarioKind.WebUrl, NdefCodec.DetectScenario(NdefCodec.EncodeType5UriImage(website)).Kind);
+    }
+
+    [Theory]
+    [InlineData("com.tencent.mm", NfcTagScenarioKind.AndroidApp)]
+    [InlineData("com.xiaomi.mi_connect_service.other", NfcTagScenarioKind.AndroidApp)]
+    [InlineData("com.xiaomi.mi_connect_service", NfcTagScenarioKind.XiaomiShare)]
+    public void AndroidAppUsesExternalTypeAndRecognizesFactoryPackage(string package, NfcTagScenarioKind expected)
+    {
+        var input = "  " + package + " ";
+        var image = NdefCodec.EncodeType5AndroidAppImage(input);
+        Assert.Equal(0xD4, image[6]);
+        var parsed = NdefCodec.ParseType5Image(image);
+        Assert.Equal(NdefCodec.MeasureEncodedType5AndroidAppSize(input), parsed.UsedBytes);
+        var record = Assert.Single(parsed.Records);
+        Assert.Equal(4, record.Tnf);
+        Assert.Equal("android.com:pkg", record.Type);
+        Assert.Equal(NfcRecordKind.AndroidApp, record.Kind);
+        Assert.Equal(package, record.Value);
+        Assert.Equal(expected, NdefCodec.DetectScenario(parsed.Records).Kind);
+    }
+
+    [Fact]
+    public void AndroidAppRespectsExactUserMemoryLimit()
+    {
+        var package = "com." + new string('a', 2010);
+        var image = NdefCodec.EncodeType5AndroidAppImage(package);
+        Assert.Equal(2044, NdefCodec.MeasureEncodedType5AndroidAppSize(package));
+        Assert.Equal(2044, NdefCodec.ParseType5Image(image).UsedBytes);
+        Assert.Equal(package, NdefCodec.DetectScenario(image).PrimaryDetail);
+        Assert.Throws<InvalidOperationException>(() => NdefCodec.EncodeType5AndroidAppImage(package + "a"));
+        Assert.Throws<ArgumentException>(() => NdefCodec.EncodeType5AndroidAppImage(" "));
+    }
+
+    [Fact]
     public void NdefCodec_DetectScenario_RecognizesXiaomiShareFactoryTag()
     {
         // Build a realistic 2-record NDEF message: vendor binary record + Android Application Record for com.xiaomi.mi_connect_service.
@@ -459,6 +592,7 @@ public sealed class NfcTests
             // Restore factory settings brings back original bytes identically.
             var restore = service.RestoreFactoryBackup();
             Assert.True(restore.Verified);
+            Assert.True(restore.ReadBack!.MatchesFactoryBackup);
             Assert.Equal(initialFactoryImage, mockDevice.Memory);
         }
         finally
@@ -484,7 +618,6 @@ public sealed class NfcTests
         public bool IsConnected { get; private set; }
         public void Connect(string devicePath = SpbNtag5Device.DefaultDevicePath) => IsConnected = true;
         public void Disconnect() => IsConnected = false;
-        public Ntag5RuntimeStatus ReadRuntimeStatus() => new(0);
         public byte[] ReadUserMemory(CancellationToken cancellationToken = default)
         {
             var copy = (byte[])_memory.Clone();

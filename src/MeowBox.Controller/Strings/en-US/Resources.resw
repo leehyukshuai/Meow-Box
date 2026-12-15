@@ -1329,59 +1329,82 @@
   <data name="Settings.Messages.AutostartFailed.Title" xml:space="preserve"><value>Could not update startup setting</value></data>
   <data name="ConfigCardDescriptionText.Text" xml:space="preserve"><value>Settings are stored locally in config.json. You can open the folder or restore defaults at any time.</value></data>
   <data name="NfcItem.Content" xml:space="preserve"><value>NFC</value></data>
-  <data name="NfcDeviceCardTitleText.Text" xml:space="preserve"><value>Built-in NFC tag</value></data>
-  <data name="NfcRefreshButtonText.Text" xml:space="preserve"><value>Refresh</value></data>
-  <data name="NfcHardwareLabelText.Text" xml:space="preserve"><value>Hardware (NTAG5332)</value></data>
-  <data name="NfcDriverLabelText.Text" xml:space="preserve"><value>Driver (NTAG5Driver)</value></data>
-  <data name="NfcMappingLabelText.Text" xml:space="preserve"><value>Memory mapping</value></data>
-  <data name="NfcReadCardTitleText.Text" xml:space="preserve"><value>Tag content</value></data>
-  <data name="NfcReadButtonText.Text" xml:space="preserve"><value>Read tag</value></data>
-  <data name="NfcUsedBytesLabelText.Text" xml:space="preserve"><value>Used space</value></data>
-  <data name="NfcSha256LabelText.Text" xml:space="preserve"><value>SHA-256</value></data>
-  <data name="NfcWriteCardTitleText.Text" xml:space="preserve"><value>Write NDEF record</value></data>
-  <data name="NfcWriteKindTextItem.Content" xml:space="preserve"><value>Text</value></data>
-  <data name="NfcWriteKindUriItem.Content" xml:space="preserve"><value>URL / URI</value></data>
-  <data name="NfcWriteButtonText.Text" xml:space="preserve"><value>Write tag</value></data>
-  <data name="NfcExportButton.Content" xml:space="preserve"><value>Export 2044B image</value></data>
-  <data name="NfcImportButton.Content" xml:space="preserve"><value>Import &amp; restore</value></data>
-  <data name="NfcRestoreFactoryButton.Content" xml:space="preserve"><value>Restore factory settings</value></data>
-  <data name="Nfc.Summary.Empty" xml:space="preserve"><value>No NDEF records found</value></data>
-  <data name="Nfc.Status.Detected" xml:space="preserve"><value>Detected</value></data>
-  <data name="Nfc.Status.NotDetected" xml:space="preserve"><value>Not detected</value></data>
-  <data name="Nfc.Status.Running" xml:space="preserve"><value>Running</value></data>
-  <data name="Nfc.Status.NotRunning" xml:space="preserve"><value>Not running</value></data>
-  <data name="Nfc.Status.ErrorTitle" xml:space="preserve"><value>NFC status check failed</value></data>
-  <data name="Nfc.Mapping.SramMirror" xml:space="preserve"><value>SRAM mirror + EEPROM</value></data>
-  <data name="Nfc.Mapping.EepromOnly" xml:space="preserve"><value>EEPROM (0x0000-0x01FE)</value></data>
-  <data name="Nfc.Notice.StartService" xml:space="preserve"><value>Start the elevated background service to read or update the built-in NFC tag.</value></data>
-  <data name="Nfc.Notice.UnavailableTitle" xml:space="preserve"><value>Built-in NFC hardware or driver unavailable</value></data>
-  <data name="Nfc.Notice.UnavailableBody" xml:space="preserve"><value>ACPI\NTAG5332 or the OEM NTAG5Driver service was not found. Meow Box does not bundle or replace OEM NFC drivers.</value></data>
-  <data name="Nfc.Read.Prompt" xml:space="preserve"><value>Click "Read tag" to inspect the current 2044-byte NTAG5 user EEPROM.</value></data>
-  <data name="Nfc.RecordKind.Text" xml:space="preserve"><value>Text</value></data>
-  <data name="Nfc.RecordKind.Uri" xml:space="preserve"><value>URL</value></data>
-  <data name="Nfc.RecordKind.Other" xml:space="preserve"><value>Data</value></data>
-  <data name="Nfc.Write.PlaceholderText" xml:space="preserve"><value>Enter text to store on the NFC tag</value></data>
-  <data name="Nfc.Write.PlaceholderUri" xml:space="preserve"><value>https://example.com</value></data>
-  <data name="Nfc.Write.ByteCountFormat" xml:space="preserve"><value>Estimated size: {0} / {1} B</value></data>
-  <data name="Nfc.Confirm.Write.Title" xml:space="preserve"><value>Write to built-in NFC tag?</value></data>
-  <data name="Nfc.Confirm.Write.Body" xml:space="preserve"><value>Write to the built-in NFC tag and verify read-back?</value></data>
-  <data name="Nfc.Confirm.Write.Primary" xml:space="preserve"><value>Write</value></data>
-  <data name="Nfc.Confirm.Restore.Title" xml:space="preserve"><value>Restore 2044-byte image to NFC tag?</value></data>
-  <data name="Nfc.Confirm.Restore.Body" xml:space="preserve"><value>Write changed blocks from {0} (SHA-256: {1}) and verify read-back?</value></data>
-  <data name="Nfc.Confirm.Restore.Primary" xml:space="preserve"><value>Restore image</value></data>
-  <data name="Nfc.Confirm.RestoreFactory.Title" xml:space="preserve"><value>Restore factory settings?</value></data>
-  <data name="Nfc.Confirm.RestoreFactory.Body" xml:space="preserve"><value>Restore the original factory default data and verify the tag?</value></data>
-  <data name="Nfc.Confirm.RestoreFactory.Primary" xml:space="preserve"><value>Restore factory settings</value></data>
-  <data name="Nfc.Message.ReadSuccess.Title" xml:space="preserve"><value>Tag read complete</value></data>
-  <data name="Nfc.Message.ReadSuccess.Body" xml:space="preserve"><value>Read {0} bytes ({1} used).</value></data>
-  <data name="Nfc.Message.WriteSuccess.Title" xml:space="preserve"><value>Tag updated</value></data>
-  <data name="Nfc.Message.WriteSuccess.Body" xml:space="preserve"><value>Updated {0} block(s) and passed read-back verification.</value></data>
-  <data name="Nfc.Message.ExportSuccess.Title" xml:space="preserve"><value>Image exported</value></data>
-  <data name="Nfc.Message.RestoreSuccess.Title" xml:space="preserve"><value>Tag restored</value></data>
-  <data name="Nfc.Error.ReadFailed" xml:space="preserve"><value>Could not read the NFC tag.</value></data>
-  <data name="Nfc.Error.WriteFailed" xml:space="preserve"><value>Could not write to the NFC tag.</value></data>
-  <data name="Nfc.Error.RestoreFailed" xml:space="preserve"><value>Could not restore the NFC tag image.</value></data>
-  <data name="Nfc.Error.InvalidImage" xml:space="preserve"><value>Invalid 2044-byte NFC image</value></data>
+  <data name="Nfc.Summary.Empty" xml:space="preserve"><value>Blank tag</value></data>
+  <data name="NfcCurrentTitle.Text" xml:space="preserve"><value>Current touchpad NFC action</value></data>
+  <data name="NfcConfigureTitle.Text" xml:space="preserve"><value>Configure tap action</value></data>
+  <data name="NfcChooseAction.Text" xml:space="preserve"><value>Choose action</value></data>
+  <data name="NfcCompatibilityInfoBar.Message" xml:space="preserve"><value>NFC support varies by phone system. Some actions, such as Wi-Fi, contacts, or text notes, may not respond automatically on iPhone.</value></data>
+  <data name="NfcWriteButton.Content" xml:space="preserve"><value>Write to touchpad</value></data>
+  <data name="NfcActionPickerDialog.PrimaryButtonText" xml:space="preserve"><value>Confirm</value></data>
+  <data name="NfcActionPickerDialog.CloseButtonText" xml:space="preserve"><value>Cancel</value></data>
+  <data name="NfcActionSearch.PlaceholderText" xml:space="preserve"><value>Search tap actions</value></data>
+  <data name="NfcNoMatches.Text" xml:space="preserve"><value>No matching actions</value></data>
+  <data name="NfcWebsite.Header" xml:space="preserve"><value>Website address</value></data>
+  <data name="NfcWebsite.PlaceholderText" xml:space="preserve"><value>example.com — https:// is added automatically</value></data>
+  <data name="NfcSsid.Header" xml:space="preserve"><value>Network name</value></data>
+  <data name="NfcSecurity.Header" xml:space="preserve"><value>Security</value></data>
+  <data name="NfcOpenNetwork.Content" xml:space="preserve"><value>Open</value></data>
+  <data name="NfcPassword.Header" xml:space="preserve"><value>Wi-Fi password</value></data>
+  <data name="NfcPassword.PlaceholderText" xml:space="preserve"><value>Enter the password to write this network</value></data>
+  <data name="NfcBlankHint.Text" xml:space="preserve"><value>Writing a blank tag clears the current content, including any factory action. Then scan the tag in Shortcuts or another automation app to set up a trigger.</value></data>
+  <data name="NfcPhone.Header" xml:space="preserve"><value>Phone number</value></data>
+  <data name="NfcEmail.Header" xml:space="preserve"><value>Email address</value></data>
+  <data name="NfcSmsBody.Header" xml:space="preserve"><value>Message (optional)</value></data>
+  <data name="NfcContactName.Header" xml:space="preserve"><value>Name</value></data>
+  <data name="NfcContactWebsite.Header" xml:space="preserve"><value>Website (optional)</value></data>
+  <data name="NfcNote.Header" xml:space="preserve"><value>Note</value></data>
+  <data name="NfcCustomLink.Header" xml:space="preserve"><value>App link</value></data>
+  <data name="NfcCustomLink.PlaceholderText" xml:space="preserve"><value>shortcuts://run-shortcut?name=Focus</value></data>
+  <data name="NfcPackageName.Header" xml:space="preserve"><value>Android package name</value></data>
+  <data name="NfcPackageName.PlaceholderText" xml:space="preserve"><value>com.tencent.mm</value></data>
+  <data name="Nfc.Action.WebUrl.Title" xml:space="preserve"><value>Open website</value></data>
+  <data name="Nfc.Action.WebUrl.Description" xml:space="preserve"><value>Open a page in the phone’s browser.</value></data>
+  <data name="Nfc.Action.Wifi.Title" xml:space="preserve"><value>Connect to Wi-Fi</value></data>
+  <data name="Nfc.Action.Wifi.Description" xml:space="preserve"><value>Share a network so the phone can join it.</value></data>
+  <data name="Nfc.Action.Empty.Title" xml:space="preserve"><value>Blank tag (automation trigger)</value></data>
+  <data name="Nfc.Action.Empty.Description" xml:space="preserve"><value>Use a tap to trigger a phone automation.</value></data>
+  <data name="Nfc.Action.PhoneCall.Title" xml:space="preserve"><value>Call phone number</value></data>
+  <data name="Nfc.Action.PhoneCall.Description" xml:space="preserve"><value>Open the dialer with the number filled in.</value></data>
+  <data name="Nfc.Action.Email.Title" xml:space="preserve"><value>Send email</value></data>
+  <data name="Nfc.Action.Email.Description" xml:space="preserve"><value>Start an email with the recipient filled in.</value></data>
+  <data name="Nfc.Action.Sms.Title" xml:space="preserve"><value>Send SMS</value></data>
+  <data name="Nfc.Action.Sms.Description" xml:space="preserve"><value>Start a text with a recipient and optional message.</value></data>
+  <data name="Nfc.Action.ContactCard.Title" xml:space="preserve"><value>Contact card</value></data>
+  <data name="Nfc.Action.ContactCard.Description" xml:space="preserve"><value>Share contact details for the phone to save.</value></data>
+  <data name="Nfc.Action.TextNote.Title" xml:space="preserve"><value>Text note</value></data>
+  <data name="Nfc.Action.TextNote.Description" xml:space="preserve"><value>Show a short note on the phone.</value></data>
+  <data name="Nfc.Action.CustomUri.Title" xml:space="preserve"><value>Custom link</value></data>
+  <data name="Nfc.Action.CustomUri.Description" xml:space="preserve"><value>Open an app or shortcut with its own link.</value></data>
+  <data name="Nfc.Action.AndroidApp.Title" xml:space="preserve"><value>Launch Android app</value></data>
+  <data name="Nfc.Action.AndroidApp.Description" xml:space="preserve"><value>Open an app by its package name.</value></data>
+  <data name="Nfc.Action.RestoreFactory.Title" xml:space="preserve"><value>Restore factory default</value></data>
+  <data name="Nfc.Action.RestoreFactory.Description" xml:space="preserve"><value>Restore the original content saved before your first write.</value></data>
+  <data name="Nfc.Reading" xml:space="preserve"><value>Reading touchpad NFC…</value></data>
+  <data name="Nfc.Unknown" xml:space="preserve"><value>Tap action unavailable</value></data>
+  <data name="Nfc.Stopped" xml:space="preserve"><value>Start the background service to use touchpad NFC.</value></data>
+  <data name="Nfc.Restart" xml:space="preserve"><value>Start the service with administrator permission to use NFC.</value></data>
+  <data name="Nfc.Unavailable" xml:space="preserve"><value>Touchpad NFC or its driver is unavailable.</value></data>
+  <data name="Nfc.Factory" xml:space="preserve"><value>Xiaomi Share (factory default)</value></data>
+  <data name="Nfc.FactoryDescription" xml:space="preserve"><value>Tap a compatible phone to share with this PC.</value></data>
+  <data name="Nfc.Other" xml:space="preserve"><value>Other content</value></data>
+  <data name="Nfc.OtherDescription" xml:space="preserve"><value>Meow Box can’t display this tap action.</value></data>
+  <data name="Nfc.Validation.Ssid" xml:space="preserve"><value>The network name is too long.</value></data>
+  <data name="Nfc.Validation.Password" xml:space="preserve"><value>The password is too long.</value></data>
+  <data name="Nfc.Validation.Package" xml:space="preserve"><value>Enter a package name such as com.tencent.mm.</value></data>
+  <data name="Nfc.Validation.Website" xml:space="preserve"><value>Enter a valid website address.</value></data>
+  <data name="Nfc.Validation.Link" xml:space="preserve"><value>Enter an app link such as weixin://.</value></data>
+  <data name="Nfc.Validation.TooLong" xml:space="preserve"><value>This content is too long for the tag. Shorten it and try again.</value></data>
+  <data name="Nfc.Confirm.Restore" xml:space="preserve"><value>Restore the original tap action?</value></data>
+  <data name="Nfc.Confirm.RestoreBody" xml:space="preserve"><value>The saved original will replace the current tap action.</value></data>
+  <data name="Nfc.Confirm.RestorePrimary" xml:space="preserve"><value>Restore factory</value></data>
+  <data name="Nfc.Confirm.Write" xml:space="preserve"><value>Update touchpad NFC?</value></data>
+  <data name="Nfc.Confirm.WriteBody" xml:space="preserve"><value>This will replace the current tap action.</value></data>
+  <data name="Nfc.Confirm.WifiBody" xml:space="preserve"><value>This will replace the current tap action. Anyone who scans the tag can read the network details, including any saved password.</value></data>
+  <data name="Nfc.Restored" xml:space="preserve"><value>Factory default restored</value></data>
+  <data name="Nfc.Written" xml:space="preserve"><value>Touchpad NFC updated</value></data>
+  <data name="Nfc.Error.ReadFailed" xml:space="preserve"><value>Could not read touchpad NFC. Reopen this page to try again.</value></data>
+  <data name="Nfc.Error.WriteFailed" xml:space="preserve"><value>Could not update touchpad NFC.</value></data>
+  <data name="Nfc.Error.RestoreFailed" xml:space="preserve"><value>Could not restore the original tap action.</value></data>
   <!-- Lane A -->
   <data name="TrayQuickHubText.Text" xml:space="preserve"><value>Quick panel on tray click</value></data>
   <data name="TrayQuickHubDescription.Text" xml:space="preserve"><value>Click the tray icon to open quick controls. Turn this off to open the main window instead.</value></data>
@@ -1392,94 +1415,6 @@
   <data name="Battery.Cycle.MoveLeftTooltip" xml:space="preserve"><value>Move earlier</value></data>
   <data name="Battery.Cycle.MoveRightTooltip" xml:space="preserve"><value>Move later</value></data>
   <data name="Battery.Cycle.KeepOneTooltip" xml:space="preserve"><value>At least one mode must remain enabled</value></data>
-  <!-- Lane C -->
-  <data name="NfcCurrentEyebrowText.Text" xml:space="preserve"><value>CURRENT CONTENT</value></data>
-  <data name="NfcWriteSectionTitleText.Text" xml:space="preserve"><value>Write content</value></data>
-  <data name="NfcWriteSectionSubtitleText.Text" xml:space="preserve"><value>Choose a content type below, fill in the details, and write it to the touchpad NFC tag.</value></data>
-  <data name="NfcScenarioWifiTitleText.Text" xml:space="preserve"><value>Wi-Fi</value></data>
-  <data name="NfcScenarioWifiSubtitleText.Text" xml:space="preserve"><value>Tap to join Wi-Fi</value></data>
-  <data name="NfcScenarioUrlTitleText.Text" xml:space="preserve"><value>Website</value></data>
-  <data name="NfcScenarioUrlSubtitleText.Text" xml:space="preserve"><value>Tap to open a link</value></data>
-  <data name="NfcScenarioContactTitleText.Text" xml:space="preserve"><value>Contact</value></data>
-  <data name="NfcScenarioContactSubtitleText.Text" xml:space="preserve"><value>Card, phone, or email</value></data>
-  <data name="NfcScenarioNoteTitleText.Text" xml:space="preserve"><value>Text</value></data>
-  <data name="NfcScenarioNoteSubtitleText.Text" xml:space="preserve"><value>Show custom text</value></data>
-  <data name="NfcWifiSsidLabelText.Text" xml:space="preserve"><value>Network name (SSID)</value></data>
-  <data name="NfcWifiSsidTextBox.PlaceholderText" xml:space="preserve"><value>Home_5G</value></data>
-  <data name="NfcWifiAuthLabelText.Text" xml:space="preserve"><value>Security</value></data>
-  <data name="NfcWifiAuthWpa2Item.Content" xml:space="preserve"><value>WPA / WPA2 / WPA3</value></data>
-  <data name="NfcWifiAuthWpaItem.Content" xml:space="preserve"><value>WPA</value></data>
-  <data name="NfcWifiAuthWepItem.Content" xml:space="preserve"><value>WEP</value></data>
-  <data name="NfcWifiAuthOpenItem.Content" xml:space="preserve"><value>None (Open)</value></data>
-  <data name="NfcWifiPasswordLabelText.Text" xml:space="preserve"><value>Password</value></data>
-  <data name="NfcWifiPasswordBox.PlaceholderText" xml:space="preserve"><value>Enter Wi-Fi password</value></data>
-  <data name="NfcUrlPresetsLabelText.Text" xml:space="preserve"><value>Quick prefixes</value></data>
-  <data name="NfcUrlPresetSocialButton.Content" xml:space="preserve"><value>Bilibili</value></data>
-  <data name="NfcUrlPresetDocsButton.Content" xml:space="preserve"><value>Docs</value></data>
-  <data name="NfcUrlAddressLabelText.Text" xml:space="preserve"><value>Web address (https:// is added automatically)</value></data>
-  <data name="NfcUrlTextBox.PlaceholderText" xml:space="preserve"><value>example.com</value></data>
-  <data name="NfcContactModeVCardButton.Content" xml:space="preserve"><value>Contact card</value></data>
-  <data name="NfcContactModeTelButton.Content" xml:space="preserve"><value>Phone</value></data>
-  <data name="NfcContactModeMailButton.Content" xml:space="preserve"><value>Email</value></data>
-  <data name="NfcContactNameLabelText.Text" xml:space="preserve"><value>Name</value></data>
-  <data name="NfcContactNameTextBox.PlaceholderText" xml:space="preserve"><value>Your name</value></data>
-  <data name="NfcContactPhoneLabelText.Text" xml:space="preserve"><value>Phone</value></data>
-  <data name="NfcContactPhoneTextBox.PlaceholderText" xml:space="preserve"><value>+1 555 010 0000</value></data>
-  <data name="NfcContactEmailLabelText.Text" xml:space="preserve"><value>Email</value></data>
-  <data name="NfcContactEmailTextBox.PlaceholderText" xml:space="preserve"><value>name@example.com</value></data>
-  <data name="NfcContactWebsiteLabelText.Text" xml:space="preserve"><value>Website (optional)</value></data>
-  <data name="NfcContactWebsiteTextBox.PlaceholderText" xml:space="preserve"><value>example.com</value></data>
-  <data name="NfcNoteTemplateLostButton.Content" xml:space="preserve"><value>Lost &amp; found</value></data>
-  <data name="NfcNoteTemplateDeviceButton.Content" xml:space="preserve"><value>Device note</value></data>
-  <data name="NfcNoteContentLabelText.Text" xml:space="preserve"><value>Text content</value></data>
-  <data name="NfcNoteTextBox.PlaceholderText" xml:space="preserve"><value>Enter text to display when tapped</value></data>
-  <data name="NfcRestoreFactoryButtonText.Text" xml:space="preserve"><value>Restore factory settings</value></data>
-  <data name="NfcAdvancedHeaderTitleText.Text" xml:space="preserve"><value>Advanced</value></data>
-  <data name="Nfc.Note.TemplateLost" xml:space="preserve"><value>If found, please contact: </value></data>
-  <data name="Nfc.Note.TemplateDevice" xml:space="preserve"><value>Device note: </value></data>
-  <data name="Nfc.Confirm.WriteScenario.Body" xml:space="preserve"><value>Write "{0}" to the touchpad NFC tag?</value></data>
-  <data name="Nfc.Confirm.SummaryWifi" xml:space="preserve"><value>Wi-Fi ({0})</value></data>
-  <data name="Nfc.Confirm.SummaryContact" xml:space="preserve"><value>Contact card ({0})</value></data>
-  <data name="Nfc.RestoreFactory.AlreadyDefaultTitle" xml:space="preserve"><value>Restore factory settings</value></data>
-  <data name="Nfc.RestoreFactory.AlreadyDefaultBody" xml:space="preserve"><value>The tag already contains factory default data.</value></data>
-  <data name="Nfc.RecordKind.Wifi" xml:space="preserve"><value>Wi-Fi</value></data>
-  <data name="Nfc.RecordKind.VCard" xml:space="preserve"><value>vCard</value></data>
-  <data name="Nfc.Hero.ServiceStopped.Title" xml:space="preserve"><value>Background service not running</value></data>
-  <data name="Nfc.Hero.ServiceStopped.Body" xml:space="preserve"><value>Start the background service above to read or write the built-in NFC tag.</value></data>
-  <data name="Nfc.Hero.Unavailable.Title" xml:space="preserve"><value>Built-in NFC unavailable</value></data>
-  <data name="Nfc.Hero.Unavailable.Body" xml:space="preserve"><value>NTAG5 hardware or the OEM driver was not detected on this device.</value></data>
-  <data name="Nfc.Hero.Reading.Title" xml:space="preserve"><value>Reading tag...</value></data>
-  <data name="Nfc.Hero.Reading.Body" xml:space="preserve"><value>Reading current content from the touchpad NFC tag.</value></data>
-  <data name="Nfc.Hero.NotRead.Title" xml:space="preserve"><value>Built-in NFC tag</value></data>
-  <data name="Nfc.Hero.NotRead.Body" xml:space="preserve"><value>Select "Read tag" to inspect what is currently stored on the touchpad NFC tag.</value></data>
-  <data name="Nfc.Pill.FactoryDefault" xml:space="preserve"><value>Factory default</value></data>
-  <data name="Nfc.Pill.Custom" xml:space="preserve"><value>Custom</value></data>
-  <data name="Nfc.Hero.XiaomiShare.Title" xml:space="preserve"><value>Xiaomi Share</value></data>
-  <data name="Nfc.Hero.XiaomiShare.Body" xml:space="preserve"><value>Tap a Xiaomi phone on the touchpad to trigger Xiaomi Share.</value></data>
-  <data name="Nfc.Hero.Wifi.Title" xml:space="preserve"><value>Wi-Fi network</value></data>
-  <data name="Nfc.Hero.Wifi.Body" xml:space="preserve"><value>Tap a phone on the touchpad to prompt connecting to this Wi-Fi network.</value></data>
-  <data name="Nfc.Wifi.NoPassword" xml:space="preserve"><value>No password</value></data>
-  <data name="Nfc.Wifi.PasswordMasked" xml:space="preserve"><value>Password: ••••••••</value></data>
-  <data name="Nfc.Wifi.AuthOpen" xml:space="preserve"><value>Open</value></data>
-  <data name="Nfc.Hero.WebUrl.Title" xml:space="preserve"><value>Website</value></data>
-  <data name="Nfc.Hero.WebUrl.Body" xml:space="preserve"><value>Tap a phone on the touchpad to open this link in a browser.</value></data>
-  <data name="Nfc.Hero.ContactCard.Title" xml:space="preserve"><value>Contact card</value></data>
-  <data name="Nfc.Hero.ContactCard.Body" xml:space="preserve"><value>Tap a phone on the touchpad to save this contact.</value></data>
-  <data name="Nfc.Hero.Phone.Pill" xml:space="preserve"><value>Phone</value></data>
-  <data name="Nfc.Hero.Phone.Title" xml:space="preserve"><value>Phone number</value></data>
-  <data name="Nfc.Hero.Phone.Body" xml:space="preserve"><value>Tap a phone on the touchpad to dial this number.</value></data>
-  <data name="Nfc.Hero.Email.Pill" xml:space="preserve"><value>Email</value></data>
-  <data name="Nfc.Hero.Email.Title" xml:space="preserve"><value>Email address</value></data>
-  <data name="Nfc.Hero.Email.Body" xml:space="preserve"><value>Tap a phone on the touchpad to compose an email.</value></data>
-  <data name="Nfc.Hero.TextNote.Title" xml:space="preserve"><value>Text</value></data>
-  <data name="Nfc.Hero.TextNote.Body" xml:space="preserve"><value>Tap a phone on the touchpad to view this text.</value></data>
-  <data name="Nfc.Hero.Empty.Title" xml:space="preserve"><value>Empty tag</value></data>
-  <data name="Nfc.Hero.Empty.Body" xml:space="preserve"><value>No readable NDEF content was found on the tag.</value></data>
-  <data name="Nfc.Hero.Custom.Title" xml:space="preserve"><value>Custom data</value></data>
-  <data name="Nfc.Hero.Custom.Body" xml:space="preserve"><value>The tag contains non-standard data. Expand Advanced below to inspect.</value></data>
-  <data name="Nfc.Validation.WifiSsidTooLong" xml:space="preserve"><value>Wi-Fi network name cannot exceed 32 bytes.</value></data>
-  <data name="Nfc.Validation.WifiPasswordRequired" xml:space="preserve"><value>Enter a Wi-Fi password, or switch security to None (Open).</value></data>
-  <data name="Nfc.Validation.WifiPasswordTooLong" xml:space="preserve"><value>Wi-Fi password cannot exceed 64 bytes.</value></data>
   <!-- Lane D -->
   <data name="ShortcutRecorder.Placeholder" xml:space="preserve"><value>Click to record shortcut</value></data>
   <data name="ShortcutRecorder.ClickToRecord" xml:space="preserve"><value>Click to record</value></data>

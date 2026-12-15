@@ -16,8 +16,6 @@ public interface INtag5Device : IDisposable
 
     byte[] ReadUserMemory(CancellationToken cancellationToken = default);
 
-    Ntag5RuntimeStatus ReadRuntimeStatus();
-
     void WriteBlock(int blockAddress, ReadOnlySpan<byte> data);
 }
 
@@ -33,8 +31,6 @@ public sealed class SpbNtag5Device : INtag5Device
     private const uint IoctlOpen = 0x04000400;
     private const uint IoctlClose = 0x04000404;
     private const uint IoctlWriteRead = 0x04000410;
-    private const int ConfigSessionBlockAddress = 0x10A1;
-    private const byte Config1RegisterAddress = 0x01;
     private const uint ScManagerConnect = 0x0001;
     private const uint ServiceQueryStatus = 0x0004;
     private const uint ServiceRunningState = 4;
@@ -164,12 +160,6 @@ public sealed class SpbNtag5Device : INtag5Device
         return result;
     }
 
-    public Ntag5RuntimeStatus ReadRuntimeStatus()
-    {
-        var config1 = ReadRegister(ConfigSessionBlockAddress, Config1RegisterAddress);
-        return new Ntag5RuntimeStatus(config1);
-    }
-
     public void WriteBlock(int blockAddress, ReadOnlySpan<byte> data)
     {
         EnsureConnected();
@@ -208,7 +198,7 @@ public sealed class SpbNtag5Device : INtag5Device
         Ntag5Memory.ValidateBlockAddress(blockAddress);
 
         var startOffset = blockAddress * Ntag5Memory.BytesPerBlock;
-        if (byteCount < 1 || startOffset + byteCount > Ntag5Memory.UserByteCount)
+        if (byteCount < 1 || byteCount > Ntag5Memory.UserByteCount - startOffset)
         {
             throw new ArgumentOutOfRangeException(nameof(byteCount));
         }
@@ -222,30 +212,6 @@ public sealed class SpbNtag5Device : INtag5Device
         }
 
         return output;
-    }
-
-    private byte ReadRegister(int blockAddress, byte registerAddress)
-    {
-        EnsureConnected();
-        if (blockAddress is < 0 or > ushort.MaxValue)
-        {
-            throw new ArgumentOutOfRangeException(nameof(blockAddress));
-        }
-
-        var request = new[]
-        {
-            (byte)(blockAddress >> 8),
-            (byte)blockAddress,
-            registerAddress
-        };
-        var output = new byte[1];
-        Control(IoctlWriteRead, request, output, out var returned);
-        if (returned != output.Length)
-        {
-            throw new IOException($"Driver returned {returned} bytes while reading register.");
-        }
-
-        return output[0];
     }
 
     private SafeFileHandle Handle => IsConnected

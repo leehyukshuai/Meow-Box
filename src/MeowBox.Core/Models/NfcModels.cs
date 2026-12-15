@@ -6,7 +6,6 @@ public static class Ntag5Memory
 {
     public const int FirstUserBlock = 0x0000;
     public const int LastI2cUserBlock = 0x01FE;
-    public const int LastSramMirrorBlock = 0x003F;
     public const int UserBlockCount = LastI2cUserBlock + 1;
     public const int BytesPerBlock = 4;
     public const int UserByteCount = UserBlockCount * BytesPerBlock;
@@ -56,41 +55,13 @@ public static class Ntag5Memory
     public static string Sha256(ReadOnlySpan<byte> data) => Convert.ToHexString(SHA256.HashData(data));
 }
 
-public enum Ntag5ArbiterMode
-{
-    Normal = 0,
-    SramMirror = 1,
-    SramPassThrough = 2,
-    SramPhdc = 3
-}
-
-public enum Ntag5UseCase
-{
-    I2cTarget = 0,
-    I2cController = 1,
-    GpioPwm = 2,
-    HostInterfaceDisabled = 3
-}
-
-public sealed record Ntag5RuntimeStatus(byte Config1Register)
-{
-    public bool SramEnabled => (Config1Register & 0x02) != 0;
-
-    public Ntag5ArbiterMode ArbiterMode => (Ntag5ArbiterMode)((Config1Register >> 2) & 0x03);
-
-    public Ntag5UseCase UseCase => (Ntag5UseCase)((Config1Register >> 4) & 0x03);
-
-    public bool TransferDirectionNfcToI2c => (Config1Register & 0x01) != 0;
-
-    public bool IsSramMirrorActive => SramEnabled && ArbiterMode == Ntag5ArbiterMode.SramMirror;
-}
-
 public static class NfcRecordKind
 {
     public const string Text = "Text";
     public const string Uri = "Uri";
     public const string Wifi = "Wifi";
     public const string VCard = "VCard";
+    public const string AndroidApp = "AndroidApp";
     public const string Other = "Other";
 }
 
@@ -125,7 +96,10 @@ public enum NfcTagScenarioKind
     PhoneCall = 6,
     Email = 7,
     TextNote = 8,
-    CustomData = 9
+    CustomData = 9,
+    Sms = 10,
+    CustomUri = 11,
+    AndroidApp = 12
 }
 
 public sealed record NfcDetectedScenario(
@@ -191,18 +165,6 @@ public sealed class NfcStatusSnapshot
 
     public string? StatusError { get; set; }
 
-    public bool HasRuntimeStatus { get; set; }
-
-    public byte Config1Register { get; set; }
-
-    public bool SramEnabled { get; set; }
-
-    public bool IsSramMirrorActive { get; set; }
-
-    public int ArbiterMode { get; set; }
-
-    public int UseCase { get; set; }
-
     public bool HasFactoryBackup { get; set; }
 
     public int BackupCount { get; set; }
@@ -228,11 +190,7 @@ public sealed class NfcReadResult
 
     public string SummaryText { get; set; } = string.Empty;
 
-    public bool HasRuntimeStatus { get; set; }
-
-    public byte Config1Register { get; set; }
-
-    public bool IsSramMirrorActive { get; set; }
+    public bool MatchesFactoryBackup { get; set; }
 
     public bool HasFactoryBackup { get; set; }
 
