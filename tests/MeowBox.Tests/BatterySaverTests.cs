@@ -19,6 +19,7 @@ public sealed class BatterySaverTests
     private readonly List<BuiltInOsdDefinition> _osds = [];
     private BatteryControlState _state = new() { Supported = true, BatteryLevelPercent = 61 };
     private readonly List<bool> _windowsWrites = [];
+    private long _now;
 
     public BatterySaverTests()
     {
@@ -35,7 +36,7 @@ public sealed class BatterySaverTests
                 ChargeLimitPercent = _state.ChargeLimitPercent,
                 BatteryLevelPercent = _state.BatteryLevelPercent
             };
-        }, RecordWindowsWrite, _osds.Add);
+        }, RecordWindowsWrite, _osds.Add, () => _now);
     }
 
     private bool RecordWindowsWrite(bool enabled)
@@ -365,6 +366,105 @@ public sealed class BatterySaverTests
         Assert.Equal(firmwareMode == Silent ? Array.Empty<string>() : [Silent], _writes);
         Assert.Empty(_windowsWrites);
         Assert.Empty(_osds);
+    }
+
+    [Fact]
+    public async Task AcRecoveryHidesFirmwareDriftAndRepairsItWithoutRepeatedAnnouncements()
+    {
+        _preferences.PerformanceModeCycleKeys = [Silent, Smart];
+        Apply(WorkerCommandType.EnterBatterySaver);
+        await _coordinator.WindowsSync;
+        _state.IsAcPowered = true;
+        _state.PerformanceModeKey = Smart;
+        _coordinator.OnAcConnected();
+        Apply();
+        var recovery = Assert.IsType<BatterySaverCoordinator.AcRecovery>(_coordinator.Recovery);
+
+        BatteryControlState Snapshot(string raw) => _coordinator.DescribeSnapshot(new BatteryControlState
+        {
+            Supported = true, IsAcPowered = true, PerformanceModeKey = raw, ChargeLimitPercent = 80
+        }, _preferences);
+
+        foreach (var at in new[] { 0, 200, 300, 450, 600, 800, 1300 })
+        {
+            _now = at;
+            if (at is 0 or 200 or 600)
+            {
+                _state.PerformanceModeKey = Smart;
+                // Duplicate power broadcasts must neither start a new window nor write hardware.
+                var count = _writes.Count;
+                _coordinator.Apply(new BatteryControlState
+                {
+                    Supported = true, IsAcPowered = true, PerformanceModeKey = Smart
+                }, _preferences);
+                Assert.Equal(count, _writes.Count);
+                Assert.Same(recovery, _coordinator.Recovery);
+            }
+
+            var snapshot = Snapshot(_state.PerformanceModeKey);
+            Assert.Equal(Silent, snapshot.PerformanceModeKey);
+            Assert.Equal(Silent, snapshot.SelectedPerformanceModeKey);
+            Assert.False(snapshot.IsBatterySaverEnabled);
+            Assert.Equal(80, snapshot.ChargeLimitPercent);
+            if (at is 300 or 800 or 1300)
+            {
+                _coordinator.RecheckAcRecovery(recovery.Version, _state);
+                _state.PerformanceModeKey = _writes.Last();
+                Assert.Equal(Silent, _state.PerformanceModeKey);
+            }
+        }
+
+        await _coordinator.WindowsSync;
+        Assert.Equal([Battery, Silent, Silent, Silent], _writes);
+        Assert.Equal([true, false], _windowsWrites);
+        Assert.Equal([BuiltInOsdAsset.PerformanceBattery, BuiltInOsdAsset.PerformanceSilent],
+            _osds.Select(osd => osd.AssetKey));
+        _now = 1500;
+        Assert.Null(_coordinator.Recovery);
+        Assert.Equal(Smart, Snapshot(Smart).PerformanceModeKey);
+    }
+
+    [Theory]
+    [InlineData(Smart)]
+    [InlineData(HotkeyActionType.CyclePerformanceMode)]
+    public void ManualSelectionCancelsStaleAcRepairsImmediately(string request)
+    {
+        Apply(WorkerCommandType.EnterBatterySaver);
+        _state.IsAcPowered = true;
+        Apply();
+        var recovery = Assert.IsType<BatterySaverCoordinator.AcRecovery>(_coordinator.Recovery);
+        _now = 200;
+        Apply(request);
+        Assert.Null(_coordinator.Recovery);
+        _now = 800;
+        _coordinator.RecheckAcRecovery(recovery.Version, _state);
+        Assert.Equal(Smart, _coordinator.DescribeSnapshot(_state, _preferences).SelectedPerformanceModeKey);
+        Assert.Equal([Battery, Silent, Smart], _writes);
+        Assert.Equal(BuiltInOsdAsset.PerformanceSmart, _osds.Last().AssetKey);
+    }
+
+    [Fact]
+    public void UnplugAndReconnectInvalidateTheFirstAcRecovery()
+    {
+        _state.BatteryLevelPercent = 10;
+        Apply();
+        _state.IsAcPowered = true;
+        Apply();
+        var first = Assert.IsType<BatterySaverCoordinator.AcRecovery>(_coordinator.Recovery);
+        _state.IsAcPowered = false;
+        Apply();
+        Assert.Null(_coordinator.Recovery);
+        _preferences.PerformanceModeCycleKeys = [Extreme, Silent];
+        _state.IsAcPowered = true;
+        Apply();
+        var second = Assert.IsType<BatterySaverCoordinator.AcRecovery>(_coordinator.Recovery);
+        Assert.NotEqual(first.Version, second.Version);
+        _state.PerformanceModeKey = Smart;
+        _coordinator.RecheckAcRecovery(first.Version, _state);
+        Assert.Equal([Battery, Silent, Battery, Beast], _writes);
+        var snapshot = _coordinator.DescribeSnapshot(_state, _preferences);
+        Assert.Equal(Beast, snapshot.PerformanceModeKey);
+        Assert.Equal(Extreme, snapshot.SelectedPerformanceModeKey);
     }
 
     [Fact]

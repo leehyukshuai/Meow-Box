@@ -159,11 +159,11 @@ public sealed partial class BatteryPage : Page
 
             // Immediately reflect AC/DC adapter plug/unplug and battery % from Win32 GetSystemPowerStatus.
             Controller.RefreshLocalPowerStatus();
-            ScheduleSilentWorkerBatteryRefresh();
+            _ = ScheduleSilentWorkerBatteryRefreshAsync();
         });
     }
 
-    private void ScheduleSilentWorkerBatteryRefresh()
+    private async Task ScheduleSilentWorkerBatteryRefreshAsync()
     {
         if (!_isActive || !Controller.ServiceRunning || !Controller.WorkerElevated)
         {
@@ -176,23 +176,18 @@ public sealed partial class BatteryPage : Page
         var token = cts.Token;
         _powerSyncDebounceCts = cts;
 
-        _ = Task.Run(async () =>
+        // Resume on the UI dispatcher so a delayed read cannot race selection updates on a pool thread.
+        try
         {
-            try
+            await Task.Delay(PowerChangeWorkerSyncDebounceMs, token);
+            if (!token.IsCancellationRequested && _isActive)
             {
-                await Task.Delay(PowerChangeWorkerSyncDebounceMs, token);
-                if (!token.IsCancellationRequested && _isActive)
-                {
-                    await Controller.RefreshBatteryControlStateSilentlyAsync();
-                }
+                await Controller.RefreshBatteryControlStateSilentlyAsync();
             }
-            catch (OperationCanceledException)
-            {
-            }
-            catch (ObjectDisposedException)
-            {
-            }
-        });
+        }
+        catch (OperationCanceledException)
+        {
+        }
     }
 
     private void OnPerformanceCycleItemsChanged(object? sender, NotifyCollectionChangedEventArgs e)
@@ -353,7 +348,7 @@ public sealed partial class BatteryPage : Page
         SyncWindowsEnergySaverToggle.IsOn = Controller.SyncWindowsEnergySaver;
         SyncWindowsEnergySaverToggle.IsEnabled = !Controller.BatteryControlBusy;
 
-        SyncPerformanceModeSelectionUi(canShowBatteryControls
+        SyncPerformanceModeSelectionUi(Controller.ServiceRunning
             ? Controller.CurrentPerformanceSelectionKey
             : BatteryControlCatalog.Smart);
         SyncBatterySaverThresholdPillsUi(Controller.SwitchToBatteryModeOnDcThresholdPercent, !Controller.BatteryControlBusy);

@@ -9,16 +9,24 @@ namespace MeowBox.Worker.Services;
 internal sealed class BatterySaverCoordinator(
     Func<string, BatteryControlState> setHardware,
     Func<bool, bool> setWindowsSaver,
-    Action<BuiltInOsdDefinition> showOsd)
+    Action<BuiltInOsdDefinition> showOsd,
+    Func<long>? tickCount = null)
 {
+    internal sealed record AcRecovery(int Version, string RawMode, long StartedAt);
+
+    private readonly Func<long> _now = tickCount ?? (() => Environment.TickCount64);
+    private volatile AcRecovery? _recovery;
+    private int _recoveryVersion;
     private int? _threshold;
-    private string? _mode;
+    private volatile string? _mode;
     private bool? _manualSaverOnDc;
     private bool _windowsSaverRequested;
     private bool _releasePending;
     private int _syncVersion;
 
     internal Task WindowsSync { get; private set; } = Task.CompletedTask;
+    internal AcRecovery? Recovery => _recovery is { } recovery && _now() - recovery.StartedAt < 1500
+        ? recovery : null;
 
     public void OnAcConnected()
     {
@@ -49,7 +57,35 @@ internal sealed class BatterySaverCoordinator(
         }, TaskScheduler.Default);
     }
 
-    public static BatteryControlState Describe(BatteryControlState state, AppPreferences preferences)
+    // Only project detached IPC/tray snapshots. Firmware checks must see the actual WMI mode.
+    internal BatteryControlState DescribeSnapshot(BatteryControlState state, AppPreferences preferences)
+    {
+        if (state.Supported && state.IsAcPowered)
+        {
+            // A WMI read can populate the cache before the first AC write completes.
+            var committed = _mode;
+            state.PerformanceModeKey = Recovery?.RawMode ??
+                (committed == Battery ? Battery : state.PerformanceModeKey);
+        }
+
+        return Describe(state, preferences);
+    }
+
+    internal void RecheckAcRecovery(int version, BatteryControlState actual)
+    {
+        if (Recovery is not { } recovery || recovery.Version != version || !actual.Supported || !actual.IsAcPowered)
+        {
+            return;
+        }
+
+        ReleaseWindowsSaver();
+        if (actual.PerformanceModeKey != recovery.RawMode)
+        {
+            setHardware(recovery.RawMode);
+        }
+    }
+
+    private static BatteryControlState Describe(BatteryControlState state, AppPreferences preferences)
     {
         state.IsBatterySaverEnabled = state.PerformanceModeKey == Battery;
         state.EnergySaverThresholdPercent = preferences.SwitchToBatteryModeOnDcThresholdPercent;
@@ -89,6 +125,16 @@ internal sealed class BatterySaverCoordinator(
             return state;
         }
 
+        if (request is not null || !ac)
+        {
+            _recovery = null;
+        }
+        else if (Recovery is not null)
+        {
+            // AC, charge and Windows saver notifications can all describe the same plug-in.
+            return DescribeSnapshot(state, preferences);
+        }
+
         var automatic = threshold == AutoSwitchAlwaysThreshold ||
             (threshold > 0 && (state.BatteryLevelPercent < 0 ? saving : state.BatteryLevelPercent <= threshold));
         var target = request switch
@@ -107,6 +153,11 @@ internal sealed class BatterySaverCoordinator(
         if (changed || raw != state.PerformanceModeKey)
         {
             updated = setHardware(raw);
+            if (ac && saving && request is null)
+            {
+                _recovery = new AcRecovery(++_recoveryVersion, raw, _now());
+            }
+
             if (changed)
             {
                 showOsd(new BuiltInOsdDefinition(GetPerformanceModeLabel(raw), GetPerformanceModeOsdAssetKey(raw)));

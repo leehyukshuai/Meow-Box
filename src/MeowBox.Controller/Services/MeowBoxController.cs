@@ -1627,10 +1627,17 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
 
     private async Task<bool> RefreshBatteryControlStateCoreAsync()
     {
+        var selectionAtRequest = CurrentPerformanceSelectionKey;
         var response = await _workerPipeClient.SendAsync(new WorkerRequest
         {
             Command = WorkerCommandType.GetBatteryControlState
         }, 2500);
+
+        // A newer selection or Worker announcement supersedes an in-flight power refresh.
+        if (selectionAtRequest != CurrentPerformanceSelectionKey)
+        {
+            return BatteryStateKnown && BatteryControlSupported;
+        }
 
         if (response?.Success != true || response.Battery is null)
         {
@@ -1640,7 +1647,11 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         }
 
         ApplyWorkerSnapshot(response.Status);
-        ApplyBatteryState(response.Battery);
+        if (response.Status?.Battery is null)
+        {
+            ApplyBatteryState(response.Battery);
+        }
+
         if (response.Battery.Supported)
         {
             BatteryControlStatusMessage = ResourceStringService.GetString("Battery.Status.Connected", "Connected to low-level battery controls.");

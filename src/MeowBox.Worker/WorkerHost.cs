@@ -270,12 +270,7 @@ internal sealed class WorkerHost : IDisposable
                 Success = true,
                 Status = BuildStatus()
             })),
-            WorkerCommandType.GetBatteryControlState => Task.FromResult(new WorkerRequestResult(new WorkerResponse
-            {
-                Success = true,
-                Battery = DecorateBatteryState(_batteryControlService.QueryState()),
-                Status = BuildStatus()
-            })),
+            WorkerCommandType.GetBatteryControlState => Task.FromResult(new WorkerRequestResult(GetBatteryControlState())),
             WorkerCommandType.SetPerformanceMode or WorkerCommandType.EnterBatterySaver or WorkerCommandType.ExitBatterySaver
                 => Task.FromResult(new WorkerRequestResult(SetPerformanceMode(request))),
             WorkerCommandType.SetChargeLimit => Task.FromResult(new WorkerRequestResult(SetChargeLimit(request))),
@@ -305,6 +300,11 @@ internal sealed class WorkerHost : IDisposable
         // Keep a brief AC connection even if both notifications queue before the next evaluation.
         if (_windowsPowerModeService.IsAcPowered())
         {
+            if (_batterySaver.Recovery is not null)
+            {
+                return;
+            }
+
             Interlocked.Exchange(ref _acConnected, 1);
         }
 
@@ -401,14 +401,14 @@ internal sealed class WorkerHost : IDisposable
         }
 
         _batteryResumeCoordinator.ApplyManualChargeLimit(request.ChargeLimitPercent.Value);
-        var batteryState = GetEffectiveBatteryState();
+        var status = BuildStatus();
         _ = RefreshBatteryStateAfterMutationAsync();
 
         return new WorkerResponse
         {
             Success = true,
-            Battery = batteryState,
-            Status = BuildStatus()
+            Battery = status.Battery,
+            Status = status
         };
     }
 
@@ -717,7 +717,7 @@ internal sealed class WorkerHost : IDisposable
 
             await Task.Run(() => ApplyPowerState(null), cancellationToken).ConfigureAwait(false);
             await Task.Delay(900, cancellationToken).ConfigureAwait(false);
-            await Task.Run(() => DecorateBatteryState(_batteryControlService.QueryState()), cancellationToken).ConfigureAwait(false);
+            await Task.Run(_batteryControlService.QueryState, cancellationToken).ConfigureAwait(false);
             await NotifyControllerAsync(WorkerNotificationType.Started).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
@@ -741,7 +741,7 @@ internal sealed class WorkerHost : IDisposable
             _ = await _batteryResumeCoordinator.HandleSystemResumeAsync(cancellationToken).ConfigureAwait(false);
             await Task.Run(() => ApplyPowerState(null), cancellationToken).ConfigureAwait(false);
             await Task.Delay(900, cancellationToken).ConfigureAwait(false);
-            await Task.Run(() => DecorateBatteryState(_batteryControlService.QueryState()), cancellationToken).ConfigureAwait(false);
+            await Task.Run(_batteryControlService.QueryState, cancellationToken).ConfigureAwait(false);
             await NotifyControllerAsync(WorkerNotificationType.Started).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
@@ -1140,6 +1140,37 @@ internal sealed class WorkerHost : IDisposable
             });
     }
 
+    private async Task VerifyAcRecoveryAsync(BatterySaverCoordinator.AcRecovery recovery)
+    {
+        foreach (var offset in new[] { 300, 800, 1300 })
+        {
+            try
+            {
+                var remaining = Math.Max(0, recovery.StartedAt + offset - Environment.TickCount64);
+                await Task.Delay(TimeSpan.FromMilliseconds(remaining), _shutdown.Running).ConfigureAwait(false);
+                lock (_performanceModeSync)
+                {
+                    if (_shutdown.Running.IsCancellationRequested || _batterySaver.Recovery?.Version != recovery.Version)
+                    {
+                        return;
+                    }
+
+                    var actual = ReadBatteryState(refresh: true);
+                    _batterySaver.RecheckAcRecovery(recovery.Version, actual);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (Exception exception)
+            {
+                // A transient WMI failure should not abandon the remaining checks.
+                _stateMessage = exception.Message;
+            }
+        }
+    }
+
     private async Task RefreshBatteryStateAfterMutationAsync()
     {
         try
@@ -1153,12 +1184,8 @@ internal sealed class WorkerHost : IDisposable
                     return;
                 }
 
-                // Re-evaluate once after firmware settles, without scheduling another refresh.
-                var actual = DecorateBatteryState(_batteryControlService.QueryState());
-                if (actual.Supported)
-                {
-                    _batterySaver.Apply(actual, _configuration.Preferences);
-                }
+                // This check can itself be the first observer of an AC connection.
+                ApplyPowerState(null, firmwareCheck: true);
             }
 
             RefreshTrayTooltip();
@@ -1330,11 +1357,19 @@ internal sealed class WorkerHost : IDisposable
         };
     }
 
-    private WorkerStatus BuildStatus()
+    private WorkerResponse GetBatteryControlState()
     {
-        var batteryState = _batteryControlService.TryGetCachedState(out var cachedBatteryState)
-            ? DecorateBatteryState(cachedBatteryState)
-            : null;
+        lock (_performanceModeSync)
+        {
+            var battery = _batterySaver.DescribeSnapshot(
+                ReadBatteryState(refresh: _batterySaver.Recovery is null), _configuration.Preferences);
+            return new WorkerResponse { Success = true, Battery = battery, Status = BuildStatus(battery) };
+        }
+    }
+
+    private WorkerStatus BuildStatus(BatteryControlState? batteryState = null)
+    {
+        batteryState ??= GetBatterySnapshot();
 
         return new WorkerStatus
         {
@@ -1351,7 +1386,7 @@ internal sealed class WorkerHost : IDisposable
     }
 
     private BatteryControlState ApplyPowerState(
-        string? request, int? trayThreshold = null)
+        string? request, int? trayThreshold = null, bool firmwareCheck = false)
     {
         lock (_performanceModeSync)
         {
@@ -1370,9 +1405,8 @@ internal sealed class WorkerHost : IDisposable
                 _batterySaver.ReleaseWindowsSaver();
             }
 
-            var state = request is null
-                ? DecorateBatteryState(_batteryControlService.QueryState())
-                : GetEffectiveBatteryState();
+            var recovery = _batterySaver.Recovery;
+            var state = ReadBatteryState(refresh: request is null && recovery is null);
             if (!state.Supported)
             {
                 if (request is null)
@@ -1389,7 +1423,7 @@ internal sealed class WorkerHost : IDisposable
             {
                 updatedState = _batterySaver.Apply(state, preferences, request);
             }
-            catch
+            catch when (!firmwareCheck)
             {
                 _ = RefreshBatteryStateAfterMutationAsync();
                 throw;
@@ -1397,11 +1431,22 @@ internal sealed class WorkerHost : IDisposable
 
             var sourceChanged = _lastAcPowered.HasValue && _lastAcPowered != state.IsAcPowered;
             _lastAcPowered = state.IsAcPowered;
-            if (!ReferenceEquals(updatedState, state))
+            if (_batterySaver.Recovery is { } started && started.Version != recovery?.Version)
+            {
+                // Replace the ordinary one-shot check, independent of subsequent charge-limit changes.
+                Interlocked.Increment(ref _batteryRefreshVersion);
+                _ = VerifyAcRecoveryAsync(started);
+                if (!firmwareCheck)
+                {
+                    RefreshTrayTooltip();
+                    _ = NotifyControllerAsync(WorkerNotificationType.Started);
+                }
+            }
+            else if (!firmwareCheck && !ReferenceEquals(updatedState, state))
             {
                 NotifyControllerAboutBatteryMutation();
             }
-            else if (sourceChanged)
+            else if (!firmwareCheck && sourceChanged)
             {
                 // Firmware may switch after the first power notification and WMI read.
                 _ = RefreshBatteryStateAfterMutationAsync();
@@ -1411,15 +1456,17 @@ internal sealed class WorkerHost : IDisposable
         }
     }
 
-    private BatteryControlState GetEffectiveBatteryState()
-    {
-        var state = _batteryControlService.TryGetCachedState(out var cachedState)
-            ? cachedState
-            : _batteryControlService.QueryState();
-        return DecorateBatteryState(state);
-    }
+    // Tray and GetStatus must not wait for a slow WMI query on the performance lock.
+    private BatteryControlState? GetBatterySnapshot() =>
+        _batteryControlService.TryGetCachedState(out var cached)
+            ? _batterySaver.DescribeSnapshot(UpdatePowerStatus(cached), _configuration.Preferences)
+            : null;
 
-    private BatteryControlState DecorateBatteryState(BatteryControlState state)
+    private BatteryControlState ReadBatteryState(bool refresh) =>
+        UpdatePowerStatus(!refresh && _batteryControlService.TryGetCachedState(out var cached)
+            ? cached : _batteryControlService.QueryState());
+
+    private BatteryControlState UpdatePowerStatus(BatteryControlState state)
     {
         if (_windowsPowerModeService.TryGetPowerStatus(out var isAcPowered, out var percent))
         {
@@ -1427,7 +1474,7 @@ internal sealed class WorkerHost : IDisposable
             state.BatteryLevelPercent = percent;
         }
 
-        return BatterySaverCoordinator.Describe(state, _configuration.Preferences);
+        return state;
     }
 
     private void PersistPreferredChargeLimit(int percent)
@@ -1525,8 +1572,7 @@ internal sealed class WorkerHost : IDisposable
 
     private BatteryControlState GetCachedTrayBattery()
     {
-        _batteryControlService.TryGetCachedState(out var cached);
-        return DecorateBatteryState(cached);
+        return GetBatterySnapshot() ?? UpdatePowerStatus(new BatteryControlState());
     }
 
     private void RefreshTrayBatteryAsync()
@@ -1535,7 +1581,7 @@ internal sealed class WorkerHost : IDisposable
         {
             try
             {
-                _ = DecorateBatteryState(_batteryControlService.QueryState());
+                _ = _batteryControlService.QueryState();
                 RefreshTrayTooltip();
             }
             catch
