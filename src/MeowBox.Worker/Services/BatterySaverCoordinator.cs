@@ -21,8 +21,8 @@ internal sealed class BatterySaverCoordinator(
         state.EnergySaverThresholdPercent = preferences.SwitchToBatteryModeOnDcThresholdPercent;
         state.IsBatterySaverPaused = _paused && !state.IsAcPowered && !state.IsBatterySaverEnabled &&
             _threshold == state.EnergySaverThresholdPercent;
-        state.SelectedPerformanceModeKey = ResolveSelectedPerformanceModeKey(
-            state.PerformanceModeKey, _restoreMode ?? preferences.PreferredPerformanceModeKey);
+        state.SelectedPerformanceModeKey = _restoreMode ?? ResolveSelectedPerformanceModeKey(
+            state.PerformanceModeKey, preferences.PreferredPerformanceModeKey);
         return state;
     }
 
@@ -37,7 +37,7 @@ internal sealed class BatterySaverCoordinator(
         }
 
         Describe(state, preferences);
-        var active = state.IsBatterySaverEnabled;
+        var active = state.IsBatterySaverEnabled || _restoreMode is not null;
         var selected = state.SelectedPerformanceModeKey;
         var belowThreshold = threshold == AutoSwitchAlwaysThreshold ||
             (threshold > 0 && (state.BatteryLevelPercent < 0 ? active : state.BatteryLevelPercent <= threshold));
@@ -60,45 +60,32 @@ internal sealed class BatterySaverCoordinator(
         else
         {
             target = request == HotkeyActionType.CyclePerformanceMode
-                ? GetNextCyclePerformanceModeKey(state.PerformanceModeKey, selected,
+                ? GetNextCyclePerformanceModeKey(null, selected,
                     state.IsAcPowered, preferences.PerformanceModeCycleKeys)
                 : NormalizeSelectedPerformanceModeKey(request);
             paused |= !state.IsAcPowered && (active || belowThreshold);
         }
 
-        var raw = ResolveRawPerformanceModeKey(target, state.IsAcPowered);
-        var changed = raw != state.PerformanceModeKey;
-        BatteryControlState? updated = null;
-        try
+        var raw = target == Battery ? Battery : ResolveRawPerformanceModeKey(target, state.IsAcPowered);
+        var updated = state;
+        if (raw != state.PerformanceModeKey)
         {
-            if (changed)
+            try
             {
                 updated = setHardware(raw);
             }
-
-            setWindowsSaver(target == Battery);
-        }
-        catch
-        {
-            if (updated is not null)
+            catch
             {
-                setHardware(state.PerformanceModeKey);
+                setWindowsSaver(state.IsBatterySaverEnabled);
+                throw;
             }
-
-            if (changed)
-            {
-                setWindowsSaver(active);
-            }
-
-            throw;
         }
 
-        if (!active && target == Battery)
-        {
-            _restoreMode = selected;
-        }
-
+        // Keep the original selection across firmware resets and retries. A delayed
+        // Windows acknowledgement must not reverse a successful Xiaomi command.
+        _restoreMode = raw == Battery ? selected : null;
         _paused = paused;
-        return Describe(updated ?? state, preferences);
+        setWindowsSaver(raw == Battery);
+        return Describe(updated, preferences);
     }
 }

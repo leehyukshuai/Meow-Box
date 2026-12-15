@@ -60,7 +60,6 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
     private int _currentBatteryHealthPercent = -1;
     private int _osdDurationMs = RuntimeDefaults.DefaultOsdDurationMs;
     private string _osdDisplayMode = OsdDisplayModes.IconOnly;
-    private int _osdBackgroundOpacityPercent = RuntimeDefaults.DefaultOsdBackgroundOpacityPercent;
     private int _osdSizePercent = 100;
     private bool _capsLockOsdEnabled = true;
     private int _touchpadLightPressThreshold = RuntimeDefaults.DefaultTouchpadLightPressThreshold;
@@ -371,12 +370,6 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
     {
         get => _osdDisplayMode;
         private set => SetProperty(ref _osdDisplayMode, value);
-    }
-
-    public int OsdBackgroundOpacityPercent
-    {
-        get => _osdBackgroundOpacityPercent;
-        private set => SetProperty(ref _osdBackgroundOpacityPercent, value);
     }
 
     public int OsdSizePercent
@@ -1098,21 +1091,21 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         }
     }
 
-    public void ApplyOsdPreferences(int durationMs, string? displayMode, int backgroundOpacityPercent, int sizePercent)
+    public void ApplyOsdPreferences(int durationMs, string? displayMode, int sizePercent)
     {
-        UpdateOsdConfigurationInMemory(durationMs, displayMode, backgroundOpacityPercent, sizePercent);
+        UpdateOsdConfigurationInMemory(durationMs, displayMode, sizePercent);
         SaveConfiguration();
         _ = ReloadWorkerAsync();
     }
 
-    public void ScheduleApplyOsdPreferences(int durationMs, string? displayMode, int backgroundOpacityPercent, int sizePercent, int delayMs = 150)
+    public void ScheduleApplyOsdPreferences(int durationMs, string? displayMode, int sizePercent, int delayMs = 150)
     {
         if (IsReloadingConfiguration)
         {
             return;
         }
 
-        UpdateOsdConfigurationInMemory(durationMs, displayMode, backgroundOpacityPercent, sizePercent);
+        UpdateOsdConfigurationInMemory(durationMs, displayMode, sizePercent);
 
         CancellationToken token;
         lock (_debouncedSaveSync)
@@ -1127,7 +1120,7 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         _ = RunDebouncedSaveAsync(delayMs, token);
     }
 
-    private void UpdateOsdConfigurationInMemory(int durationMs, string? displayMode, int backgroundOpacityPercent, int sizePercent)
+    private void UpdateOsdConfigurationInMemory(int durationMs, string? displayMode, int sizePercent)
     {
         _configuration.Preferences.Osd.DurationMs = OsdPreferences.NormalizeDuration(durationMs);
         _configuration.Preferences.Osd.DisplayMode = displayMode switch
@@ -1136,7 +1129,6 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
             OsdDisplayModes.TextOnly => OsdDisplayModes.TextOnly,
             _ => OsdDisplayModes.IconAndText
         };
-        _configuration.Preferences.Osd.BackgroundOpacityPercent = OsdPreferences.NormalizeOpacity(backgroundOpacityPercent);
         _configuration.Preferences.Osd.SizePercent = OsdPreferences.NormalizeSize(sizePercent);
 
         SyncOsdPreferenceState();
@@ -1145,7 +1137,6 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
     public async Task PreviewOsdAsync(
         string? displayMode = null,
         int? durationMs = null,
-        int? backgroundOpacityPercent = null,
         int? sizePercent = null,
         CancellationToken cancellationToken = default)
     {
@@ -1157,7 +1148,6 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         await _workerPipeClient.PreviewOsdAsync(
             displayMode,
             durationMs,
-            backgroundOpacityPercent,
             sizePercent,
             cancellationToken: cancellationToken);
     }
@@ -1578,7 +1568,6 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
             OsdDisplayModes.TextOnly => OsdDisplayModes.TextOnly,
             _ => OsdDisplayModes.IconAndText
         };
-        OsdBackgroundOpacityPercent = OsdPreferences.NormalizeOpacity(osd.BackgroundOpacityPercent);
         OsdSizePercent = OsdPreferences.NormalizeSize(osd.SizePercent);
         CapsLockOsdEnabled = osd.ShowCapsLock;
     }

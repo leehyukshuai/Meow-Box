@@ -30,7 +30,6 @@ public static class SupportedDeviceConfiguration
                     ShowCapsLock = true,
                     DisplayMode = OsdDisplayMode.IconOnly,
                     DurationMs = 800,
-                    BackgroundOpacityPercent = 20,
                     ScalePercent = 65
                 }
             },

@@ -56,8 +56,6 @@ public sealed class OsdPreferences
 
     public int DurationMs { get; set; } = RuntimeDefaults.DefaultOsdDurationMs;
 
-    public int BackgroundOpacityPercent { get; set; } = RuntimeDefaults.DefaultOsdBackgroundOpacityPercent;
-
     // Keep the stored scale compatible; 65 in the existing config is 100% in the UI.
     public double ScalePercent { get; set; } = RuntimeDefaults.DefaultOsdScalePercent;
 
@@ -69,8 +67,6 @@ public sealed class OsdPreferences
     }
 
     public static int NormalizeDuration(int value) => (int)Math.Round(Math.Clamp(value, 200, 2000) / 100d, MidpointRounding.AwayFromZero) * 100;
-
-    public static int NormalizeOpacity(int value) => (int)Math.Round(Math.Clamp(value, 0, 100) / 10d, MidpointRounding.AwayFromZero) * 10;
 
     public static int NormalizeSize(int value) => Math.Clamp(value, 50, 200);
 }
@@ -297,7 +293,6 @@ public static class HotkeyActionType
 public static class RuntimeDefaults
 {
     public const int DefaultOsdDurationMs = 800;
-    public const int DefaultOsdBackgroundOpacityPercent = 20;
     public const int DefaultOsdScalePercent = 65;
     public const int DefaultTouchpadLightPressThreshold = 125;
     public const int DefaultTouchpadLightPressReleaseThreshold = 41;

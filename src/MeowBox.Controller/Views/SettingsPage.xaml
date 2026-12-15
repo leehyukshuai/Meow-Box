@@ -183,37 +183,6 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel VerticalAlignment="Center" Spacing="4">
-                                    <TextBlock x:Uid="OsdOpacitySettingLabel" x:Name="OsdOpacitySettingLabel" Style="{StaticResource SettingLabelStyle}" Text="Background opacity (%)" />
-                                </StackPanel>
-                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-                                    <Slider
-                                        x:Name="OsdOpacitySlider"
-                                        AutomationProperties.AutomationId="OsdOpacitySlider"
-                                        AutomationProperties.LabeledBy="{Binding ElementName=OsdOpacitySettingLabel}"
-                                        Width="180"
-                                        Minimum="0"
-                                        Maximum="100"
-                                        StepFrequency="5"
-                                        SmallChange="5"
-                                        LargeChange="10"
-                                        IsThumbToolTipEnabled="False"
-                                        ValueChanged="OnOsdSliderValueChanged"
-                                        VerticalAlignment="Center" />
-                                    <TextBlock
-                                        x:Name="OsdOpacityValueText"
-                                        Width="56"
-                                        TextAlignment="Right"
-                                        Style="{StaticResource CardBodyTextBlockStyle}"
-                                        VerticalAlignment="Center" />
-                                </StackPanel>
-                            </Grid>
-
-                            <Grid Style="{StaticResource SettingRowStyle}">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center" Spacing="4">
                                     <TextBlock x:Uid="OsdScaleSettingLabel" x:Name="OsdScaleSettingLabel" Style="{StaticResource SettingLabelStyle}" Text="Size (%)" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">

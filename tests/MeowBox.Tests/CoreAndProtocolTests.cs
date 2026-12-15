@@ -2,6 +2,7 @@ using System.Text.Json;
 using MeowBox.Core.Contracts;
 using MeowBox.Core.Models;
 using MeowBox.Core.Services;
+using MeowBox.Worker.Services;
 using Xunit;
 
 namespace MeowBox.Tests;
@@ -18,7 +19,6 @@ public sealed class CoreAndProtocolTests
             Command = WorkerCommandType.PreviewOsd,
             OsdDisplayMode = OsdDisplayMode.IconAndText,
             OsdDurationMs = 900,
-            OsdBackgroundOpacityPercent = 10,
             OsdSizePercent = 120
         };
 
@@ -26,10 +26,10 @@ public sealed class CoreAndProtocolTests
         var parsed = JsonSerializer.Deserialize<WorkerRequest>(json, ProtocolOptions);
 
         Assert.NotNull(parsed);
+        Assert.DoesNotContain("Opacity", json);
         Assert.Equal(WorkerCommandType.PreviewOsd, parsed.Command);
         Assert.Equal(OsdDisplayMode.IconAndText, parsed.OsdDisplayMode);
         Assert.Equal(900, parsed.OsdDurationMs);
-        Assert.Equal(10, parsed.OsdBackgroundOpacityPercent);
         Assert.Equal(120, parsed.OsdSizePercent);
 
         var hubJson = JsonSerializer.Serialize(new WorkerRequest { Command = WorkerCommandType.ShowQuickHub }, ProtocolOptions);
@@ -82,10 +82,37 @@ public sealed class CoreAndProtocolTests
     {
         Assert.Equal(200, OsdPreferences.NormalizeDuration(50));
         Assert.Equal(2000, OsdPreferences.NormalizeDuration(5000));
-        Assert.Equal(0, OsdPreferences.NormalizeOpacity(-10));
-        Assert.Equal(100, OsdPreferences.NormalizeOpacity(150));
         Assert.Equal(50, OsdPreferences.NormalizeSize(10));
         Assert.Equal(200, OsdPreferences.NormalizeSize(400));
+    }
+
+    [Fact]
+    public void AcrylicUsesMinimumTintForBothThemes()
+    {
+        Assert.Equal(1, OsdForm.ResolveAcrylicTint(true).A);
+        Assert.Equal(1, OsdForm.ResolveAcrylicTint(false).A);
+        Assert.True(OsdForm.GetContentColor(false).GetBrightness() < 0.2f);
+        Assert.True(OsdForm.GetContentColor(true).GetBrightness() > 0.8f);
+    }
+
+    [Fact]
+    public void OldOsdOpacityIsIgnoredAndDroppedOnSave()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var service = new AppConfigService(directory.FullName);
+            File.WriteAllText(service.ConfigPath,
+                """{"Preferences":{"Osd":{"DurationMs":900,"BackgroundOpacityPercent":100}}}""");
+            var config = service.Load();
+            Assert.Equal(900, config.Preferences.Osd.DurationMs);
+            service.Save(config);
+            Assert.DoesNotContain("Opacity", File.ReadAllText(service.ConfigPath));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
     }
 
     [Fact]

@@ -796,7 +796,7 @@ public sealed class SecurityAndReliabilityTests
             ui.Preferences.Osd.DurationMs = 200;
             service.Update(latest =>
             {
-                latest.Preferences.Osd.BackgroundOpacityPercent = 40;
+                latest.Preferences.Osd.SizePercent = 120;
                 latest.Preferences.PreferredChargeLimitPercent = 70;
                 latest.Mappings[0].Action.Type = HotkeyActionType.OpenCalculator;
             });
@@ -805,7 +805,7 @@ public sealed class SecurityAndReliabilityTests
             var disk = service.Load();
             Assert.Equal(ThemePreference.Dark, disk.Theme);
             Assert.Equal(1800, disk.Preferences.Osd.DurationMs);
-            Assert.Equal(40, disk.Preferences.Osd.BackgroundOpacityPercent);
+            Assert.Equal(120, disk.Preferences.Osd.SizePercent);
             Assert.Equal(70, disk.Preferences.PreferredChargeLimitPercent);
             Assert.Equal(HotkeyActionType.OpenCalculator, disk.Mappings[0].Action.Type);
         }

@@ -211,7 +211,6 @@ internal sealed class OsdForm : Form
 
     private bool _darkTheme = true;
     private bool? _appliedMaterialDark;
-    private int _appliedMaterialOpacity = -1;
     private AnimationPhase _animationPhase = AnimationPhase.Hidden;
     private int _animationDurationMs;
     private int _animationStartTop;
@@ -223,7 +222,6 @@ internal sealed class OsdForm : Form
     private int _showOffsetPx = 10;
     private int _hideOffsetPx = 8;
     private int _bottomMarginPx = BaseBottomMarginPx;
-    private int _backgroundOpacityPercent = RuntimeDefaults.DefaultOsdBackgroundOpacityPercent;
     private int _scaledHorizontalPaddingPx = BaseHorizontalPaddingPx;
     private int _scaledTopPaddingPx = BaseTopPaddingPx;
     private int _scaledBottomPaddingPx = BaseBottomPaddingPx;
@@ -355,7 +353,6 @@ internal sealed class OsdForm : Form
         var wasActive = _animationPhase != AnimationPhase.Hidden;
 
         _darkTheme = darkTheme;
-        _backgroundOpacityPercent = OsdPreferences.NormalizeOpacity(preferences.BackgroundOpacityPercent);
         _requestedDisplayMode = preferences.DisplayMode;
         _titleText = title ?? string.Empty;
         _contentColor = GetContentColor(darkTheme);
@@ -527,15 +524,12 @@ internal sealed class OsdForm : Form
             return;
         }
 
-        if (!force &&
-            _appliedMaterialDark == _darkTheme &&
-            _appliedMaterialOpacity == _backgroundOpacityPercent)
+        if (!force && _appliedMaterialDark == _darkTheme)
         {
             return;
         }
 
         _appliedMaterialDark = _darkTheme;
-        _appliedMaterialOpacity = _backgroundOpacityPercent;
 
         if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
         {
@@ -565,7 +559,7 @@ internal sealed class OsdForm : Form
     {
         try
         {
-            var tintColor = ResolveAcrylicTint(_darkTheme, _backgroundOpacityPercent);
+            var tintColor = ResolveAcrylicTint(_darkTheme);
 
             var accent = new AccentPolicy
             {
@@ -799,23 +793,10 @@ internal sealed class OsdForm : Form
         }
     }
 
-    internal static Color ResolveAcrylicTint(bool darkTheme, int backgroundOpacityPercent)
+    internal static Color ResolveAcrylicTint(bool darkTheme)
     {
-        var normalizedOpacity = OsdPreferences.NormalizeOpacity(backgroundOpacityPercent);
-        if (darkTheme)
-        {
-            // Keep alpha >= 1 so DWM real-time Acrylic Gaussian blur remains active even at 0% tint,
-            // while preserving dark mode's existing translucent density across 10%..100%.
-            var darkAlpha = normalizedOpacity <= 0
-                ? 1
-                : Math.Clamp((int)Math.Round(255d * (normalizedOpacity / 100d)), 1, 255);
-            return Color.FromArgb(darkAlpha, 14, 15, 20);
-        }
-
-        // Light mode Acrylic needs a bright milky tint floor (similar to Windows 11 system flyouts)
-        // so real-time Gaussian blur stays translucent yet crisp and legible even over pure black.
-        var lightAlpha = Math.Clamp((int)Math.Round(188d + (58d * (normalizedOpacity / 100d))), 188, 246);
-        return Color.FromArgb(lightAlpha, 249, 250, 253);
+        // The Acrylic accent needs a nonzero alpha even at 0% extra tint.
+        return darkTheme ? Color.FromArgb(1, 14, 15, 20) : Color.FromArgb(1, 249, 250, 253);
     }
 
     internal static Color ResolveBorderColor(bool darkTheme)

@@ -97,6 +97,45 @@ public sealed class BatterySaverTests
         Assert.True(_windowsSaver);
     }
 
+    [Theory]
+    [InlineData(Silent, Silent)]
+    [InlineData(Smart, Smart)]
+    [InlineData(Extreme, Turbo)]
+    public void AlwaysToSixtyAtNinetyImmediatelyRestoresHardwareAndTurnsWindowsSaverOff(string selected, string raw)
+    {
+        _state.BatteryLevelPercent = 90;
+        Apply(selected);
+        _writes.Clear();
+        _preferences.SwitchToBatteryModeOnDcThresholdPercent = AutoSwitchAlwaysThreshold;
+        Apply();
+        Assert.Equal([Battery], _writes);
+        Assert.Equal(0x000A, GetPerformanceRawCode(_writes.Single()));
+        Assert.True(_windowsSaver);
+
+        _preferences.SwitchToBatteryModeOnDcThresholdPercent = 60;
+        Apply();
+        Assert.Equal([Battery, raw], _writes);
+        Assert.Equal(selected, _state.SelectedPerformanceModeKey);
+        Assert.False(_windowsSaver);
+        Assert.False(_state.IsBatterySaverPaused);
+    }
+
+    [Fact]
+    public void FirmwareDriftDuringSaverDoesNotReplaceTheUsersSelection()
+    {
+        Apply(Silent);
+        _preferences.SwitchToBatteryModeOnDcThresholdPercent = AutoSwitchAlwaysThreshold;
+        Apply();
+        _state.PerformanceModeKey = Smart;
+        Apply();
+        Assert.Equal([Silent, Battery, Battery], _writes);
+        Assert.True(_windowsSaver);
+        _preferences.SwitchToBatteryModeOnDcThresholdPercent = 60;
+        Apply();
+        Assert.Equal(Silent, _state.PerformanceModeKey);
+        Assert.False(_windowsSaver);
+    }
+
     [Fact]
     public void AlwaysAndExitRestorePreviousSelectionAndRearmOnAc()
     {
@@ -168,20 +207,26 @@ public sealed class BatterySaverTests
     }
 
     [Fact]
-    public void FailedWindowsTransitionRollsBackAndDoesNotCommitOverride()
+    public void DelayedWindowsTransitionRetriesWithoutUndoingHardwareOrManualPause()
     {
         _state.BatteryLevelPercent = 20;
         _failWindows = true;
         Assert.Throws<InvalidOperationException>(() => Apply());
-        Assert.Equal([Battery, Smart], _writes);
-        _failWindows = false;
-        Apply();
-        _failWindows = true;
-        Assert.Throws<InvalidOperationException>(() => Apply(Silent));
-        Assert.Equal(Battery, _writes.Last());
+        Assert.Equal([Battery], _writes);
+        _state.PerformanceModeKey = _writes.Last();
         _failWindows = false;
         Apply();
         Assert.True(_windowsSaver);
+
+        _failWindows = true;
+        Assert.Throws<InvalidOperationException>(() => Apply(Silent));
+        Assert.Equal([Battery, Silent], _writes);
+        _state.PerformanceModeKey = _writes.Last();
+        _failWindows = false;
+        Apply();
+        Assert.True(_state.IsBatterySaverPaused);
+        Assert.False(_windowsSaver);
+        Assert.Equal([Battery, Silent], _writes);
     }
 
     [Fact]
@@ -269,19 +314,12 @@ public sealed class BatterySaverTests
     }
 
     [Fact]
-    public void CycleAdvancesFromTheUnderlyingSelectionAndExitFailureDoesNotPause()
+    public void CycleAdvancesFromTheUnderlyingSelection()
     {
         Apply(Silent);
         _state.BatteryLevelPercent = 40;
         Apply();
         Assert.Equal(Silent, _state.SelectedPerformanceModeKey);
-        _failWindows = true;
-        Assert.Throws<InvalidOperationException>(() => Apply(WorkerCommandType.ExitBatterySaver));
-        Assert.True(_windowsSaver);
-        Assert.Equal(Battery, _writes.Last());
-        _failWindows = false;
-        Apply();
-        Assert.False(_state.IsBatterySaverPaused);
         Apply(HotkeyActionType.CyclePerformanceMode);
         Assert.False(_windowsSaver);
         Assert.True(_state.IsBatterySaverPaused);

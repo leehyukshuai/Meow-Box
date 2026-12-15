@@ -54,8 +54,6 @@ public sealed class WorkerRequest
 
     public int? OsdDurationMs { get; set; }
 
-    public int? OsdBackgroundOpacityPercent { get; set; }
-
     public int? OsdSizePercent { get; set; }
 
     public string? PreviewAssetKey { get; set; }

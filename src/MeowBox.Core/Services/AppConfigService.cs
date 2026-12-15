@@ -462,7 +462,6 @@ public sealed class AppConfigService
         };
         var osd = configuration.Preferences.Osd;
         osd.DurationMs = OsdPreferences.NormalizeDuration(osd.DurationMs <= 0 ? RuntimeDefaults.DefaultOsdDurationMs : osd.DurationMs);
-        osd.BackgroundOpacityPercent = OsdPreferences.NormalizeOpacity(osd.BackgroundOpacityPercent < 0 ? RuntimeDefaults.DefaultOsdBackgroundOpacityPercent : osd.BackgroundOpacityPercent);
         if (osd.ScalePercent <= 0)
         {
             osd.ScalePercent = RuntimeDefaults.DefaultOsdScalePercent;

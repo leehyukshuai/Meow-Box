@@ -29,7 +29,6 @@ public sealed class WorkerPipeClient
     public Task<WorkerResponse?> PreviewOsdAsync(
         string? displayMode = null,
         int? durationMs = null,
-        int? backgroundOpacityPercent = null,
         int? sizePercent = null,
         string? previewAssetKey = null,
         string? previewLabel = null,
@@ -42,7 +41,6 @@ public sealed class WorkerPipeClient
                 Command = WorkerCommandType.PreviewOsd,
                 OsdDisplayMode = displayMode,
                 OsdDurationMs = durationMs,
-                OsdBackgroundOpacityPercent = backgroundOpacityPercent,
                 OsdSizePercent = sizePercent,
                 PreviewAssetKey = previewAssetKey,
                 PreviewLabel = previewLabel

@@ -318,9 +318,6 @@
   <data name="OsdDurationNumberBox.Header" xml:space="preserve">
     <value>OSD duration (ms)</value>
   </data>
-  <data name="OsdBackgroundOpacityNumberBox.Header" xml:space="preserve">
-    <value>Background opacity (%)</value>
-  </data>
   <data name="OsdScaleNumberBox.Header" xml:space="preserve">
     <value>OSD size (%)</value>
   </data>
@@ -1283,9 +1280,6 @@
   </data>
   <data name="OsdDurationSettingLabel.Text" xml:space="preserve">
     <value>OSD duration (ms)</value>
-  </data>
-  <data name="OsdOpacitySettingLabel.Text" xml:space="preserve">
-    <value>Background opacity (%)</value>
   </data>
   <data name="OsdScaleSettingLabel.Text" xml:space="preserve">
     <value>OSD size (%)</value>

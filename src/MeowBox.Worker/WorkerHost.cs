@@ -343,7 +343,7 @@ internal sealed class WorkerHost : IDisposable
         Interlocked.Exchange(ref _suppressWatcherReloadUntilTicks, DateTime.UtcNow.AddMilliseconds(WatcherReloadSuppressMs).Ticks);
         CancelPendingWatcherReload();
         LoadConfiguration();
-        ScheduleBatteryAutomationEvaluation();
+        RunBatteryAutomationEvaluation(null);
         return new WorkerResponse
         {
             Success = true,
@@ -434,7 +434,6 @@ internal sealed class WorkerHost : IDisposable
             ShowCapsLock = current.ShowCapsLock,
             DisplayMode = effectiveDisplayMode,
             DurationMs = OsdPreferences.NormalizeDuration(request.OsdDurationMs ?? current.DurationMs),
-            BackgroundOpacityPercent = OsdPreferences.NormalizeOpacity(request.OsdBackgroundOpacityPercent ?? current.BackgroundOpacityPercent),
             SizePercent = OsdPreferences.NormalizeSize(request.OsdSizePercent ?? current.SizePercent)
         };
 
@@ -1202,11 +1201,11 @@ internal sealed class WorkerHost : IDisposable
                     return;
                 }
 
-                // The fast WMI command is optimistic. Reconcile with the settled hardware reading.
+                // Re-evaluate once after firmware settles, without scheduling another refresh.
                 var actual = DecorateBatteryState(_batteryControlService.QueryState());
                 if (actual.Supported)
                 {
-                    _windowsPowerModeService.SetEnergySaverEnabled(actual.IsBatterySaverEnabled);
+                    _batterySaver.Apply(actual, _configuration.Preferences);
                 }
             }
 
@@ -1415,9 +1414,8 @@ internal sealed class WorkerHost : IDisposable
                 _batterySaver.OnAcConnected();
             }
 
-            var state = startupMode is null
-                ? GetEffectiveBatteryState()
-                : DecorateBatteryState(_batteryControlService.QueryState());
+            // A fast WMI write only updates the optimistic cache. Decide against the actual mode.
+            var state = DecorateBatteryState(_batteryControlService.QueryState());
             if (!state.Supported)
             {
                 if (request is null)
@@ -1429,7 +1427,17 @@ internal sealed class WorkerHost : IDisposable
             }
 
             SyncWindowsBatterySaverThresholdPreference();
-            var updatedState = _batterySaver.Apply(state, _configuration.Preferences, request, startupMode);
+            BatteryControlState updatedState;
+            try
+            {
+                updatedState = _batterySaver.Apply(state, _configuration.Preferences, request, startupMode);
+            }
+            catch
+            {
+                _ = RefreshBatteryStateAfterMutationAsync();
+                throw;
+            }
+
             if (updatedState.PerformanceModeKey == state.PerformanceModeKey)
             {
                 return (updatedState, null);

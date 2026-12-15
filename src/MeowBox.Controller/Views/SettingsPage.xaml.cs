@@ -55,7 +55,6 @@ public sealed partial class SettingsPage : Page
             nameof(MeowBoxController.ShowEasterEggs) or
             nameof(MeowBoxController.OsdDurationMs) or
             nameof(MeowBoxController.OsdDisplayMode) or
-            nameof(MeowBoxController.OsdBackgroundOpacityPercent) or
             nameof(MeowBoxController.OsdSizePercent) or
             nameof(MeowBoxController.CapsLockOsdEnabled))
         {
@@ -78,9 +77,8 @@ public sealed partial class SettingsPage : Page
             TrayQuickHubToggleSwitch.IsOn = Controller.TrayQuickHubEnabled;
             ShowEasterEggsToggleSwitch.IsOn = Controller.ShowEasterEggs;
             OsdDurationSlider.Value = Controller.OsdDurationMs;
-            OsdOpacitySlider.Value = Controller.OsdBackgroundOpacityPercent;
             OsdSizeSlider.Value = Controller.OsdSizePercent;
-            UpdateOsdReadouts(Controller.OsdDurationMs, Controller.OsdBackgroundOpacityPercent, Controller.OsdSizePercent);
+            UpdateOsdReadouts(Controller.OsdDurationMs, Controller.OsdSizePercent);
             CapsLockOsdToggleSwitch.IsOn = Controller.CapsLockOsdEnabled;
         }
         finally
@@ -89,10 +87,9 @@ public sealed partial class SettingsPage : Page
         }
     }
 
-    private void UpdateOsdReadouts(int durationMs, int opacityPercent, int sizePercent)
+    private void UpdateOsdReadouts(int durationMs, int sizePercent)
     {
         OsdDurationValueText.Text = string.Format(CultureInfo.CurrentCulture, "{0} ms", durationMs);
-        OsdOpacityValueText.Text = string.Format(CultureInfo.CurrentCulture, "{0}%", opacityPercent);
         OsdSizeValueText.Text = string.Format(CultureInfo.CurrentCulture, "{0}%", sizePercent);
     }
 
@@ -105,14 +102,12 @@ public sealed partial class SettingsPage : Page
 
         var displayMode = (OsdDisplayModeComboBox.SelectedItem as ComboBoxItem)?.Tag as string ?? OsdDisplayMode.IconOnly;
         var durationMs = OsdPreferences.NormalizeDuration((int)Math.Round(OsdDurationSlider.Value));
-        var backgroundOpacityPercent = OsdPreferences.NormalizeOpacity((int)Math.Round(OsdOpacitySlider.Value));
         var sizePercent = OsdPreferences.NormalizeSize((int)Math.Round(OsdSizeSlider.Value));
 
-        UpdateOsdReadouts(durationMs, backgroundOpacityPercent, sizePercent);
+        UpdateOsdReadouts(durationMs, sizePercent);
 
         if (string.Equals(displayMode, Controller.OsdDisplayMode, StringComparison.OrdinalIgnoreCase) &&
             durationMs == Controller.OsdDurationMs &&
-            backgroundOpacityPercent == Controller.OsdBackgroundOpacityPercent &&
             sizePercent == Controller.OsdSizePercent)
         {
             return;
@@ -121,12 +116,11 @@ public sealed partial class SettingsPage : Page
         Controller.ScheduleApplyOsdPreferences(
             durationMs,
             displayMode,
-            backgroundOpacityPercent,
             sizePercent);
-        ScheduleOsdPreview(displayMode, durationMs, backgroundOpacityPercent, sizePercent);
+        ScheduleOsdPreview(displayMode, durationMs, sizePercent);
     }
 
-    private void ScheduleOsdPreview(string displayMode, int durationMs, int backgroundOpacityPercent, int sizePercent)
+    private void ScheduleOsdPreview(string displayMode, int durationMs, int sizePercent)
     {
         if (!Controller.ServiceRunning)
         {
@@ -137,7 +131,7 @@ public sealed partial class SettingsPage : Page
         var cts = new CancellationTokenSource();
         var token = cts.Token;
         _osdPreviewDebounceCts = cts;
-        _ = PreviewOsdAfterDelayAsync(cts, token, displayMode, durationMs, backgroundOpacityPercent, sizePercent);
+        _ = PreviewOsdAfterDelayAsync(cts, token, displayMode, durationMs, sizePercent);
     }
 
     private async Task PreviewOsdAfterDelayAsync(
@@ -145,7 +139,6 @@ public sealed partial class SettingsPage : Page
         CancellationToken token,
         string displayMode,
         int durationMs,
-        int backgroundOpacityPercent,
         int sizePercent)
     {
         try
@@ -156,7 +149,7 @@ public sealed partial class SettingsPage : Page
                 return;
             }
 
-            await Controller.PreviewOsdAsync(displayMode, durationMs, backgroundOpacityPercent, sizePercent, token);
+            await Controller.PreviewOsdAsync(displayMode, durationMs, sizePercent, token);
         }
         catch (OperationCanceledException)
         {
