@@ -185,6 +185,7 @@ internal sealed class BatterySaverCoordinator(
                         continue;
                     }
 
+                    matches = 0;
                     // Saver can still be settling on the first read. Require two consecutive misses.
                     if (desired.Raw == Battery && !confirmingDrift)
                     {
@@ -200,7 +201,6 @@ internal sealed class BatterySaverCoordinator(
                         return;
                     }
 
-                    matches = 0;
                     if (!WriteMode())
                     {
                         return;
