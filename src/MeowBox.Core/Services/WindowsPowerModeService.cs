@@ -157,7 +157,7 @@ public sealed class WindowsPowerModeService
         if (result < 0 || !SpinWait.SpinUntil(Matches, 750))
         {
             throw new InvalidOperationException(ResourceStringService.GetString(
-                "Battery.Error.EnergySaver", "Windows could not switch energy saver."));
+                "Battery.Error.EnergySaver", "Windows could not switch Energy Saver."));
         }
     }
 

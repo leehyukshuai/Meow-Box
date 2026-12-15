@@ -195,44 +195,11 @@
                                 Style="{StaticResource InsetPanelCardStyle}"
                                 VerticalAlignment="Stretch">
                                 <Grid>
-                                    <StackPanel Spacing="8" VerticalAlignment="Top">
-                                        <Border
-                                            x:Name="BatterySaverActiveBadge"
-                                            HorizontalAlignment="Left"
-                                            Padding="8,3"
-                                            BorderThickness="1"
-                                            CornerRadius="6"
-                                            Visibility="Collapsed">
-                                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                                <FontIcon
-                                                    x:Name="BatterySaverActiveBadgeIcon"
-                                                    FontFamily="Segoe Fluent Icons"
-                                                    FontSize="12"
-                                                    Glyph="&#xEBB5;"
-                                                    VerticalAlignment="Center" />
-                                                <TextBlock
-                                                    x:Name="BatterySaverActiveBadgeTextBlock"
-                                                    FontSize="12"
-                                                    FontWeight="SemiBold"
-                                                    VerticalAlignment="Center" />
-                                            </StackPanel>
-                                        </Border>
-
-                                        <Button
-                                            x:Name="ExitBatterySaverButton"
-                                            AutomationProperties.AutomationId="ExitBatterySaverButton"
-                                            Click="OnExitBatterySaverClick"
-                                            HorizontalAlignment="Left"
-                                            Padding="10,4"
-                                            FontSize="13"
-                                            Visibility="Collapsed" />
-
-                                        <TextBlock
-                                            x:Name="PerformanceModeDescriptionTextBlock"
-                                            Style="{StaticResource BodyTextBlockStyle}"
-                                            TextWrapping="WrapWholeWords"
-                                            VerticalAlignment="Top" />
-                                    </StackPanel>
+                                    <TextBlock
+                                        x:Name="PerformanceModeDescriptionTextBlock"
+                                        Style="{StaticResource BodyTextBlockStyle}"
+                                        TextWrapping="WrapWholeWords"
+                                        VerticalAlignment="Top" />
 
                                     <Canvas
                                         x:Name="PerformanceSilentCatCanvas"
@@ -272,19 +239,6 @@
                                         Visibility="Collapsed">
                                         <Image x:Name="PerformanceExtremeCatImage" Width="118" Height="76" />
                                     </Canvas>
-
-                                    <Canvas
-                                        x:Name="PerformanceBatteryCatCanvas"
-                                        Width="118"
-                                        Height="76"
-                                        HorizontalAlignment="Right"
-                                        VerticalAlignment="Bottom"
-                                        IsHitTestVisible="False"
-                                        Margin="0,0,0,-12"
-                                        Opacity="0.22"
-                                        Visibility="Collapsed">
-                                        <Image x:Name="PerformanceBatteryCatImage" Width="118" Height="76" />
-                                    </Canvas>
                                 </Grid>
                             </Border>
                         </Grid>
@@ -298,7 +252,7 @@
                             <TextBlock
                                 x:Uid="PerformanceCycleTitleTextBlock"
                                 Style="{StaticResource CardTitleTextBlockStyle}"
-                                Text="Cycle order"
+                                Text="Fn+K cycle order"
                                 TextWrapping="WrapWholeWords" />
                             <TextBlock
                                 x:Uid="PerformanceCycleDescriptionTextBlock"
@@ -324,7 +278,6 @@
                 </StackPanel>
             </Border>
 
-            <!-- Card 2: Independent Battery Saver Card -->
             <Border
                 x:Name="BatterySaverCard"
                 AutomationProperties.AutomationId="BatterySaverCard"
@@ -340,11 +293,11 @@
                             <TextBlock
                                 x:Uid="BatterySaverCardTitleText"
                                 Style="{StaticResource SectionTitleTextBlockStyle}"
-                                Text="Battery saver" />
+                                Text="Auto Energy Saver" />
                             <TextBlock
                                 x:Uid="BatterySaverCardSubtitleText"
                                 Style="{StaticResource CaptionTextBlockStyle}"
-                                Text="Automatically switch to Battery saver below the selected level on battery"
+                                Text="Turn on Energy Saver at or below the selected level and turn it off when plugged in."
                                 TextWrapping="WrapWholeWords" />
                         </StackPanel>
 
@@ -370,9 +323,10 @@
 
                             <Border
                                 x:Name="BatterySaverCardActiveBadge"
-                                Padding="8,3"
+                                VerticalAlignment="Center"
+                                Padding="9,4"
                                 BorderThickness="1"
-                                CornerRadius="6"
+                                CornerRadius="14"
                                 Visibility="Collapsed">
                                 <StackPanel Orientation="Horizontal" Spacing="5">
                                     <FontIcon
@@ -388,6 +342,14 @@
                                         VerticalAlignment="Center" />
                                 </StackPanel>
                             </Border>
+                            <Button
+                                x:Name="ExitBatterySaverButton"
+                                AutomationProperties.AutomationId="ExitBatterySaverButton"
+                                Click="OnExitBatterySaverClick"
+                                VerticalAlignment="Center"
+                                Padding="10,4"
+                                FontSize="13"
+                                Visibility="Collapsed" />
                         </StackPanel>
                     </Grid>
 

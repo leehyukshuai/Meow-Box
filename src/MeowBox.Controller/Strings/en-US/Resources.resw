@@ -166,7 +166,7 @@
     <value>Keyboard backlight</value>
   </data>
   <data name="Osd.Title.PerformanceBatterySaver" xml:space="preserve">
-    <value>Battery-saver Mode</value>
+    <value>Energy Saver</value>
   </data>
   <data name="Osd.Title.PerformanceSilent" xml:space="preserve">
     <value>Silent Mode</value>
@@ -840,9 +840,6 @@
   <data name="Action.CyclePerformanceMode.Description" xml:space="preserve">
     <value>Cycles through the performance modes in the order configured on the Battery page.</value>
   </data>
-  <data name="Battery.Performance.BatterySaver" xml:space="preserve">
-    <value>Battery saver</value>
-  </data>
   <data name="Battery.Performance.Silent" xml:space="preserve">
     <value>Silent</value>
   </data>
@@ -1042,10 +1039,10 @@
     <value>Updating performance mode...</value>
   </data>
   <data name="Battery.Status.EnablingBatterySaver" xml:space="preserve">
-    <value>Enabling battery saver...</value>
+    <value>Enabling Energy Saver...</value>
   </data>
   <data name="Battery.Status.DisablingBatterySaver" xml:space="preserve">
-    <value>Disabling battery saver...</value>
+    <value>Disabling Energy Saver...</value>
   </data>
   <data name="Battery.Status.CouldNotChangePerformance" xml:space="preserve">
     <value>Could not change the performance mode.</value>
@@ -1183,7 +1180,7 @@
     <value>1000 ms</value>
   </data>
   <data name="PerformanceCycleTitleTextBlock.Text" xml:space="preserve">
-    <value>Cycle order</value>
+    <value>Fn+K cycle order</value>
   </data>
   <data name="PerformanceCycleDescriptionTextBlock.Text" xml:space="preserve">
     <value>Check modes to include in cycling and use arrows to reorder. The first enabled mode is the default.</value>
@@ -1207,13 +1204,10 @@
     <value>Smart sets the hardware to Smart mode. Use it for everyday work; it automatically balances performance, temperature, and noise.</value>
   </data>
   <data name="BatterySaverCardTitleText.Text" xml:space="preserve">
-    <value>Battery saver</value>
+    <value>Auto Energy Saver</value>
   </data>
   <data name="BatterySaverCardSubtitleText.Text" xml:space="preserve">
-    <value>Automatically switch to Battery saver below the selected level on battery; exits when plugged in</value>
-  </data>
-  <data name="PerformanceModeDisabledByBatterySaver.Message" xml:space="preserve">
-    <value>While Battery saver is active, other performance modes cannot be adjusted. You can change them again after exiting Battery saver.</value>
+    <value>Turn on Energy Saver at or below the selected level and turn it off when plugged in.</value>
   </data>
   <data name="Battery.Performance.CycleTurboBeastAutoLabel" xml:space="preserve">
     <value>Turbo/Beast</value>
@@ -1225,7 +1219,7 @@
     <value>Switches to Turbo on battery and Beast while plugged in.</value>
   </data>
   <data name="SwitchToBatteryModeOnDcLabelTextBlock.Text" xml:space="preserve">
-    <value>Enable Battery saver automatically while on battery</value>
+    <value>Automatically turn on Energy Saver on battery power</value>
   </data>
   <data name="SwitchToBatteryModeOnDcNeverItem.Content" xml:space="preserve">
     <value>Never</value>
@@ -1308,7 +1302,6 @@
   <data name="QuickHub.Mode.Silent" xml:space="preserve"><value>Silent</value></data>
   <data name="QuickHub.Mode.Smart" xml:space="preserve"><value>Smart</value></data>
   <data name="QuickHub.Mode.Extreme" xml:space="preserve"><value>Extreme</value></data>
-  <data name="QuickHub.Mode.BatterySaver" xml:space="preserve"><value>Saver</value></data>
   <data name="QuickHub.Power.Ac" xml:space="preserve"><value>Plugged in</value></data>
   <data name="QuickHub.Power.Battery" xml:space="preserve"><value>On battery</value></data>
   <data name="QuickHub.HardwareUnavailable" xml:space="preserve"><value>Unavailable</value></data>
@@ -1428,11 +1421,11 @@
   <data name="TrayQuickHubText.Text" xml:space="preserve"><value>Quick panel on tray click</value></data>
   <data name="TrayQuickHubDescription.Text" xml:space="preserve"><value>Click the tray icon to open quick controls. Turn this off to open the main window instead.</value></data>
   <!-- Lane B -->
-  <data name="Battery.Performance.BatterySaverActiveBadge" xml:space="preserve"><value>Battery saver active</value></data>
-  <data name="Battery.Performance.BatterySaverActiveHint" xml:space="preserve"><value>Choose a mode or exit to pause battery saver until you plug in.</value></data>
-  <data name="Battery.Performance.ExitSaver" xml:space="preserve"><value>Exit battery saver</value></data>
-  <data name="Battery.Error.EnergySaver" xml:space="preserve"><value>Windows could not switch energy saver.</value></data>
-  <data name="Tray.ExitSaverShort" xml:space="preserve"><value>Exit saver</value></data>
+  <data name="Battery.EnergySaver.Active" xml:space="preserve"><value>Energy Saver on</value></data>
+  <data name="Battery.EnergySaver.Paused" xml:space="preserve"><value>Paused on battery</value></data>
+  <data name="Battery.EnergySaver.Exit" xml:space="preserve"><value>Exit Energy Saver</value></data>
+  <data name="Battery.Error.EnergySaver" xml:space="preserve"><value>Windows could not switch Energy Saver.</value></data>
+  <data name="Tray.ExitSaverShort" xml:space="preserve"><value>Exit</value></data>
   <data name="Battery.Cycle.DefaultBadge" xml:space="preserve"><value>Default</value></data>
   <data name="Battery.Cycle.MoveLeftTooltip" xml:space="preserve"><value>Move earlier</value></data>
   <data name="Battery.Cycle.MoveRightTooltip" xml:space="preserve"><value>Move later</value></data>

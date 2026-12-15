@@ -13,7 +13,6 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using MeowBox.Controller.Services;
 using MeowBox.Controller.ViewModels;
-using MeowBox.Core.Contracts;
 using MeowBox.Core.Models;
 using MeowBox.Core.Services;
 
@@ -21,6 +20,7 @@ namespace MeowBox.Controller.Views;
 
 public sealed partial class BatteryPage : Page
 {
+    private static readonly Windows.UI.Color EnergySaverAccent = ColorHelper.FromArgb(255, 68, 178, 134);
     private const double CompactOverviewThresholdDip = 600d;
     private const string PerformanceCatLightFill = "#4F463E";
     private const string PerformanceCatDarkFill = "#D6DEE9";
@@ -271,7 +271,8 @@ public sealed partial class BatteryPage : Page
             nameof(MeowBoxController.BatteryControlStatusMessage) or
             nameof(MeowBoxController.BatteryControlSupported) or
             nameof(MeowBoxController.BatteryStateKnown) or
-            nameof(MeowBoxController.CurrentPerformanceModeKey) or
+            nameof(MeowBoxController.IsBatterySaverEnabled) or
+            nameof(MeowBoxController.IsBatterySaverPaused) or
             nameof(MeowBoxController.CurrentPerformanceSelectionKey) or
             nameof(MeowBoxController.CurrentChargeLimitPercent) or
             nameof(MeowBoxController.CurrentBatteryHealthPercent) or
@@ -303,13 +304,9 @@ public sealed partial class BatteryPage : Page
         OverviewBatteryLevelLabel.Text = ResourceStringService.GetString("Battery.Overview.Level", "Battery level");
         OverviewBatteryHealthLabel.Text = ResourceStringService.GetString("Battery.Overview.Health", "Battery health");
         OverviewChargeLimitLabel.Text = ResourceStringService.GetString("Battery.Overview.ChargeLimit", "Charge limit");
-        var batterySaverBadgeLabel = ResourceStringService.GetString("Battery.Performance.BatterySaverActiveBadge", "Battery saver active");
-        BatterySaverActiveBadgeTextBlock.Text = batterySaverBadgeLabel;
-        ExitBatterySaverButton.Content = ResourceStringService.GetString("Battery.Performance.ExitSaver", "Exit battery saver");
-        BatterySaverCardActiveBadgeTextBlock.Text = batterySaverBadgeLabel;
-
-        BatterySaverPillNever.Content = ResourceStringService.GetString("SwitchToBatteryModeOnDcNeverItem.Content", "Never");
-        BatterySaverPillAlways.Content = ResourceStringService.GetString("SwitchToBatteryModeOnDcAlwaysItem.Content", "Always");
+        ExitBatterySaverButton.Content = ResourceStringService.GetString("Battery.EnergySaver.Exit", "Exit Energy Saver");
+        BatterySaverPillNever.Content = BatteryControlCatalog.GetEnergySaverThresholdLabel(BatteryControlCatalog.AutoSwitchNeverThreshold);
+        BatterySaverPillAlways.Content = BatteryControlCatalog.GetEnergySaverThresholdLabel(BatteryControlCatalog.AutoSwitchAlwaysThreshold);
 
         PerformanceSilentButton.Content = CreatePerformanceModeButtonContent(
             ResourceStringService.GetString("PerformanceSilentInfoBar.Title", "Silent mode"),
@@ -348,6 +345,7 @@ public sealed partial class BatteryPage : Page
         PerformanceSilentButton.IsEnabled = controlsEnabled;
         PerformanceSmartButton.IsEnabled = controlsEnabled;
         PerformanceExtremeButton.IsEnabled = controlsEnabled;
+        SyncEnergySaverStatus(canShowBatteryControls);
         ExitBatterySaverButton.IsEnabled = controlsEnabled;
 
         SyncPerformanceModeSelectionUi(canShowBatteryControls
@@ -472,7 +470,8 @@ public sealed partial class BatteryPage : Page
         }
 
         if (_isLoading || !Controller.BatteryControlsEnabled ||
-            string.Equals(modeKey, Controller.CurrentPerformanceSelectionKey, StringComparison.OrdinalIgnoreCase))
+            (!Controller.IsBatterySaverEnabled &&
+             string.Equals(modeKey, Controller.CurrentPerformanceSelectionKey, StringComparison.OrdinalIgnoreCase)))
         {
             return;
         }
@@ -499,25 +498,15 @@ public sealed partial class BatteryPage : Page
             return;
         }
 
-        ExitBatterySaverButton.IsEnabled = false;
-        var response = await new WorkerPipeClient().SendAsync(
-            new WorkerRequest { Command = WorkerCommandType.ExitBatterySaver }, 2500);
-        if (!_isActive)
+        try
         {
-            return;
+            await Controller.ExitBatterySaverAsync();
         }
-
-        if (response is { Success: true, Battery: { } battery })
+        catch (Exception exception)
         {
-            SyncPerformanceModeSelectionUi(battery.SelectedPerformanceModeKey);
-            ScheduleSilentWorkerBatteryRefresh();
-        }
-        else
-        {
-            SyncState();
             await ShowMessageAsync(
-                ResourceStringService.GetString("Battery.Error.CouldNotChangePerformance", "Could not change performance mode"),
-                response?.Error ?? ResourceStringService.GetString("Battery.Status.CouldNotChangePerformance", "Could not change the performance mode."));
+                ResourceStringService.GetString("Battery.EnergySaver.Exit", "Exit Energy Saver"),
+                exception.Message);
         }
     }
 
@@ -1196,7 +1185,6 @@ public sealed partial class BatteryPage : Page
         {
             var key when string.Equals(key, BatteryControlCatalog.Silent, StringComparison.OrdinalIgnoreCase) => "\uE708",
             var key when string.Equals(key, BatteryControlCatalog.Extreme, StringComparison.OrdinalIgnoreCase) => "\uE945",
-            var key when string.Equals(key, BatteryControlCatalog.Battery, StringComparison.OrdinalIgnoreCase) => "\uEBB5",
             _ => "\uF1BA"
         };
     }
@@ -1212,28 +1200,6 @@ public sealed partial class BatteryPage : Page
     private void SyncPerformanceModeSelectionUi(string modeKey)
     {
         var normalized = BatteryControlCatalog.NormalizeSelectedPerformanceModeKey(modeKey);
-        var isBatterySaverActive = string.Equals(normalized, BatteryControlCatalog.Battery, StringComparison.OrdinalIgnoreCase);
-
-        ExitBatterySaverButton.Visibility = isBatterySaverActive ? Visibility.Visible : Visibility.Collapsed;
-        if (isBatterySaverActive)
-        {
-            ApplyPerformanceModeButtonSelectionState(PerformanceSilentButton, selected: false);
-            ApplyPerformanceModeButtonSelectionState(PerformanceSmartButton, selected: false);
-            ApplyPerformanceModeButtonSelectionState(PerformanceExtremeButton, selected: false);
-
-            ApplyBatterySaverBadgeTheme();
-            BatterySaverActiveBadge.Visibility = Visibility.Visible;
-            BatterySaverCardActiveBadge.Visibility = Visibility.Visible;
-            PerformanceModeDescriptionTextBlock.Text = ResourceStringService.GetString(
-                "Battery.Performance.BatterySaverActiveHint",
-                "Choose a mode or exit to pause battery saver until you plug in.");
-            SetPerformanceCatArt(BatteryControlCatalog.Battery);
-            return;
-        }
-
-        BatterySaverActiveBadge.Visibility = Visibility.Collapsed;
-        BatterySaverCardActiveBadge.Visibility = Visibility.Collapsed;
-
         var selectedButton = normalized switch
         {
             var key when string.Equals(key, BatteryControlCatalog.Silent, StringComparison.OrdinalIgnoreCase) => PerformanceSilentButton,
@@ -1256,20 +1222,28 @@ public sealed partial class BatteryPage : Page
         SetPerformanceCatArt(normalized);
     }
 
-    private void ApplyBatterySaverBadgeTheme()
+    private void SyncEnergySaverStatus(bool available)
     {
+        var active = available && Controller.IsBatterySaverEnabled;
+        var paused = available && Controller.IsBatterySaverPaused;
+        ExitBatterySaverButton.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+        BatterySaverCardActiveBadge.Visibility = active || paused ? Visibility.Visible : Visibility.Collapsed;
+        if (!active && !paused)
+        {
+            return;
+        }
+
+        BatterySaverCardActiveBadgeTextBlock.Text = active
+            ? ResourceStringService.GetString("Battery.EnergySaver.Active", "Energy Saver on")
+            : ResourceStringService.GetString("Battery.EnergySaver.Paused", "Paused on battery");
+        BatterySaverCardActiveBadgeIcon.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
         var dark = ActualTheme == ElementTheme.Dark;
-        var accent = GetPerformanceModeAccentColor(BatteryControlCatalog.Battery);
+        var accent = EnergySaverAccent;
         var foreground = new SolidColorBrush(dark
             ? BlendColor(accent, Colors.White, 0.32)
             : BlendColor(accent, Colors.Black, 0.28));
         var background = new SolidColorBrush(ColorHelper.FromArgb(dark ? (byte)42 : (byte)28, accent.R, accent.G, accent.B));
         var border = new SolidColorBrush(ColorHelper.FromArgb(dark ? (byte)135 : (byte)115, accent.R, accent.G, accent.B));
-
-        BatterySaverActiveBadge.Background = background;
-        BatterySaverActiveBadge.BorderBrush = border;
-        BatterySaverActiveBadgeIcon.Foreground = foreground;
-        BatterySaverActiveBadgeTextBlock.Foreground = foreground;
 
         BatterySaverCardActiveBadge.Background = background;
         BatterySaverCardActiveBadge.BorderBrush = border;
@@ -1282,7 +1256,6 @@ public sealed partial class BatteryPage : Page
         PerformanceSilentCatCanvas.Visibility = Visibility.Collapsed;
         PerformanceSmartCatCanvas.Visibility = Visibility.Collapsed;
         PerformanceExtremeCatCanvas.Visibility = Visibility.Collapsed;
-        PerformanceBatteryCatCanvas.Visibility = Visibility.Collapsed;
 
         if (!Controller.ShowEasterEggs || string.IsNullOrWhiteSpace(normalizedModeKey))
         {
@@ -1298,12 +1271,6 @@ public sealed partial class BatteryPage : Page
         if (string.Equals(normalizedModeKey, BatteryControlCatalog.Extreme, StringComparison.OrdinalIgnoreCase))
         {
             PerformanceExtremeCatCanvas.Visibility = Visibility.Visible;
-            return;
-        }
-
-        if (string.Equals(normalizedModeKey, BatteryControlCatalog.Battery, StringComparison.OrdinalIgnoreCase))
-        {
-            PerformanceBatteryCatCanvas.Visibility = Visibility.Visible;
             return;
         }
 
@@ -1323,12 +1290,10 @@ public sealed partial class BatteryPage : Page
         PerformanceSilentCatCanvas.Opacity = opacity;
         PerformanceSmartCatCanvas.Opacity = opacity;
         PerformanceExtremeCatCanvas.Opacity = opacity;
-        PerformanceBatteryCatCanvas.Opacity = opacity;
 
         var silentSource = await SvgAssetTintService.CreateTintedImageSourceAsync("cat-stand.svg", fillColor);
         var smartSource = await SvgAssetTintService.CreateTintedImageSourceAsync("cat-walk.svg", fillColor);
         var extremeSource = await SvgAssetTintService.CreateTintedImageSourceAsync("cat-run.svg", fillColor);
-        var batterySource = await SvgAssetTintService.CreateTintedImageSourceAsync("cat-sleep.svg", fillColor);
 
         if (!_isActive || ActualTheme != theme)
         {
@@ -1338,12 +1303,11 @@ public sealed partial class BatteryPage : Page
         PerformanceSilentCatImage.Source = silentSource;
         PerformanceSmartCatImage.Source = smartSource;
         PerformanceExtremeCatImage.Source = extremeSource;
-        PerformanceBatteryCatImage.Source = batterySource;
     }
 
     private void SyncBatterySaverThresholdPillsUi(int thresholdPercent, bool enabled)
     {
-        var accent = GetPerformanceModeAccentColor(BatteryControlCatalog.Battery);
+        var accent = EnergySaverAccent;
         var matchedPreset = false;
 
         foreach (var button in _batterySaverPillButtons)
@@ -1579,7 +1543,6 @@ public sealed partial class BatteryPage : Page
         {
             var key when string.Equals(key, BatteryControlCatalog.Silent, StringComparison.OrdinalIgnoreCase) => ColorHelper.FromArgb(255, 92, 146, 220),
             var key when string.Equals(key, BatteryControlCatalog.Extreme, StringComparison.OrdinalIgnoreCase) => ColorHelper.FromArgb(255, 217, 146, 78),
-            var key when string.Equals(key, BatteryControlCatalog.Battery, StringComparison.OrdinalIgnoreCase) => ColorHelper.FromArgb(255, 68, 178, 134),
             _ => ColorHelper.FromArgb(255, 88, 166, 103)
         };
     }

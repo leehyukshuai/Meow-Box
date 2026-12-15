@@ -1,4 +1,5 @@
 using System.Text.Json;
+using MeowBox.Controller.Services;
 using MeowBox.Core.Contracts;
 using MeowBox.Core.Models;
 using MeowBox.Core.Services;
@@ -46,6 +47,8 @@ public sealed class BatterySaverTests
     {
         _state = _coordinator.Apply(_state, _preferences, request);
         Assert.Equal(_state.PerformanceModeKey == Battery, _windowsSaver);
+        Assert.Equal(_windowsSaver, _state.IsBatterySaverEnabled);
+        Assert.Contains(_state.SelectedPerformanceModeKey, PerformanceModeCycleOptionOrder);
     }
 
     [Theory]
@@ -77,6 +80,7 @@ public sealed class BatterySaverTests
         Apply();
         Apply(selected);
         Assert.Equal(raw, _state.PerformanceModeKey);
+        Assert.True(_state.IsBatterySaverPaused);
         Assert.False(_windowsSaver);
         _state.BatteryLevelPercent = 12;
         Apply();
@@ -87,6 +91,7 @@ public sealed class BatterySaverTests
         Apply();
         Assert.False(_windowsSaver);
         Assert.Equal(selected == Extreme ? Beast : raw, _state.PerformanceModeKey);
+        Assert.False(_state.IsBatterySaverPaused);
         _state.IsAcPowered = false;
         Apply();
         Assert.True(_windowsSaver);
@@ -103,6 +108,12 @@ public sealed class BatterySaverTests
         Apply(WorkerCommandType.ExitBatterySaver);
         Apply();
         Assert.Equal(Turbo, _state.PerformanceModeKey);
+        var notification = new WorkerNotification { Status = new WorkerStatus { Battery = _state } };
+        var snapshot = JsonSerializer.Deserialize<WorkerNotification>(JsonSerializer.Serialize(notification))!.Status!.Battery!;
+        Assert.True(snapshot.IsBatterySaverPaused);
+        Assert.False(snapshot.IsBatterySaverEnabled);
+        Assert.Equal(Extreme, snapshot.SelectedPerformanceModeKey);
+        Assert.Equal(AutoSwitchAlwaysThreshold, snapshot.EnergySaverThresholdPercent);
         Assert.Equal(AutoSwitchAlwaysThreshold, _preferences.SwitchToBatteryModeOnDcThresholdPercent);
         _state.IsAcPowered = true;
         Apply();
@@ -142,12 +153,12 @@ public sealed class BatterySaverTests
     }
 
     [Fact]
-    public void ManualEntryDoesNotChangeNeverAndStaleExitDoesNothing()
+    public void SaverIsNotSelectableAsAPerformanceModeAndStaleExitDoesNothing()
     {
         _preferences.SwitchToBatteryModeOnDcThresholdPercent = AutoSwitchNeverThreshold;
-        Apply(Battery);
+        Assert.Equal([Silent, Extreme], NormalizePerformanceModeCycleKeys([Silent, Battery, Extreme]));
         Apply();
-        Assert.True(_windowsSaver);
+        Assert.False(_windowsSaver);
         Apply(WorkerCommandType.ExitBatterySaver);
         Assert.Equal(Smart, _state.PerformanceModeKey);
         Apply(Silent);
@@ -187,7 +198,6 @@ public sealed class BatterySaverTests
         Assert.True(_windowsSaver);
         _state.IsAcPowered = true;
         Apply();
-        Apply(Battery);
         Assert.False(_windowsSaver);
     }
 
@@ -235,17 +245,19 @@ public sealed class BatterySaverTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void QuickHubKeepsThreeModesAndReplacesSaverWithExitOnlyWhileActive(bool dark)
+    public void QuickHubKeepsThreeModesAndOnlyOffersExitWhileActive(bool dark)
     {
-        using var hub = new TrayQuickHubForm(() => { }, _ => { }, _ => { });
-        var exit = ResourceStringService.GetString("Battery.Performance.ExitSaver", "Exit battery saver");
+        using var hub = new TrayQuickHubForm(() => { }, Apply, () => Apply(WorkerCommandType.ExitBatterySaver), _ => { });
+        var exit = ResourceStringService.GetString("Battery.EnergySaver.Exit", "Exit Energy Saver");
         var controls = hub.Controls.Cast<Control>();
         hub.ApplyState(new TrayQuickHubState(true, dark, _state));
         Assert.DoesNotContain(controls, button => button.AccessibleName == exit);
-        Apply(Battery);
+        _preferences.SwitchToBatteryModeOnDcThresholdPercent = AutoSwitchAlwaysThreshold;
+        Apply();
         hub.ApplyState(new TrayQuickHubState(true, dark, _state));
         Assert.Single(controls, button => button.Enabled && button.AccessibleName == exit);
-        foreach (var spec in TrayQuickHubForm.PerformanceButtonsSpec.Where(s => s.ModeKey != Battery))
+        Assert.Equal([Silent, Smart, Extreme], TrayQuickHubForm.PerformanceButtonsSpec.Select(s => s.ModeKey));
+        foreach (var spec in TrayQuickHubForm.PerformanceButtonsSpec)
         {
             var name = ResourceStringService.GetString(spec.ResKey, spec.Fallback);
             Assert.Single(controls, button => button.Enabled && button.AccessibleName == name);
@@ -254,6 +266,106 @@ public sealed class BatterySaverTests
         Apply(WorkerCommandType.ExitBatterySaver);
         hub.ApplyState(new TrayQuickHubState(true, dark, _state));
         Assert.DoesNotContain(controls, button => button.AccessibleName == exit);
+    }
+
+    [Fact]
+    public void CycleAdvancesFromTheUnderlyingSelectionAndExitFailureDoesNotPause()
+    {
+        Apply(Silent);
+        _state.BatteryLevelPercent = 40;
+        Apply();
+        Assert.Equal(Silent, _state.SelectedPerformanceModeKey);
+        _failWindows = true;
+        Assert.Throws<InvalidOperationException>(() => Apply(WorkerCommandType.ExitBatterySaver));
+        Assert.True(_windowsSaver);
+        Assert.Equal(Battery, _writes.Last());
+        _failWindows = false;
+        Apply();
+        Assert.False(_state.IsBatterySaverPaused);
+        Apply(HotkeyActionType.CyclePerformanceMode);
+        Assert.False(_windowsSaver);
+        Assert.True(_state.IsBatterySaverPaused);
+        Assert.Equal(Extreme, _state.SelectedPerformanceModeKey);
+    }
+
+    [Fact]
+    public void StartupInSaverRestoresSavedSelection()
+    {
+        _preferences.PreferredPerformanceModeKey = Extreme;
+        _state.PerformanceModeKey = Battery;
+        _state.BatteryLevelPercent = 35;
+        Apply();
+        Assert.Equal(Extreme, _state.SelectedPerformanceModeKey);
+        Apply(WorkerCommandType.ExitBatterySaver);
+        Assert.Equal(Turbo, _state.PerformanceModeKey);
+        Assert.False(_windowsSaver);
+    }
+
+    [Fact]
+    public void TrayThresholdClicksPersistReevaluateAndSurvivePendingControllerEdits()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var service = new AppConfigService(directory.FullName);
+            service.Save(new AppConfiguration { Preferences = _preferences });
+            var writer = new ControllerConfigWriter(service);
+            var ui = writer.Load();
+            writer.SetBaseline(ui);
+            ui.Preferences.ShowTrayIcon = false;
+            ui.Preferences.SwitchToBatteryModeOnDcThresholdPercent = 30;
+            var saveLater = writer.Capture(ui);
+            _state.BatteryLevelPercent = 45;
+            Apply();
+            using var tray = new TrayIconService(() => { }, () => { }, () => false, () => _state,
+                () => { }, Apply, () => Apply(WorkerCommandType.ExitBatterySaver), percent =>
+                {
+                    _preferences.SwitchToBatteryModeOnDcThresholdPercent = service.SetEnergySaverThreshold(percent);
+                    Apply();
+                }, _ => { }, () => { });
+
+            var menus = tray.Menu.Items.OfType<ToolStripMenuItem>().Where(item => item.HasDropDownItems).ToArray();
+            Assert.Equal(3, menus.Length);
+            Assert.Equal([Silent, Smart, Extreme], menus[0].DropDownItems.Cast<ToolStripMenuItem>().Select(item => (string)item.Tag!));
+            var items = menus[1].DropDownItems;
+            Assert.Equal(9, items.Count);
+            var presets = items.Cast<ToolStripItem>().Take(7).Cast<ToolStripMenuItem>().ToArray();
+            Assert.Equal([0, 20, 30, 40, 50, 60, -1], presets.Select(item => (int)item.Tag!));
+            Assert.IsType<ToolStripSeparator>(items[7]);
+            var exit = items[8];
+            Assert.True(exit.Enabled);
+            exit.PerformClick();
+            tray.UpdateMenuState(_state);
+            Assert.True(exit.Available);
+            Assert.False(exit.Enabled);
+            Assert.False(_windowsSaver);
+            Assert.True(_state.IsBatterySaverPaused);
+            Assert.Equal(60, service.Load().Preferences.SwitchToBatteryModeOnDcThresholdPercent);
+
+            foreach (var item in presets)
+            {
+                item.PerformClick();
+                tray.UpdateMenuState(_state);
+                var threshold = (int)item.Tag!;
+                Assert.Same(item, Assert.Single(presets, p => p.Checked));
+                Assert.Equal(threshold, service.Load().Preferences.SwitchToBatteryModeOnDcThresholdPercent);
+                Assert.Equal(threshold, _state.EnergySaverThresholdPercent);
+                Assert.False(_state.IsBatterySaverPaused);
+                Assert.Equal(threshold == -1 || threshold >= 45, _windowsSaver);
+                Assert.Equal(_windowsSaver, exit.Enabled);
+            }
+
+            Assert.True(saveLater());
+            var disk = service.Load();
+            Assert.False(disk.Preferences.ShowTrayIcon);
+            Assert.Equal(AutoSwitchAlwaysThreshold, disk.Preferences.SwitchToBatteryModeOnDcThresholdPercent);
+            presets[0].PerformClick();
+            Assert.False(_windowsSaver);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
     }
 
     [Fact]

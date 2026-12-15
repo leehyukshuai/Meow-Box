@@ -73,8 +73,9 @@ internal sealed class ControllerConfigWriter(AppConfigService service)
     private static JsonObject Snapshot(AppConfiguration configuration)
     {
         var copy = JsonSerializer.SerializeToNode(configuration)!.AsObject();
-        // Worker persists successful hardware changes, including changes made from the tray.
+        // These preferences have dedicated writes shared with the tray.
         var preferences = copy[nameof(AppConfiguration.Preferences)]!.AsObject();
+        preferences.Remove(nameof(AppPreferences.SwitchToBatteryModeOnDcThresholdPercent));
         preferences.Remove(nameof(AppPreferences.PreferredChargeLimitPercent));
         preferences.Remove(nameof(AppPreferences.PreferredPerformanceModeKey));
         return copy;

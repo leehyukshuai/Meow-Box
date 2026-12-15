@@ -47,6 +47,8 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
     private bool _batteryControlBusy;
     private bool _batteryStateKnown;
     private bool _batteryControlSupported;
+    private bool _isBatterySaverEnabled;
+    private bool _isBatterySaverPaused;
     private bool? _isAcPowered;
     private int _currentBatteryLevelPercent = -1;
     private string _batteryControlStatusMessage = ResourceStringService.GetString("Battery.Status.DefaultMessage", "Start the background service to view or change the current power status.");
@@ -274,6 +276,18 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
     {
         get => _currentPerformanceSelectionKey;
         private set => SetProperty(ref _currentPerformanceSelectionKey, value);
+    }
+
+    public bool IsBatterySaverEnabled
+    {
+        get => _isBatterySaverEnabled;
+        private set => SetProperty(ref _isBatterySaverEnabled, value);
+    }
+
+    public bool IsBatterySaverPaused
+    {
+        get => _isBatterySaverPaused;
+        private set => SetProperty(ref _isBatterySaverPaused, value);
     }
 
     public int SwitchToBatteryModeOnDcThresholdPercent
@@ -825,12 +839,32 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         }
     }
 
+    public async Task ExitBatterySaverAsync()
+    {
+        BatteryControlBusy = true;
+        try
+        {
+            var response = await _workerPipeClient.SendAsync(
+                new WorkerRequest { Command = WorkerCommandType.ExitBatterySaver }, 2500);
+            if (response is not { Success: true, Battery: { } battery })
+            {
+                throw new InvalidOperationException(response?.Error ??
+                    ResourceStringService.GetString("Battery.Error.EnergySaver", "Windows could not switch Energy Saver."));
+            }
+
+            ApplyBatteryState(battery);
+        }
+        finally
+        {
+            BatteryControlBusy = false;
+        }
+    }
+
     public void SetSwitchToBatteryModeOnDcThresholdPercent(int percent)
     {
-        var normalizedPercent = BatteryControlCatalog.NormalizeBatteryModeOnDcThresholdPercent(percent);
-        _configuration.Preferences.SwitchToBatteryModeOnDcThresholdPercent = normalizedPercent;
-        SwitchToBatteryModeOnDcThresholdPercent = normalizedPercent;
-        SaveConfiguration();
+        var saved = _configService.SetEnergySaverThreshold(percent);
+        _configuration.Preferences.SwitchToBatteryModeOnDcThresholdPercent = saved;
+        SwitchToBatteryModeOnDcThresholdPercent = saved;
         _ = ReloadWorkerAsync();
     }
 
@@ -1864,21 +1898,11 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         }
 
         CurrentPerformanceSelectionKey = BatteryControlCatalog.NormalizeSelectedPerformanceModeKey(state.SelectedPerformanceModeKey);
-        if (string.Equals(CurrentPerformanceSelectionKey, BatteryControlCatalog.Battery, StringComparison.OrdinalIgnoreCase))
-        {
-            if (string.Equals(
-                BatteryControlCatalog.NormalizeSelectedPerformanceModeKey(_configuration.Preferences.PreferredPerformanceModeKey),
-                BatteryControlCatalog.Battery,
-                StringComparison.OrdinalIgnoreCase))
-            {
-                _configuration.Preferences.PreferredPerformanceModeKey =
-                    BatteryControlCatalog.GetDefaultPerformanceModeCycleKey(_configuration.Preferences.PerformanceModeCycleKeys);
-            }
-        }
-        else
-        {
-            _configuration.Preferences.PreferredPerformanceModeKey = CurrentPerformanceSelectionKey;
-        }
+        _configuration.Preferences.PreferredPerformanceModeKey = CurrentPerformanceSelectionKey;
+        IsBatterySaverEnabled = state.IsBatterySaverEnabled;
+        IsBatterySaverPaused = state.IsBatterySaverPaused;
+        _configuration.Preferences.SwitchToBatteryModeOnDcThresholdPercent = state.EnergySaverThresholdPercent;
+        SwitchToBatteryModeOnDcThresholdPercent = state.EnergySaverThresholdPercent;
 
         CurrentChargeLimitPercent = BatteryControlCatalog.NormalizeChargeLimitPercent(state.ChargeLimitPercent);
         CurrentBatteryHealthPercent = state.BatteryHealthPercent;

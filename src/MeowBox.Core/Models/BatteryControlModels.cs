@@ -14,6 +14,10 @@ public sealed class BatteryControlState
 
     public bool IsBatterySaverEnabled { get; set; }
 
+    public bool IsBatterySaverPaused { get; set; }
+
+    public int EnergySaverThresholdPercent { get; set; }
+
     public bool IsAcPowered { get; set; }
 
     public int BatteryLevelPercent { get; set; } = -1;
@@ -91,7 +95,7 @@ public static class BatteryControlCatalog
     {
         return modeKey.ToLowerInvariant() switch
         {
-            Battery => ResourceStringService.GetString("Osd.Title.PerformanceBatterySaver", "Battery saver"),
+            Battery => ResourceStringService.GetString("Osd.Title.PerformanceBatterySaver", "Energy Saver"),
             Silent => ResourceStringService.GetString("Osd.Title.PerformanceSilent", "Silent"),
             Smart => ResourceStringService.GetString("Osd.Title.PerformanceSmart", "Smart"),
             Turbo or Beast or Extreme => ResourceStringService.GetString("Osd.Title.PerformanceExtreme", "Extreme"),
@@ -103,7 +107,6 @@ public static class BatteryControlCatalog
     {
         return NormalizeSelectedPerformanceModeKey(modeKey) switch
         {
-            Battery => ResourceStringService.GetString("Battery.Performance.BatterySaver", "Battery saver"),
             Silent => ResourceStringService.GetString("Battery.Performance.Silent", "Silent"),
             Smart => ResourceStringService.GetString("Battery.Performance.Smart", "Smart"),
             Extreme => ResourceStringService.GetString("Battery.Performance.Extreme", "Extreme"),
@@ -147,6 +150,13 @@ public static class BatteryControlCatalog
             _ => null
         };
     }
+
+    public static string GetEnergySaverThresholdLabel(int percent) => percent switch
+    {
+        AutoSwitchNeverThreshold => ResourceStringService.GetString("SwitchToBatteryModeOnDcNeverItem.Content", "Never"),
+        AutoSwitchAlwaysThreshold => ResourceStringService.GetString("SwitchToBatteryModeOnDcAlwaysItem.Content", "Always"),
+        _ => $"{percent}%"
+    };
 
     public static string GetChargeLimitLabel(int percent)
     {
@@ -196,6 +206,7 @@ public static class BatteryControlCatalog
             ? NormalizeSelectedPerformanceModeKey(fallbackSelectedModeKey)
             : NormalizePerformanceModeKey(rawModeKey) switch
             {
+                Battery => NormalizeSelectedPerformanceModeKey(fallbackSelectedModeKey),
                 Turbo or Beast => Extreme,
                 var normalizedModeKey => normalizedModeKey
             };
@@ -273,7 +284,6 @@ public static class BatteryControlCatalog
 
         return modeKey.ToLowerInvariant() switch
         {
-            Battery => Battery,
             Silent => Silent,
             Smart => Smart,
             _ => DefaultSelectedPerformanceModeKey
@@ -290,6 +300,11 @@ public static class BatteryControlCatalog
         var orderedKeys = new List<string>();
         foreach (var modeKey in modeKeys ?? [])
         {
+            if (string.Equals(modeKey, Battery, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
             var normalizedModeKey = NormalizePerformanceModeCycleKey(modeKey);
             if (!PerformanceModeCycleOptionOrder.Any(item => string.Equals(item, normalizedModeKey, StringComparison.OrdinalIgnoreCase)))
             {

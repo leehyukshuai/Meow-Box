@@ -4,7 +4,6 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using System.Globalization;
 using System.Runtime.InteropServices;
-using MeowBox.Core.Contracts;
 using MeowBox.Core.Models;
 using MeowBox.Core.Services;
 
@@ -18,7 +17,7 @@ internal sealed record TrayQuickHubState(
 internal sealed class TrayQuickHubForm : Form
 {
     private const int WidthDip = 356;
-    private const int HeightDip = 211;
+    private const int HeightDip = 247;
     private const int OuterPaddingDip = 16;
     private const int MarginFromEdgeDip = 12;
     private const int DeactivateDebounceMs = 250;
@@ -41,8 +40,7 @@ internal sealed class TrayQuickHubForm : Form
     [
         (BatteryControlCatalog.Silent, "QuickHub.Mode.Silent", "Silent"),
         (BatteryControlCatalog.Smart, "QuickHub.Mode.Smart", "Smart"),
-        (BatteryControlCatalog.Extreme, "QuickHub.Mode.Extreme", "Extreme"),
-        (BatteryControlCatalog.Battery, "QuickHub.Mode.BatterySaver", "Saver")
+        (BatteryControlCatalog.Extreme, "QuickHub.Mode.Extreme", "Extreme")
     ];
 
     internal static readonly int[] ChargeLimitPresets = [60, 80, 90, 100];
@@ -53,6 +51,7 @@ internal sealed class TrayQuickHubForm : Form
 
     private readonly HubTileButton _openControllerButton;
     private readonly HubTileButton[] _performanceButtons;
+    private readonly HubTileButton _exitSaverButton;
     private readonly HubTileButton[] _chargeButtons;
 
     private TrayQuickHubState _state = new(true, true, null);
@@ -71,6 +70,7 @@ internal sealed class TrayQuickHubForm : Form
     public TrayQuickHubForm(
         Action openControllerAction,
         Action<string> selectPerformanceModeAction,
+        Action exitEnergySaver,
         Action<int> selectChargeLimitAction)
     {
         _openControllerAction = openControllerAction;
@@ -105,13 +105,13 @@ internal sealed class TrayQuickHubForm : Form
         for (var i = 0; i < PerformanceButtonsSpec.Length; i++)
         {
             var modeKey = PerformanceButtonsSpec[i].ModeKey;
-            var button = CreateTileButton(HubButtonRole.Segment, () => _selectPerformanceModeAction(
-                modeKey == BatteryControlCatalog.Battery && _state.Battery?.IsBatterySaverEnabled == true
-                    ? WorkerCommandType.ExitBatterySaver
-                    : modeKey));
+            var button = CreateTileButton(HubButtonRole.Segment, () => _selectPerformanceModeAction(modeKey));
             _performanceButtons[i] = button;
             Controls.Add(button);
         }
+
+        _exitSaverButton = CreateTileButton(HubButtonRole.SubtleHeader, exitEnergySaver);
+        Controls.Add(_exitSaverButton);
 
         _chargeButtons = new HubTileButton[ChargeLimitPresets.Length];
         for (var i = 0; i < ChargeLimitPresets.Length; i++)
@@ -236,8 +236,12 @@ internal sealed class TrayQuickHubForm : Form
 
         var battery = state.Battery;
         var hardwareSupported = battery is { Supported: true };
-        var activeModeKey = hardwareSupported
-            ? BatteryControlCatalog.ResolveSelectedPerformanceModeKey(battery!.PerformanceModeKey, battery.SelectedPerformanceModeKey)
+        var activeModeKey = battery?.SelectedPerformanceModeKey;
+        var saverActive = battery is { Supported: true, IsBatterySaverEnabled: true };
+        _exitSaverButton.Visible = saverActive;
+        _exitSaverButton.Text = ResourceStringService.GetString("Tray.ExitSaverShort", "Exit");
+        _exitSaverButton.AccessibleName = saverActive
+            ? ResourceStringService.GetString("Battery.EnergySaver.Exit", "Exit Energy Saver")
             : null;
         var activeChargeLimit = hardwareSupported ? battery!.ChargeLimitPercent : -1;
 
@@ -245,15 +249,9 @@ internal sealed class TrayQuickHubForm : Form
         {
             var spec = PerformanceButtonsSpec[i];
             var button = _performanceButtons[i];
-            var saver = spec.ModeKey == BatteryControlCatalog.Battery;
-            var exit = saver && activeModeKey == BatteryControlCatalog.Battery;
-            button.Text = exit
-                ? ResourceStringService.GetString("Tray.ExitSaverShort", "Exit saver")
-                : ResourceStringService.GetString(spec.ResKey, spec.Fallback);
-            button.AccessibleName = exit
-                ? ResourceStringService.GetString("Battery.Performance.ExitSaver", "Exit battery saver")
-                : button.Text;
-            button.Enabled = hardwareSupported && (!saver || exit || !battery!.IsAcPowered);
+            button.Text = ResourceStringService.GetString(spec.ResKey, spec.Fallback);
+            button.AccessibleName = button.Text;
+            button.Enabled = hardwareSupported;
             button.IsSelected = hardwareSupported &&
                 string.Equals(activeModeKey, spec.ModeKey, StringComparison.OrdinalIgnoreCase);
         }
@@ -396,9 +394,7 @@ internal sealed class TrayQuickHubForm : Form
         // Section 1 header: Performance + live power telemetry
         var perfHeaderY = divider1Y + S(10);
         var sectionHeaderHeight = S(18);
-        var perfTitle = _state.Battery?.IsBatterySaverEnabled == true
-            ? ResourceStringService.GetString("Battery.Performance.BatterySaverActiveBadge", "Battery saver active")
-            : ResourceStringService.GetString("QuickHub.PerformanceSection", "Performance");
+        var perfTitle = ResourceStringService.GetString("QuickHub.PerformanceSection", "Performance");
         using (var secondaryBrush = new SolidBrush(_palette.SecondaryText))
         {
             g.DrawString(perfTitle, _sectionFont, secondaryBrush, new RectangleF(pad, perfHeaderY, contentWidth / 2f, sectionHeaderHeight), leftFormat);
@@ -414,8 +410,23 @@ internal sealed class TrayQuickHubForm : Form
                     rightFormat);
             }
 
-            // Section 2 header: Smart charging + current charge limit
-            var chargeHeaderY = perfHeaderY + sectionHeaderHeight + S(6) + S(36) + S(12);
+            var saverTitle = ResourceStringService.GetString("BatterySaverCardTitleText.Text", "Auto Energy Saver");
+            var saverRow = new RectangleF(pad, _exitSaverButton.Top, contentWidth, _exitSaverButton.Height);
+            g.DrawString(saverTitle, _sectionFont, secondaryBrush, saverRow, leftFormat);
+            if (_state.Battery is { } battery)
+            {
+                if (battery.IsBatterySaverEnabled)
+                {
+                    saverRow.Width -= _exitSaverButton.Width + S(8);
+                }
+
+                var status = battery.IsBatterySaverEnabled
+                    ? ResourceStringService.GetString("Battery.EnergySaver.Active", "Energy Saver on")
+                    : BatteryControlCatalog.GetEnergySaverThresholdLabel(battery.EnergySaverThresholdPercent);
+                g.DrawString(status, _sectionFont, secondaryBrush, saverRow, rightFormat);
+            }
+
+            var chargeHeaderY = _chargeButtons[0].Top - S(6) - sectionHeaderHeight;
             var chargeTitle = ResourceStringService.GetString("QuickHub.ChargingSection", "Smart charging");
             g.DrawString(chargeTitle, _sectionFont, secondaryBrush, new RectangleF(pad, chargeHeaderY, contentWidth / 2f, sectionHeaderHeight), leftFormat);
 
@@ -480,7 +491,7 @@ internal sealed class TrayQuickHubForm : Form
         _openControllerButton.Font = _smallButtonFont;
         _openControllerButton.CornerRadius = S(6);
 
-        // Performance 4-tile row
+        // Performance row
         var divider1Y = pad + headerHeight + S(11);
         var perfHeaderY = divider1Y + S(10);
         var sectionHeaderHeight = S(18);
@@ -488,8 +499,13 @@ internal sealed class TrayQuickHubForm : Form
         var perfRowHeight = S(36);
         LayoutEqualRow(_performanceButtons, pad, perfRowY, contentWidth, perfRowHeight, S(6), cornerRadius, _buttonFont);
 
+        var exitWidth = S(74);
+        _exitSaverButton.Bounds = new Rectangle(width - pad - exitWidth, perfRowY + perfRowHeight + S(10), exitWidth, S(28));
+        _exitSaverButton.Font = _smallButtonFont;
+        _exitSaverButton.CornerRadius = S(6);
+
         // Charge limit 4-pill row
-        var chargeHeaderY = perfRowY + perfRowHeight + S(12);
+        var chargeHeaderY = _exitSaverButton.Bottom + S(10);
         var chargeRowY = chargeHeaderY + sectionHeaderHeight + S(6);
         var chargeRowHeight = S(34);
         LayoutEqualRow(_chargeButtons, pad, chargeRowY, contentWidth, chargeRowHeight, S(6), cornerRadius, _buttonFont);
@@ -543,6 +559,8 @@ internal sealed class TrayQuickHubForm : Form
         BackColor = _acrylicEnabled ? Color.Black : _palette.SurfaceBackground;
         _openControllerButton.Palette = _palette;
         _openControllerButton.AcrylicBackdrop = _acrylicEnabled;
+        _exitSaverButton.Palette = _palette;
+        _exitSaverButton.AcrylicBackdrop = _acrylicEnabled;
         foreach (var button in _performanceButtons)
         {
             button.Palette = _palette;

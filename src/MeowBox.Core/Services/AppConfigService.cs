@@ -139,6 +139,12 @@ public sealed class AppConfigService
         });
     }
 
+    public int SetEnergySaverThreshold(int percent)
+    {
+        var merged = Update(config => config.Preferences.SwitchToBatteryModeOnDcThresholdPercent = percent);
+        return merged.Preferences.SwitchToBatteryModeOnDcThresholdPercent;
+    }
+
     public AppConfiguration RestoreDefaultFile()
     {
         return ExecuteWithMutex(() =>

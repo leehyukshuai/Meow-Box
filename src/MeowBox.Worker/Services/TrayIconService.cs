@@ -1,7 +1,6 @@
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using System.Runtime.InteropServices;
-using MeowBox.Core.Contracts;
 using MeowBox.Core.Models;
 using MeowBox.Core.Services;
 
@@ -11,9 +10,10 @@ internal sealed class TrayIconService : IDisposable
 {
     private const int MaxTooltipLength = 63;
 
-    private readonly ContextMenuStrip _menu = new();
+    internal ContextMenuStrip Menu { get; } = new();
     private readonly TrayMenuItem _performance = new();
-    private readonly TrayMenuItem _exitSaver = new() { Available = false };
+    private readonly TrayMenuItem _autoSaver = new();
+    private readonly TrayMenuItem _exitSaver = new() { Enabled = false };
     private readonly TrayMenuItem _charging = new();
     private readonly NotifyIcon _notifyIcon = new() { Text = "Meow Box" };
     private readonly Font _menuFont = new("Segoe UI Variable Text", 9.5f);
@@ -26,6 +26,8 @@ internal sealed class TrayIconService : IDisposable
         Func<BatteryControlState?> getCachedBattery,
         Action refreshBattery,
         Action<string> selectPerformanceMode,
+        Action exitEnergySaver,
+        Action<int> selectEnergySaverThreshold,
         Action<int> selectChargeLimit,
         Action exitService)
     {
@@ -33,8 +35,8 @@ internal sealed class TrayIconService : IDisposable
         open.Click += (_, _) => openController();
         var exit = new TrayMenuItem();
         exit.Click += (_, _) => exitService();
-        _exitSaver.Click += (_, _) => selectPerformanceMode(WorkerCommandType.ExitBatterySaver);
-        _menu.Items.AddRange([open, new ToolStripSeparator(), _performance, _exitSaver, _charging, new ToolStripSeparator(), exit]);
+        _exitSaver.Click += (_, _) => exitEnergySaver();
+        Menu.Items.AddRange([open, new ToolStripSeparator(), _performance, _autoSaver, _charging, new ToolStripSeparator(), exit]);
 
         foreach (var spec in TrayQuickHubForm.PerformanceButtonsSpec)
         {
@@ -43,6 +45,17 @@ internal sealed class TrayIconService : IDisposable
             _performance.DropDownItems.Add(item);
         }
 
+        int[] thresholds = [BatteryControlCatalog.AutoSwitchNeverThreshold, 20, 30, 40, 50, 60, BatteryControlCatalog.AutoSwitchAlwaysThreshold];
+        foreach (var percent in thresholds)
+        {
+            var item = new TrayMenuItem { Tag = percent };
+            item.Click += (_, _) => selectEnergySaverThreshold(percent);
+            _autoSaver.DropDownItems.Add(item);
+        }
+
+        _autoSaver.DropDownItems.Add(new ToolStripSeparator());
+        _autoSaver.DropDownItems.Add(_exitSaver);
+
         foreach (var percent in TrayQuickHubForm.ChargeLimitPresets)
         {
             var item = new TrayMenuItem { Text = $"{percent}%", Tag = percent };
@@ -50,7 +63,7 @@ internal sealed class TrayIconService : IDisposable
             _charging.DropDownItems.Add(item);
         }
 
-        foreach (var menu in new[] { _menu, _performance.DropDown, _charging.DropDown })
+        foreach (var menu in new[] { Menu, _performance.DropDown, _autoSaver.DropDown, _charging.DropDown })
         {
             var renderer = new TrayMenuRenderer();
             menu.Renderer = renderer;
@@ -79,14 +92,15 @@ internal sealed class TrayIconService : IDisposable
 
         // NotifyIcon positions the popup using its size before Opening fires.
         UpdateLabels();
-        _menu.Opening += (_, _) =>
+        UpdateMenuState(getCachedBattery());
+        Menu.Opening += (_, _) =>
         {
             UpdateLabels();
             UpdateMenuState(getCachedBattery());
             refreshBattery();
         };
 
-        _notifyIcon.ContextMenuStrip = _menu;
+        _notifyIcon.ContextMenuStrip = Menu;
         _notifyIcon.DoubleClick += (_, _) => openController();
         _notifyIcon.MouseClick += (_, e) =>
         {
@@ -113,7 +127,7 @@ internal sealed class TrayIconService : IDisposable
     private void LayoutMenu(ToolStripDropDown menu)
     {
         var scale = menu.DeviceDpi / 96f;
-        var width = (int)Math.Round((menu == _menu ? 180 : 138) * scale);
+        var width = (int)Math.Round((menu == Menu || menu == _autoSaver.DropDown ? 180 : 138) * scale);
         if (menu.MinimumSize.Width == width)
         {
             return;
@@ -132,17 +146,24 @@ internal sealed class TrayIconService : IDisposable
     public void UpdateMenuState(BatteryControlState? battery)
     {
         _performance.Enabled = _charging.Enabled = battery is { Supported: true };
-        _exitSaver.Available = battery is { Supported: true, IsBatterySaverEnabled: true };
-        _exitSaver.Text = ResourceStringService.GetString("Battery.Performance.ExitSaver", "Exit battery saver");
-        _performance.Text = _exitSaver.Available
-            ? ResourceStringService.GetString("Battery.Performance.BatterySaverActiveBadge", "Battery saver active")
-            : ResourceStringService.GetString("QuickHub.PerformanceSection", "Performance");
+        _performance.Text = ResourceStringService.GetString("QuickHub.PerformanceSection", "Performance");
+        _autoSaver.Text = ResourceStringService.GetString("BatterySaverCardTitleText.Text", "Auto Energy Saver");
+        _exitSaver.Enabled = battery is { Supported: true, IsBatterySaverEnabled: true };
+        _exitSaver.Text = ResourceStringService.GetString("Battery.EnergySaver.Exit", "Exit Energy Saver");
+        foreach (var item in _autoSaver.DropDownItems.OfType<TrayMenuItem>())
+        {
+            if (item.Tag is int percent)
+            {
+                item.Text = BatteryControlCatalog.GetEnergySaverThresholdLabel(percent);
+                item.Checked = percent == battery?.EnergySaverThresholdPercent;
+            }
+        }
+
         foreach (ToolStripMenuItem item in _performance.DropDownItems)
         {
             var mode = (string)item.Tag!;
             item.Text = BatteryControlCatalog.GetPerformanceModeLabel(mode);
             item.Checked = _performance.Enabled && mode == battery?.SelectedPerformanceModeKey;
-            item.Enabled = mode != BatteryControlCatalog.Battery || battery is { IsAcPowered: false, IsBatterySaverEnabled: false };
         }
 
         foreach (ToolStripMenuItem item in _charging.DropDownItems)
@@ -176,7 +197,7 @@ internal sealed class TrayIconService : IDisposable
     {
         _notifyIcon.Visible = false;
         _notifyIcon.Dispose();
-        _menu.Dispose();
+        Menu.Dispose();
         _menuFont.Dispose();
         _currentIcon.Dispose();
     }

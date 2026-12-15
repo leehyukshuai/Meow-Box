@@ -166,7 +166,7 @@
     <value>键盘背光</value>
   </data>
   <data name="Osd.Title.PerformanceBatterySaver" xml:space="preserve">
-    <value>省电模式</value>
+    <value>节能模式</value>
   </data>
   <data name="Osd.Title.PerformanceSilent" xml:space="preserve">
     <value>静谧模式</value>
@@ -840,9 +840,6 @@
   <data name="Action.CyclePerformanceMode.Description" xml:space="preserve">
     <value>按照电池页面中配置的循环顺序切换性能模式。</value>
   </data>
-  <data name="Battery.Performance.BatterySaver" xml:space="preserve">
-    <value>省电</value>
-  </data>
   <data name="Battery.Performance.Silent" xml:space="preserve">
     <value>静谧</value>
   </data>
@@ -1042,10 +1039,10 @@
     <value>正在切换性能模式……</value>
   </data>
   <data name="Battery.Status.EnablingBatterySaver" xml:space="preserve">
-    <value>正在开启省电模式……</value>
+    <value>正在开启节能模式……</value>
   </data>
   <data name="Battery.Status.DisablingBatterySaver" xml:space="preserve">
-    <value>正在关闭省电模式……</value>
+    <value>正在关闭节能模式……</value>
   </data>
   <data name="Battery.Status.CouldNotChangePerformance" xml:space="preserve">
     <value>无法切换性能模式。</value>
@@ -1183,7 +1180,7 @@
     <value>1000 毫秒</value>
   </data>
   <data name="PerformanceCycleTitleTextBlock.Text" xml:space="preserve">
-    <value>循环顺序</value>
+    <value>Fn+K 循环顺序</value>
   </data>
   <data name="PerformanceCycleDescriptionTextBlock.Text" xml:space="preserve">
     <value>勾选要参与循环的模式，点击箭头调整顺序；首个已启用模式为默认模式。</value>
@@ -1207,13 +1204,10 @@
     <value>智能模式会将硬件切换为智能模式。适合日常使用，会在性能、温度和噪音之间自动取得平衡。</value>
   </data>
   <data name="BatterySaverCardTitleText.Text" xml:space="preserve">
-    <value>省电模式</value>
+    <value>自动节能</value>
   </data>
   <data name="BatterySaverCardSubtitleText.Text" xml:space="preserve">
-    <value>离电电量低于设定值时自动开启省电模式，插电后自动恢复</value>
-  </data>
-  <data name="PerformanceModeDisabledByBatterySaver.Message" xml:space="preserve">
-    <value>在使用省电模式时，无法调整其他性能模式，退出省电模式后才可以进行调节。</value>
+    <value>离电时，电量降至设定值即开启节能模式，插电后自动恢复</value>
   </data>
   <data name="Battery.Performance.CycleTurboBeastAutoLabel" xml:space="preserve">
     <value>极速/狂暴</value>
@@ -1225,7 +1219,7 @@
     <value>在离电状态切换为极速模式，在插电状态切换为狂暴模式</value>
   </data>
   <data name="SwitchToBatteryModeOnDcLabelTextBlock.Text" xml:space="preserve">
-    <value>离电时自动开启省电模式</value>
+    <value>离电时自动开启节能模式</value>
   </data>
   <data name="SwitchToBatteryModeOnDcNeverItem.Content" xml:space="preserve">
     <value>从不</value>
@@ -1308,7 +1302,6 @@
   <data name="QuickHub.Mode.Silent" xml:space="preserve"><value>静谧</value></data>
   <data name="QuickHub.Mode.Smart" xml:space="preserve"><value>智能</value></data>
   <data name="QuickHub.Mode.Extreme" xml:space="preserve"><value>极限</value></data>
-  <data name="QuickHub.Mode.BatterySaver" xml:space="preserve"><value>省电</value></data>
   <data name="QuickHub.Power.Ac" xml:space="preserve"><value>已接通电源</value></data>
   <data name="QuickHub.Power.Battery" xml:space="preserve"><value>使用电池</value></data>
   <data name="QuickHub.HardwareUnavailable" xml:space="preserve"><value>硬件不支持</value></data>
@@ -1428,11 +1421,11 @@
   <data name="TrayQuickHubText.Text" xml:space="preserve"><value>托盘单击快捷面板</value></data>
   <data name="TrayQuickHubDescription.Text" xml:space="preserve"><value>开启后单击托盘图标弹出快捷控制面板，关闭则直接打开主窗口。</value></data>
   <!-- Lane B -->
-  <data name="Battery.Performance.BatterySaverActiveBadge" xml:space="preserve"><value>当前：省电模式</value></data>
-  <data name="Battery.Performance.BatterySaverActiveHint" xml:space="preserve"><value>选择任一性能模式或退出省电，本次离电期间将不再自动开启。</value></data>
-  <data name="Battery.Performance.ExitSaver" xml:space="preserve"><value>退出省电模式</value></data>
+  <data name="Battery.EnergySaver.Active" xml:space="preserve"><value>节能模式已开启</value></data>
+  <data name="Battery.EnergySaver.Paused" xml:space="preserve"><value>本次离电已暂时退出</value></data>
+  <data name="Battery.EnergySaver.Exit" xml:space="preserve"><value>暂时退出节能模式</value></data>
   <data name="Battery.Error.EnergySaver" xml:space="preserve"><value>无法切换 Windows 节能模式。</value></data>
-  <data name="Tray.ExitSaverShort" xml:space="preserve"><value>退出省电</value></data>
+  <data name="Tray.ExitSaverShort" xml:space="preserve"><value>暂时退出</value></data>
   <data name="Battery.Cycle.DefaultBadge" xml:space="preserve"><value>默认</value></data>
   <data name="Battery.Cycle.MoveLeftTooltip" xml:space="preserve"><value>前移一位</value></data>
   <data name="Battery.Cycle.MoveRightTooltip" xml:space="preserve"><value>后移一位</value></data>

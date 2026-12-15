@@ -62,6 +62,23 @@ public sealed class LocalizationParityTests
     }
 
     [Fact]
+    public void EnergySaverHasDistinctLocalizedSettingsStatusAndExitLabels()
+    {
+        var root = FindRepoRoot();
+        foreach (var language in new[] { "en-US", "zh-CN" })
+        {
+            var labels = LoadResw(Path.Combine(root, "src", "MeowBox.Controller", "Strings", language, "Resources.resw"));
+            var chinese = language == "zh-CN";
+            Assert.Equal(chinese ? "自动节能" : "Auto Energy Saver", labels["BatterySaverCardTitleText.Text"]);
+            Assert.Equal(chinese ? "节能模式" : "Energy Saver", labels["Osd.Title.PerformanceBatterySaver"]);
+            Assert.Equal(chinese ? "节能模式已开启" : "Energy Saver on", labels["Battery.EnergySaver.Active"]);
+            Assert.Equal(chinese ? "本次离电已暂时退出" : "Paused on battery", labels["Battery.EnergySaver.Paused"]);
+            Assert.Equal(chinese ? "暂时退出节能模式" : "Exit Energy Saver", labels["Battery.EnergySaver.Exit"]);
+            Assert.All(labels.Values, value => Assert.DoesNotMatch(@"(?i)省电|battery[ -]saver", value));
+        }
+    }
+
+    [Fact]
     public void ActionCatalog_ProvidesAll21ActionsInEnglishAndChinese()
     {
         AppLanguageService.Apply(AppLanguagePreference.English);

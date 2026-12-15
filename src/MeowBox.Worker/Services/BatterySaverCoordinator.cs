@@ -10,10 +10,21 @@ internal sealed class BatterySaverCoordinator(
     Action<bool> setWindowsSaver)
 {
     private int? _threshold;
-    private bool? _manualSaver; // null follows the threshold, true/false applies for this DC cycle.
-    private string _restoreMode = Smart;
+    private bool _paused;
+    private string? _restoreMode;
 
-    public void OnAcConnected() => _manualSaver = null;
+    public void OnAcConnected() => _paused = false;
+
+    public BatteryControlState Describe(BatteryControlState state, AppPreferences preferences)
+    {
+        state.IsBatterySaverEnabled = state.PerformanceModeKey == Battery;
+        state.EnergySaverThresholdPercent = preferences.SwitchToBatteryModeOnDcThresholdPercent;
+        state.IsBatterySaverPaused = _paused && !state.IsAcPowered && !state.IsBatterySaverEnabled &&
+            _threshold == state.EnergySaverThresholdPercent;
+        state.SelectedPerformanceModeKey = ResolveSelectedPerformanceModeKey(
+            state.PerformanceModeKey, _restoreMode ?? preferences.PreferredPerformanceModeKey);
+        return state;
+    }
 
     public BatteryControlState Apply(BatteryControlState state, AppPreferences preferences,
         string? request = null, string? startupMode = null)
@@ -21,60 +32,38 @@ internal sealed class BatterySaverCoordinator(
         var threshold = NormalizeBatteryModeOnDcThresholdPercent(preferences.SwitchToBatteryModeOnDcThresholdPercent);
         if (state.IsAcPowered || _threshold != threshold)
         {
-            _manualSaver = null;
+            _paused = false;
             _threshold = threshold;
         }
 
-        var current = ResolveSelectedPerformanceModeKey(state.PerformanceModeKey);
-        var active = current == Battery;
+        Describe(state, preferences);
+        var active = state.IsBatterySaverEnabled;
+        var selected = state.SelectedPerformanceModeKey;
         var belowThreshold = threshold == AutoSwitchAlwaysThreshold ||
             (threshold > 0 && (state.BatteryLevelPercent < 0 ? active : state.BatteryLevelPercent <= threshold));
-        var manual = _manualSaver;
-        var target = current;
+        var paused = _paused;
+        string target;
 
-        if (request == HotkeyActionType.CyclePerformanceMode)
+        if (request is null)
         {
-            request = GetNextCyclePerformanceModeKey(state.PerformanceModeKey, current,
-                state.IsAcPowered, preferences.PerformanceModeCycleKeys);
-        }
-
-        if (request == WorkerCommandType.ExitBatterySaver)
-        {
-            if (!active)
-            {
-                setWindowsSaver(false);
-                return state;
-            }
-
-            request = _restoreMode;
-        }
-
-        if (request is null || (state.IsAcPowered && NormalizeSelectedPerformanceModeKey(request) == Battery))
-        {
-            if (!state.IsAcPowered && (manual ?? belowThreshold))
+            target = active || paused ? selected : startupMode ?? selected;
+            if (!state.IsAcPowered && !paused && belowThreshold)
             {
                 target = Battery;
             }
-            else if (active)
-            {
-                target = _restoreMode;
-            }
-            else if (manual is null && startupMode is not null)
-            {
-                target = startupMode;
-            }
+        }
+        else if (request == WorkerCommandType.ExitBatterySaver)
+        {
+            target = selected;
+            paused |= active && !state.IsAcPowered;
         }
         else
         {
-            target = NormalizeSelectedPerformanceModeKey(request);
-            if (target == Battery)
-            {
-                manual = true;
-            }
-            else if (!state.IsAcPowered && (active || belowThreshold))
-            {
-                manual = false;
-            }
+            target = request == HotkeyActionType.CyclePerformanceMode
+                ? GetNextCyclePerformanceModeKey(state.PerformanceModeKey, selected,
+                    state.IsAcPowered, preferences.PerformanceModeCycleKeys)
+                : NormalizeSelectedPerformanceModeKey(request);
+            paused |= !state.IsAcPowered && (active || belowThreshold);
         }
 
         var raw = ResolveRawPerformanceModeKey(target, state.IsAcPowered);
@@ -106,10 +95,10 @@ internal sealed class BatterySaverCoordinator(
 
         if (!active && target == Battery)
         {
-            _restoreMode = current;
+            _restoreMode = selected;
         }
 
-        _manualSaver = manual;
-        return updated ?? state;
+        _paused = paused;
+        return Describe(updated ?? state, preferences);
     }
 }
