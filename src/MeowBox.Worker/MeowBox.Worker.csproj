@@ -16,7 +16,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="MeowBox.Tests" />
     <ProjectReference Include="..\\MeowBox.Core\\MeowBox.Core.csproj" />
     <PackageReference Include="System.Drawing.Common" Version="8.0.13" />
   </ItemGroup>

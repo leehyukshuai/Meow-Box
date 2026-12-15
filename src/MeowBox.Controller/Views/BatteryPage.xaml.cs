@@ -711,9 +711,6 @@ public sealed partial class BatteryPage : Page
             IsHitTestVisible = false
         };
 
-        var modeIcon = CreatePerformanceModeIcon(item.Key, 13, labelBrush);
-        centerContent.Children.Add(modeIcon);
-
         var modeLabel = new TextBlock
         {
             Text = item.Label,
@@ -747,7 +744,7 @@ public sealed partial class BatteryPage : Page
         };
         centerContent.Children.Add(defaultBadge);
 
-        var center = new Viewbox { Child = centerContent, MaxHeight = 20, HorizontalAlignment = HorizontalAlignment.Left };
+        var center = new Viewbox { Child = centerContent, MaxHeight = 20, HorizontalAlignment = HorizontalAlignment.Center };
         Grid.SetColumn(center, 1);
         layout.Children.Add(center);
 

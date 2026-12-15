@@ -12,7 +12,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="MeowBox.Tests" />
     <PackageReference Include="System.Management" Version="10.0.4" />
   </ItemGroup>
 </Project>
