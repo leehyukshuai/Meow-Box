@@ -75,9 +75,6 @@
   <data name="AppPicker.FoundInstalledApps" xml:space="preserve">
     <value>找到 {0} 个已安装应用。</value>
   </data>
-  <data name="AppTitleTextBlock.Text" xml:space="preserve">
-    <value>Meow Box</value>
-  </data>
   <data name="MappingsItem.Content" xml:space="preserve">
     <value>键盘</value>
   </data>
@@ -1308,8 +1305,6 @@
   <data name="DecreaseValueButton.AutomationProperties.Name" xml:space="preserve"><value>减少数值</value></data>
   <data name="IncreaseValueButton.AutomationProperties.Name" xml:space="preserve"><value>增加数值</value></data>
   <data name="Tray.Menu.OpenController" xml:space="preserve"><value>打开主窗口</value></data>
-  <data name="Tray.Menu.PauseRemapping" xml:space="preserve"><value>暂停映射</value></data>
-  <data name="Tray.Menu.ResumeRemapping" xml:space="preserve"><value>恢复映射</value></data>
   <data name="Tray.Menu.ExitService" xml:space="preserve"><value>退出服务</value></data>
   <data name="Tray.Status.Running" xml:space="preserve"><value>运行中</value></data>
   <data name="Tray.Status.Paused" xml:space="preserve"><value>已暂停</value></data>
@@ -1324,9 +1319,6 @@
   <data name="QuickHub.Power.Battery" xml:space="preserve"><value>使用电池</value></data>
   <data name="QuickHub.HardwareUnavailable" xml:space="preserve"><value>硬件不支持</value></data>
   <data name="QuickHub.ChargeLimitFormat" xml:space="preserve"><value>上限 {0}%</value></data>
-  <data name="QuickHub.ChargeLimitOff" xml:space="preserve"><value>100% (关闭)</value></data>
-  <data name="QuickHub.PauseButton" xml:space="preserve"><value>暂停映射</value></data>
-  <data name="QuickHub.ResumeButton" xml:space="preserve"><value>恢复映射</value></data>
   <data name="Mapping.Summary.DisabledShort" xml:space="preserve"><value>已禁用</value></data>
   <data name="Mapping.Summary.OpenAppFormat" xml:space="preserve"><value>打开 {0}</value></data>
   <data name="Mapping.EnabledHint.Active" xml:space="preserve"><value>按下该按键时将执行下方自定义动作。</value></data>
@@ -1404,4 +1396,7 @@
   <data name="Nfc.Error.WriteFailed" xml:space="preserve"><value>无法写入 NFC 标签。</value></data>
   <data name="Nfc.Error.RestoreFailed" xml:space="preserve"><value>无法恢复 NFC 标签镜像。</value></data>
   <data name="Nfc.Error.InvalidImage" xml:space="preserve"><value>无效的 2044 字节 NFC 镜像</value></data>
+  <!-- Lane A -->
+  <data name="TrayQuickHubText.Text" xml:space="preserve"><value>托盘单击快捷面板</value></data>
+  <data name="TrayQuickHubDescription.Text" xml:space="preserve"><value>开启后单击托盘图标弹出快捷控制面板，关闭则直接打开主窗口。</value></data>
 </root>

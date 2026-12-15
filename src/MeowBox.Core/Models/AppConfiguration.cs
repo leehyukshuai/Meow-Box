@@ -41,6 +41,8 @@ public sealed class AppPreferences
 
     public bool ShowTrayIcon { get; set; } = true;
 
+    public bool EnableTrayQuickHub { get; set; } = true;
+
     public bool ShowEasterEggs { get; set; } = true;
 
     public OsdPreferences Osd { get; set; } = new();
@@ -70,7 +72,7 @@ public sealed class OsdPreferences
 
     public static int NormalizeOpacity(int value) => (int)Math.Round(Math.Clamp(value, 0, 100) / 10d, MidpointRounding.AwayFromZero) * 10;
 
-    public static int NormalizeSize(int value) => (int)Math.Round(Math.Clamp(value, 50, 200) / 10d, MidpointRounding.AwayFromZero) * 10;
+    public static int NormalizeSize(int value) => Math.Clamp(value, 50, 200);
 }
 
 public sealed class KeyDefinitionConfiguration

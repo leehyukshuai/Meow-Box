@@ -12,12 +12,37 @@ namespace MeowBox.Worker.Services;
 
 internal sealed class WorkerOsdService : IDisposable
 {
-    private readonly OsdForm _form = new();
+    private readonly Thread _thread;
+    private readonly OsdForm _form;
+    private readonly Action<string> _reportError;
     private volatile bool _systemDarkTheme = IsSystemDarkTheme();
     private int _disposed;
 
-    public WorkerOsdService()
+    public WorkerOsdService(Action<string> reportError)
     {
+        _reportError = reportError;
+        // Keep the form and its animation timers off the tray's menu message loop.
+        var ready = new TaskCompletionSource<OsdForm>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _thread = new Thread(() =>
+        {
+            try
+            {
+                using var form = new OsdForm();
+                _ = form.Handle;
+                ready.SetResult(form);
+                Application.Run();
+            }
+            catch (Exception exception)
+            {
+                if (!ready.TrySetException(exception))
+                {
+                    reportError(exception.Message);
+                }
+            }
+        }) { IsBackground = true, Name = "MeowBox OSD" };
+        _thread.SetApartmentState(ApartmentState.STA);
+        _thread.Start();
+        _form = ready.Task.GetAwaiter().GetResult();
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
     }
 
@@ -28,7 +53,18 @@ internal sealed class WorkerOsdService : IDisposable
             return;
         }
 
-        _form.ShowOsd(title, icon, preferences, ResolveDarkTheme(themePreference));
+        var darkTheme = ResolveDarkTheme(themePreference);
+        _form.BeginInvoke(() =>
+        {
+            try
+            {
+                _form.ShowOsd(title, icon, preferences, darkTheme);
+            }
+            catch (Exception exception)
+            {
+                _reportError(exception.Message);
+            }
+        });
     }
 
     public void Dispose()
@@ -39,7 +75,11 @@ internal sealed class WorkerOsdService : IDisposable
         }
 
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
-        _form.Dispose();
+        if (_thread.IsAlive)
+        {
+            _form.BeginInvoke(Application.ExitThread);
+            _thread.Join();
+        }
     }
 
     public bool ResolveDarkTheme(string? themePreference)
@@ -107,7 +147,10 @@ internal sealed class OsdForm : Form
     private const int WsExNoActivate = 0x08000000;
     private const int SwShowNoActivate = 4;
     private const uint SwpNoActivate = 0x0010;
-    private const uint SwpShowWindow = 0x0040;
+    private const int SwHide = 0;
+    private const uint SwpNoSize = 0x0001;
+    private const uint SwpNoMove = 0x0002;
+    private const uint SwpNoOwnerZOrder = 0x0200;
     private const int ShowAnimationDurationMs = 110;
     private const int HideAnimationDurationMs = 140;
     private static readonly IntPtr HwndTopMost = new(-1);
@@ -168,7 +211,6 @@ internal sealed class OsdForm : Form
 
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
-        TopMost = true;
         StartPosition = FormStartPosition.Manual;
         AutoScaleMode = AutoScaleMode.None;
         DoubleBuffered = true;
@@ -184,8 +226,6 @@ internal sealed class OsdForm : Form
         ClientSize = new Size(BaseBothWidthPx, BaseBothHeightPx);
         ResumeLayout(false);
     }
-
-    protected override bool ShowWithoutActivation => true;
 
     protected override CreateParams CreateParams
     {
@@ -263,7 +303,7 @@ internal sealed class OsdForm : Form
             return;
         }
 
-        var wasActive = Visible && _animationPhase != AnimationPhase.Hidden;
+        var wasActive = _animationPhase != AnimationPhase.Hidden;
 
         _darkTheme = darkTheme;
         _backgroundOpacityPercent = OsdPreferences.NormalizeOpacity(preferences.BackgroundOpacityPercent);
@@ -271,8 +311,6 @@ internal sealed class OsdForm : Form
         _titleText = title ?? string.Empty;
         _contentColor = GetContentColor(darkTheme);
         _currentIconBitmap = GetOrLoadTintedIcon(icon, darkTheme);
-
-        EnsureWindowReady();
 
         var targetWindow = ResolveTargetWindowHandle();
         var targetScreen = ResolveTargetScreen(targetWindow);
@@ -303,20 +341,6 @@ internal sealed class OsdForm : Form
         StartAnimation(AnimationPhase.Showing, startTop, _steadyTop, 0.01d, 1d, ShowAnimationDurationMs);
     }
 
-    private void EnsureWindowReady()
-    {
-        if (IsDisposed || Disposing)
-        {
-            return;
-        }
-
-        if (!IsHandleCreated)
-        {
-            CreateControl();
-            _ = Handle;
-        }
-    }
-
     private void PresentTopmostWindow(int top, double opacity)
     {
         if (!IsHandleCreated)
@@ -330,22 +354,14 @@ internal sealed class OsdForm : Form
             Opacity = clampedOpacity;
         }
 
-        if (!Visible)
+        Location = new Point(_steadyLeft, top);
+        if (_animationPhase == AnimationPhase.Hidden)
         {
-            Left = _steadyLeft;
-            Top = top;
-            Show();
             ShowWindow(Handle, SwShowNoActivate);
         }
 
-        SetWindowPos(
-            Handle,
-            HwndTopMost,
-            _steadyLeft,
-            top,
-            Width,
-            Height,
-            SwpNoActivate | SwpShowWindow);
+        SetWindowPos(Handle, HwndTopMost, 0, 0, 0, 0,
+            SwpNoActivate | SwpNoOwnerZOrder | SwpNoMove | SwpNoSize);
     }
 
     private void ApplyScaledLayout(float dpiScaleFactor, OsdPreferences preferences)
@@ -571,7 +587,7 @@ internal sealed class OsdForm : Form
 
     private void BeginHideAnimation()
     {
-        if (!Visible || _animationPhase is AnimationPhase.Hidden or AnimationPhase.Hiding)
+        if (_animationPhase is AnimationPhase.Hidden or AnimationPhase.Hiding)
         {
             return;
         }
@@ -612,7 +628,7 @@ internal sealed class OsdForm : Form
             case AnimationPhase.Hiding:
                 _animationPhase = AnimationPhase.Hidden;
                 _animationTimer.Stop();
-                Hide();
+                ShowWindow(Handle, SwHide);
                 break;
             default:
                 _animationTimer.Stop();
@@ -787,7 +803,7 @@ internal sealed class OsdForm : Form
         return displayMode is OsdDisplayMode.TextOnly or OsdDisplayMode.IconAndText;
     }
 
-    private static float ResolveScaleFactor(IntPtr targetWindow)
+    private float ResolveScaleFactor(IntPtr targetWindow)
     {
         try
         {
@@ -800,18 +816,7 @@ internal sealed class OsdForm : Form
         {
         }
 
-        try
-        {
-            if (Application.OpenForms.Count > 0 && Application.OpenForms[0] is { } openForm)
-            {
-                return Math.Max(1f, GetDpiForWindow(openForm.Handle) / 96f);
-            }
-        }
-        catch
-        {
-        }
-
-        return 1f;
+        return DeviceDpi / 96f;
     }
 
     private static Screen ResolveTargetScreen(IntPtr targetWindow)

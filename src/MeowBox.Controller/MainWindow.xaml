@@ -13,7 +13,7 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Single 48px Integrated Native Mica Title Bar -->
+        <!-- Integrated title bar -->
         <Grid
             x:Name="AppTitleBar"
             Grid.Row="0"
@@ -34,37 +34,14 @@
                 Grid.ColumnSpan="5"
                 Background="Transparent" />
 
-            <!-- Left: Compact Brand -->
-            <StackPanel
-                x:Name="BrandPanel"
+            <Image
+                x:Name="AppIcon"
                 Grid.Column="1"
-                Margin="14,0,12,0"
+                Width="28"
+                Height="28"
+                Margin="14,0,14,0"
                 VerticalAlignment="Center"
-                IsHitTestVisible="False"
-                Orientation="Horizontal"
-                Spacing="8">
-                <Border
-                    Width="26"
-                    Height="26"
-                    Background="{StaticResource ShellAccentSoftBrush}"
-                    CornerRadius="7">
-                    <FontIcon
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Center"
-                        FontFamily="Segoe Fluent Icons"
-                        FontSize="13"
-                        Glyph="&#xE765;" />
-                </Border>
-
-                <TextBlock
-                    x:Uid="AppTitleTextBlock"
-                    x:Name="AppTitleTextBlock"
-                    VerticalAlignment="Center"
-                    FontSize="13.5"
-                    FontWeight="SemiBold"
-                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                    Text="Meow Box" />
-            </StackPanel>
+                IsHitTestVisible="False" />
 
             <!-- Center-Left: Compact Top Navigation Bar -->
             <StackPanel
@@ -73,12 +50,12 @@
                 HorizontalAlignment="Left"
                 VerticalAlignment="Center"
                 Orientation="Horizontal"
-                Spacing="2">
+                Spacing="4">
 
                 <Button
                     x:Name="NavMappingsButton"
-                    Height="32"
-                    Padding="8,0"
+                    Height="34"
+                    Padding="10,0"
                     AutomationProperties.AutomationId="NavMappingsButton"
                     Background="Transparent"
                     BorderBrush="Transparent"
@@ -118,8 +95,8 @@
 
                 <Button
                     x:Name="NavTouchpadButton"
-                    Height="32"
-                    Padding="8,0"
+                    Height="34"
+                    Padding="10,0"
                     AutomationProperties.AutomationId="NavTouchpadButton"
                     Background="Transparent"
                     BorderBrush="Transparent"
@@ -159,8 +136,8 @@
 
                 <Button
                     x:Name="NavBatteryButton"
-                    Height="32"
-                    Padding="8,0"
+                    Height="34"
+                    Padding="10,0"
                     AutomationProperties.AutomationId="NavBatteryButton"
                     Background="Transparent"
                     BorderBrush="Transparent"
@@ -200,8 +177,8 @@
 
                 <Button
                     x:Name="NavNfcButton"
-                    Height="32"
-                    Padding="8,0"
+                    Height="34"
+                    Padding="10,0"
                     AutomationProperties.AutomationId="NavNfcButton"
                     Background="Transparent"
                     BorderBrush="Transparent"
@@ -241,8 +218,8 @@
 
                 <Button
                     x:Name="NavSettingsButton"
-                    Height="32"
-                    Padding="8,0"
+                    Height="34"
+                    Padding="10,0"
                     AutomationProperties.AutomationId="NavSettingsButton"
                     Background="Transparent"
                     BorderBrush="Transparent"
@@ -285,20 +262,20 @@
             <StackPanel
                 x:Name="ServiceControlsPanel"
                 Grid.Column="3"
-                Margin="8,0,10,0"
+                Margin="12,0,14,0"
                 VerticalAlignment="Center"
                 Orientation="Horizontal"
                 Spacing="8">
 
                 <Border
                     x:Name="ServiceStatusBadge"
-                    Height="28"
-                    Padding="8,0"
+                    Height="30"
+                    Padding="9,0"
                     VerticalAlignment="Center"
                     Background="{ThemeResource ControlFillColorDefaultBrush}"
                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                     BorderThickness="1"
-                    CornerRadius="14">
+                    CornerRadius="15">
                     <StackPanel
                         VerticalAlignment="Center"
                         Orientation="Horizontal"
@@ -334,8 +311,8 @@
 
                 <Button
                     x:Name="QuickServiceButton"
-                    Height="28"
-                    Padding="10,0"
+                    Height="30"
+                    Padding="11,0"
                     VerticalAlignment="Center"
                     AutomationProperties.AutomationId="QuickServiceButton"
                     Click="OnQuickServiceButtonClick"

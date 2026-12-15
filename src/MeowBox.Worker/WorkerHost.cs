@@ -1534,8 +1534,10 @@ internal sealed class WorkerHost : IDisposable
         _trayIconService ??= new TrayIconService(
             OpenController,
             ToggleQuickHub,
-            ToggleListeningFromTray,
-            () => _configuration.Preferences.IsListening,
+            GetCachedTrayBattery,
+            RefreshTrayBatteryAsync,
+            SelectPerformanceModeFromTray,
+            SelectChargeLimitFromTray,
             RequestHardExit);
         return _trayIconService;
     }
@@ -1544,31 +1546,23 @@ internal sealed class WorkerHost : IDisposable
     {
         _quickHubForm ??= new TrayQuickHubForm(
             OpenController,
-            SelectPerformanceModeFromQuickHub,
-            SelectChargeLimitFromQuickHub,
-            ToggleListeningFromTray);
+            SelectPerformanceModeFromTray,
+            SelectChargeLimitFromTray);
         return _quickHubForm;
+    }
+
+    private BatteryControlState? GetCachedTrayBattery()
+    {
+        return _batteryControlService.TryGetCachedState(out var cached) ? DecorateBatteryState(cached) : null;
     }
 
     private TrayQuickHubState BuildQuickHubState()
     {
-        BatteryControlState? battery = null;
-        try
-        {
-            if (_batteryControlService.TryGetCachedState(out var cached))
-            {
-                battery = DecorateBatteryState(cached);
-            }
-        }
-        catch
-        {
-        }
-
         var darkTheme = GetOsdService().ResolveDarkTheme(_configuration.Theme);
-        return new TrayQuickHubState(_configuration.Preferences.IsListening, darkTheme, battery);
+        return new TrayQuickHubState(_configuration.Preferences.IsListening, darkTheme, GetCachedTrayBattery());
     }
 
-    private void RefreshBatteryForQuickHubAsync()
+    private void RefreshTrayBatteryAsync()
     {
         _ = Task.Run(() =>
         {
@@ -1592,12 +1586,18 @@ internal sealed class WorkerHost : IDisposable
 
         try
         {
+            if (!_configuration.Preferences.EnableTrayQuickHub)
+            {
+                OpenController();
+                return;
+            }
+
             var hub = GetQuickHubForm();
             var wasVisible = hub.Visible;
             hub.ToggleFromTray(BuildQuickHubState());
             if (!wasVisible && hub.Visible)
             {
-                RefreshBatteryForQuickHubAsync();
+                RefreshTrayBatteryAsync();
             }
         }
         catch (Exception exception)
@@ -1617,7 +1617,7 @@ internal sealed class WorkerHost : IDisposable
         {
             var hub = GetQuickHubForm();
             hub.ShowAtWorkingAreaCorner(BuildQuickHubState());
-            RefreshBatteryForQuickHubAsync();
+            RefreshTrayBatteryAsync();
         }
         catch (Exception exception)
         {
@@ -1625,7 +1625,7 @@ internal sealed class WorkerHost : IDisposable
         }
     }
 
-    private void SelectPerformanceModeFromQuickHub(string modeKey)
+    private void SelectPerformanceModeFromTray(string modeKey)
     {
         if (Volatile.Read(ref _disposed) != 0)
         {
@@ -1656,7 +1656,7 @@ internal sealed class WorkerHost : IDisposable
         });
     }
 
-    private void SelectChargeLimitFromQuickHub(int percent)
+    private void SelectChargeLimitFromTray(int percent)
     {
         if (Volatile.Read(ref _disposed) != 0)
         {
@@ -1677,27 +1677,6 @@ internal sealed class WorkerHost : IDisposable
         });
     }
 
-    private void ToggleListeningFromTray()
-    {
-        if (Volatile.Read(ref _disposed) != 0)
-        {
-            return;
-        }
-
-        try
-        {
-            Interlocked.Exchange(ref _suppressWatcherReloadUntilTicks, DateTime.UtcNow.AddMilliseconds(WatcherReloadSuppressMs).Ticks);
-            _configuration.Preferences.IsListening = !_configuration.Preferences.IsListening;
-            _configService.Save(_configuration);
-            RefreshTrayAndQuickHubUi();
-            _ = NotifyControllerAsync(WorkerNotificationType.Started);
-        }
-        catch (Exception exception)
-        {
-            _stateMessage = exception.Message;
-        }
-    }
-
     private void RefreshTrayAndQuickHubUi()
     {
         if (Volatile.Read(ref _disposed) != 0)
@@ -1716,25 +1695,19 @@ internal sealed class WorkerHost : IDisposable
             {
                 var isListening = _configuration.Preferences.IsListening;
                 string? modeLabel = null;
-                BatteryControlState? battery = null;
-                if (_batteryControlService.TryGetCachedState(out var cached))
+                var battery = GetCachedTrayBattery();
+                if (battery is null || battery.Supported)
                 {
-                    battery = DecorateBatteryState(cached);
-                    if (battery.Supported)
-                    {
-                        modeLabel = BatteryControlCatalog.GetSelectedPerformanceModeLabel(battery.SelectedPerformanceModeKey);
-                    }
-                }
-                else
-                {
-                    modeLabel = BatteryControlCatalog.GetSelectedPerformanceModeLabel(_configuration.Preferences.PreferredPerformanceModeKey);
+                    modeLabel = BatteryControlCatalog.GetSelectedPerformanceModeLabel(
+                        battery?.SelectedPerformanceModeKey ?? _configuration.Preferences.PreferredPerformanceModeKey);
                 }
 
+                _trayIconService?.UpdateMenuState(battery);
                 _trayIconService?.UpdateTooltip(isListening, modeLabel);
                 if (_quickHubForm is { IsDisposed: false, Visible: true })
                 {
                     var darkTheme = GetOsdService().ResolveDarkTheme(_configuration.Theme);
-                    _quickHubForm.ApplyState(new TrayQuickHubState(isListening, darkTheme, battery ?? BuildQuickHubState().Battery));
+                    _quickHubForm.ApplyState(new TrayQuickHubState(isListening, darkTheme, battery));
                 }
             }
             catch
@@ -1765,7 +1738,7 @@ internal sealed class WorkerHost : IDisposable
 
     private WorkerOsdService GetOsdService()
     {
-        _osdService ??= new WorkerOsdService();
+        _osdService ??= new WorkerOsdService(message => _stateMessage = message);
         return _osdService;
     }
 

@@ -160,6 +160,8 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         private set => SetProperty(ref _languagePreference, value);
     }
 
+    public bool TrayQuickHubEnabled => _configuration.Preferences.EnableTrayQuickHub;
+
     public bool TrayIconEnabled
     {
         get => _trayIconEnabled;
@@ -956,6 +958,14 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         _ = ReloadWorkerAsync();
     }
 
+    public void SetTrayQuickHubEnabled(bool enabled)
+    {
+        _configuration.Preferences.EnableTrayQuickHub = enabled;
+        OnPropertyChanged(nameof(TrayQuickHubEnabled));
+        SaveConfiguration();
+        _ = ReloadWorkerAsync();
+    }
+
     public void SetEasterEggsVisible(bool visible)
     {
         _configuration.Preferences.ShowEasterEggs = visible;
@@ -1465,6 +1475,7 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
             SelectedActionTag = ActionTags.FirstOrDefault();
             LanguagePreference = _configuration.Preferences.Language;
             TrayIconEnabled = _configuration.Preferences.ShowTrayIcon;
+            OnPropertyChanged(nameof(TrayQuickHubEnabled));
             ShowEasterEggs = _configuration.Preferences.ShowEasterEggs;
             SwitchToBatteryModeOnDcThresholdPercent = BatteryControlCatalog.NormalizeBatteryModeOnDcThresholdPercent(
                 _configuration.Preferences.SwitchToBatteryModeOnDcThresholdPercent);

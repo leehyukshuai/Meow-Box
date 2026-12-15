@@ -17,7 +17,7 @@ internal sealed record TrayQuickHubState(
 internal sealed class TrayQuickHubForm : Form
 {
     private const int WidthDip = 356;
-    private const int HeightDip = 269;
+    private const int HeightDip = 211;
     private const int OuterPaddingDip = 16;
     private const int MarginFromEdgeDip = 12;
     private const int DeactivateDebounceMs = 250;
@@ -36,7 +36,7 @@ internal sealed class TrayQuickHubForm : Form
     private const uint MonitorDefaultToNearest = 2;
     private const int MdtEffectiveDpi = 0;
 
-    private static readonly (string ModeKey, string ResKey, string Fallback)[] PerformanceButtonsSpec =
+    internal static readonly (string ModeKey, string ResKey, string Fallback)[] PerformanceButtonsSpec =
     [
         (BatteryControlCatalog.Silent, "QuickHub.Mode.Silent", "Silent"),
         (BatteryControlCatalog.Smart, "QuickHub.Mode.Smart", "Smart"),
@@ -44,17 +44,15 @@ internal sealed class TrayQuickHubForm : Form
         (BatteryControlCatalog.Battery, "QuickHub.Mode.BatterySaver", "Saver")
     ];
 
-    private static readonly int[] ChargeLimitPresets = [60, 80, 90, 100];
+    internal static readonly int[] ChargeLimitPresets = [60, 80, 90, 100];
 
     private readonly Action _openControllerAction;
     private readonly Action<string> _selectPerformanceModeAction;
     private readonly Action<int> _selectChargeLimitAction;
-    private readonly Action _toggleListeningAction;
 
     private readonly HubTileButton _openControllerButton;
     private readonly HubTileButton[] _performanceButtons;
     private readonly HubTileButton[] _chargeButtons;
-    private readonly HubTileButton _pauseToggleButton;
 
     private TrayQuickHubState _state = new(true, true, null);
     private HubPalette _palette = HubPalette.Dark;
@@ -72,13 +70,11 @@ internal sealed class TrayQuickHubForm : Form
     public TrayQuickHubForm(
         Action openControllerAction,
         Action<string> selectPerformanceModeAction,
-        Action<int> selectChargeLimitAction,
-        Action toggleListeningAction)
+        Action<int> selectChargeLimitAction)
     {
         _openControllerAction = openControllerAction;
         _selectPerformanceModeAction = selectPerformanceModeAction;
         _selectChargeLimitAction = selectChargeLimitAction;
-        _toggleListeningAction = toggleListeningAction;
 
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
@@ -122,9 +118,6 @@ internal sealed class TrayQuickHubForm : Form
             _chargeButtons[i] = button;
             Controls.Add(button);
         }
-
-        _pauseToggleButton = CreateTileButton(HubButtonRole.Footer, () => _toggleListeningAction());
-        Controls.Add(_pauseToggleButton);
 
         RebuildFonts(1f);
         ApplyPalette(darkTheme: true);
@@ -261,7 +254,7 @@ internal sealed class TrayQuickHubForm : Form
             var button = _chargeButtons[i];
             button.Text = percent.ToString(CultureInfo.InvariantCulture) + "%";
             button.AccessibleName = percent >= 100
-                ? ResourceStringService.GetString("QuickHub.ChargeLimitOff", "100% (Off)")
+                ? "100%"
                 : string.Format(
                     CultureInfo.CurrentUICulture,
                     ResourceStringService.GetString("QuickHub.ChargeLimitFormat", "Limit {0}%"),
@@ -269,13 +262,6 @@ internal sealed class TrayQuickHubForm : Form
             button.Enabled = hardwareSupported;
             button.IsSelected = hardwareSupported && activeChargeLimit == percent;
         }
-
-        _pauseToggleButton.Text = state.IsListening
-            ? ResourceStringService.GetString("QuickHub.PauseButton", "Pause remapping")
-            : ResourceStringService.GetString("QuickHub.ResumeButton", "Resume remapping");
-        _pauseToggleButton.AccessibleName = _pauseToggleButton.Text;
-        _pauseToggleButton.IsSelected = !state.IsListening;
-        _pauseToggleButton.Enabled = true;
 
         if (IsHandleCreated)
         {
@@ -428,11 +414,6 @@ internal sealed class TrayQuickHubForm : Form
                 secondaryBrush,
                 new RectangleF(pad + (contentWidth / 3f), chargeHeaderY, contentWidth - (contentWidth / 3f), sectionHeaderHeight),
                 rightFormat);
-
-            // Divider 2
-            var divider2Y = chargeHeaderY + sectionHeaderHeight + S(6) + S(34) + S(12);
-            using var dividerPen2 = new Pen(_palette.Divider, 1f);
-            g.DrawLine(dividerPen2, pad, divider2Y, pad + contentWidth, divider2Y);
         }
 
         // Subtle inner frame fallback when DWM border attribute is unavailable
@@ -500,14 +481,6 @@ internal sealed class TrayQuickHubForm : Form
         var chargeRowY = chargeHeaderY + sectionHeaderHeight + S(6);
         var chargeRowHeight = S(34);
         LayoutEqualRow(_chargeButtons, pad, chargeRowY, contentWidth, chargeRowHeight, S(6), cornerRadius, _buttonFont);
-
-        // Footer Pause/Resume button
-        var divider2Y = chargeRowY + chargeRowHeight + S(12);
-        var footerY = divider2Y + S(10);
-        var footerHeight = S(36);
-        _pauseToggleButton.Bounds = new Rectangle(pad, footerY, contentWidth, footerHeight);
-        _pauseToggleButton.Font = _buttonFont;
-        _pauseToggleButton.CornerRadius = cornerRadius;
     }
 
     private static void LayoutEqualRow(
@@ -569,9 +542,6 @@ internal sealed class TrayQuickHubForm : Form
             button.Palette = _palette;
             button.AcrylicBackdrop = _acrylicEnabled;
         }
-
-        _pauseToggleButton.Palette = _palette;
-        _pauseToggleButton.AcrylicBackdrop = _acrylicEnabled;
     }
 
     private void ApplyDwmChrome(bool darkTheme)
@@ -702,7 +672,7 @@ internal sealed class TrayQuickHubForm : Form
 
         if (battery.ChargeLimitPercent >= 100)
         {
-            return ResourceStringService.GetString("QuickHub.ChargeLimitOff", "100% (Off)");
+            return "100%";
         }
 
         return string.Format(
@@ -737,8 +707,7 @@ internal sealed class TrayQuickHubForm : Form
     private enum HubButtonRole
     {
         SubtleHeader,
-        Segment,
-        Footer
+        Segment
     }
 
     private sealed record HubPalette(
@@ -757,10 +726,7 @@ internal sealed class TrayQuickHubForm : Form
         Color SelectedText,
         Color StatusRunningDot,
         Color StatusPausedDot,
-        Color StatusPausedText,
-        Color PausedFooterBackground,
-        Color PausedFooterHoverBackground,
-        Color PausedFooterBorder)
+        Color StatusPausedText)
     {
         public static readonly HubPalette Dark = new(
             SurfaceBackground: Color.FromArgb(30, 32, 38),
@@ -778,10 +744,7 @@ internal sealed class TrayQuickHubForm : Form
             SelectedText: Color.FromArgb(255, 255, 255),
             StatusRunningDot: Color.FromArgb(60, 203, 127),
             StatusPausedDot: Color.FromArgb(245, 176, 65),
-            StatusPausedText: Color.FromArgb(245, 190, 96),
-            PausedFooterBackground: Color.FromArgb(156, 84, 66, 36),
-            PausedFooterHoverBackground: Color.FromArgb(182, 102, 80, 44),
-            PausedFooterBorder: Color.FromArgb(176, 178, 134, 62));
+            StatusPausedText: Color.FromArgb(245, 190, 96));
 
         public static readonly HubPalette Light = new(
             SurfaceBackground: Color.FromArgb(249, 250, 252),
@@ -799,10 +762,7 @@ internal sealed class TrayQuickHubForm : Form
             SelectedText: Color.FromArgb(255, 255, 255),
             StatusRunningDot: Color.FromArgb(22, 163, 74),
             StatusPausedDot: Color.FromArgb(217, 119, 6),
-            StatusPausedText: Color.FromArgb(180, 95, 6),
-            PausedFooterBackground: Color.FromArgb(196, 254, 243, 199),
-            PausedFooterHoverBackground: Color.FromArgb(224, 253, 230, 138),
-            PausedFooterBorder: Color.FromArgb(190, 217, 155, 38));
+            StatusPausedText: Color.FromArgb(180, 95, 6));
     }
 
     private sealed class HubTileButton : Control
@@ -961,12 +921,6 @@ internal sealed class TrayQuickHubForm : Form
                 fillColor = _palette.TileBackground;
                 borderColor = _palette.Divider;
                 textColor = _palette.DisabledText;
-            }
-            else if (_role == HubButtonRole.Footer && _isSelected)
-            {
-                fillColor = _hovered ? _palette.PausedFooterHoverBackground : _palette.PausedFooterBackground;
-                borderColor = _palette.PausedFooterBorder;
-                textColor = _palette.StatusPausedText;
             }
             else if (_role == HubButtonRole.Segment && _isSelected)
             {

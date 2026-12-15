@@ -9,6 +9,8 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
+using Microsoft.UI.Xaml.Media.Imaging;
 using MeowBox.Controller.Services;
 using MeowBox.Controller.Views;
 using MeowBox.Core.Services;
@@ -25,7 +27,7 @@ public sealed partial class MainWindow : Window
     private const int InitialHeight = 720;
     private const int MinimumWidth = 760;
     private const int MinimumHeight = 560;
-    private const double CompactBrandThresholdDip = 880d;
+    private const double CompactStatusThresholdDip = 940d;
     private const int GwlWndProc = -4;
     private const int WmGetMinMaxInfo = 0x0024;
     private const int DwmwaUseImmersiveDarkMode = 20;
@@ -172,6 +174,7 @@ public sealed partial class MainWindow : Window
         if (!string.IsNullOrWhiteSpace(applicationIconPath))
         {
             _appWindow.SetIcon(applicationIconPath);
+            AppIcon.Source = new BitmapImage { DecodePixelWidth = 64, UriSource = new Uri(applicationIconPath) };
         }
 
         ExtendsContentIntoTitleBar = true;
@@ -221,27 +224,36 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        _currentNavKey = key;
-        UpdateNavSelectionVisuals(key);
-
         if (ContentFrame.CurrentSourcePageType == pageType)
         {
             return;
         }
 
         Controller.SetTouchpadMonitoringActive(string.Equals(key, "touchpad", StringComparison.OrdinalIgnoreCase));
-        ContentFrame.Navigate(pageType);
+        var previous = TopNavBar.Children.IndexOf(_navItems[_currentNavKey].Button);
+        var next = TopNavBar.Children.IndexOf(_navItems[key].Button);
+        NavigationTransitionInfo transition = ContentFrame.Content is null
+            ? new SuppressNavigationTransitionInfo()
+            : new SlideNavigationTransitionInfo
+            {
+                Effect = next > previous
+                    ? SlideNavigationTransitionEffect.FromRight
+                    : SlideNavigationTransitionEffect.FromLeft
+            };
+        ContentFrame.Navigate(pageType, null, transition);
+        _currentNavKey = key;
+        UpdateNavSelectionVisuals(key);
     }
 
     private void UpdateNavSelectionVisuals(string activeKey)
     {
         var isDark = RootGrid.ActualTheme == ElementTheme.Dark;
         var activeBg = new SolidColorBrush(isDark
-            ? Color.FromArgb(24, 255, 255, 255)
-            : Color.FromArgb(16, 0, 0, 0));
+            ? Color.FromArgb(36, 152, 206, 255)
+            : Color.FromArgb(172, 255, 255, 255));
         var activeBorder = new SolidColorBrush(isDark
-            ? Color.FromArgb(26, 255, 255, 255)
-            : Color.FromArgb(22, 0, 0, 0));
+            ? Color.FromArgb(46, 224, 242, 255)
+            : Color.FromArgb(42, 35, 77, 124));
         var transparent = new SolidColorBrush(Colors.Transparent);
 
         foreach (var (key, item) in _navItems)
@@ -351,7 +363,10 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        AppTitleTextBlock.Visibility = windowWidthDip < CompactBrandThresholdDip
+        ServiceStatusTextBlock.Visibility = windowWidthDip < CompactStatusThresholdDip
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+        QuickServiceButtonTextBlock.Visibility = windowWidthDip < 840d
             ? Visibility.Collapsed
             : Visibility.Visible;
     }
@@ -486,23 +501,26 @@ public sealed partial class MainWindow : Window
         ServiceStatusTextBlock.Text = statusText;
         ToolTipService.SetToolTip(ServiceStatusBadge, statusText);
 
+        ServiceStatusBadge.Background = (Brush)Application.Current.Resources[
+            Controller.ServiceState == WorkerServiceState.Running ? "ShellAccentSoftBrush" : "ControlFillColorDefaultBrush"];
+
         var glowColor = Controller.ServiceState switch
         {
-            WorkerServiceState.Running => ColorHelper.FromArgb(96, 76, 196, 115),
+            WorkerServiceState.Running => ColorHelper.FromArgb(52, 41, 192, 146),
             WorkerServiceState.Starting or WorkerServiceState.Stopping => ColorHelper.FromArgb(96, 255, 192, 82),
             _ => ColorHelper.FromArgb(96, 255, 111, 97)
         };
 
         var haloColor = Controller.ServiceState switch
         {
-            WorkerServiceState.Running => ColorHelper.FromArgb(255, 58, 128, 78),
+            WorkerServiceState.Running => ColorHelper.FromArgb(255, 17, 137, 99),
             WorkerServiceState.Starting or WorkerServiceState.Stopping => ColorHelper.FromArgb(255, 191, 132, 42),
             _ => ColorHelper.FromArgb(255, 144, 54, 48)
         };
 
         var coreColor = Controller.ServiceState switch
         {
-            WorkerServiceState.Running => ColorHelper.FromArgb(255, 118, 232, 145),
+            WorkerServiceState.Running => ColorHelper.FromArgb(255, 99, 236, 183),
             WorkerServiceState.Starting or WorkerServiceState.Stopping => ColorHelper.FromArgb(255, 255, 214, 120),
             _ => ColorHelper.FromArgb(255, 255, 138, 124)
         };
@@ -527,6 +545,7 @@ public sealed partial class MainWindow : Window
             : "\uE768";
 
         AutomationProperties.SetName(QuickServiceButton, QuickServiceButtonTextBlock.Text);
+        ToolTipService.SetToolTip(QuickServiceButton, QuickServiceButtonTextBlock.Text);
         QuickServiceButton.IsEnabled = Controller.ServiceState is not WorkerServiceState.Starting and not WorkerServiceState.Stopping;
     }
 

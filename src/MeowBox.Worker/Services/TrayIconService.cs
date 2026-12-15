@@ -1,51 +1,77 @@
-using System.Runtime.InteropServices;
+using MeowBox.Core.Models;
 using MeowBox.Core.Services;
 
 namespace MeowBox.Worker.Services;
 
 internal sealed class TrayIconService : IDisposable
 {
-    private const uint MfString = 0x00000000;
-    private const uint MfSeparator = 0x00000800;
-    private const uint TpmLeftAlign = 0x0000;
-    private const uint TpmBottomAlign = 0x0020;
-    private const uint TpmRightButton = 0x0002;
-    private const uint TpmReturnCommand = 0x0100;
-    private const uint WmNull = 0x0000;
-    private const int OpenControllerCommandId = 1001;
-    private const int ToggleListeningCommandId = 1002;
-    private const int ExitServiceCommandId = 1003;
     private const int MaxTooltipLength = 63;
 
-    private readonly Action _openControllerCallback;
-    private readonly Action _toggleQuickHubCallback;
-    private readonly Action _toggleListeningCallback;
-    private readonly Func<bool> _isListeningProvider;
-    private readonly Action _exitServiceCallback;
-    private readonly PopupMenuWindow _popupMenuWindow = new();
-    private readonly NotifyIcon _notifyIcon = new()
-    {
-        Text = "Meow Box"
-    };
-
-    private Icon? _currentIcon;
+    private readonly ContextMenuStrip _menu = new();
+    private readonly ToolStripMenuItem _performance = new();
+    private readonly ToolStripMenuItem _charging = new();
+    private readonly NotifyIcon _notifyIcon = new() { Text = "Meow Box" };
+    private readonly Font _boldFont;
+    private readonly Icon _currentIcon = LoadApplicationIcon();
 
     public TrayIconService(
-        Action openControllerCallback,
-        Action toggleQuickHubCallback,
-        Action toggleListeningCallback,
-        Func<bool> isListeningProvider,
-        Action exitServiceCallback)
+        Action openController,
+        Action onLeftClick,
+        Func<BatteryControlState?> getCachedBattery,
+        Action refreshBattery,
+        Action<string> selectPerformanceMode,
+        Action<int> selectChargeLimit,
+        Action exitService)
     {
-        _openControllerCallback = openControllerCallback;
-        _toggleQuickHubCallback = toggleQuickHubCallback;
-        _toggleListeningCallback = toggleListeningCallback;
-        _isListeningProvider = isListeningProvider;
-        _exitServiceCallback = exitServiceCallback;
-        _notifyIcon.DoubleClick += (_, _) => _openControllerCallback();
-        _notifyIcon.MouseUp += OnNotifyIconMouseUp;
-        _notifyIcon.Icon = LoadApplicationIcon();
-        _currentIcon = _notifyIcon.Icon;
+        _boldFont = new Font(_menu.Font, FontStyle.Bold);
+        var open = new ToolStripMenuItem { Font = _boldFont };
+        open.Click += (_, _) => openController();
+        var exit = new ToolStripMenuItem();
+        exit.Click += (_, _) => exitService();
+        _menu.Items.AddRange([open, new ToolStripSeparator(), _performance, _charging, new ToolStripSeparator(), exit]);
+
+        foreach (var spec in TrayQuickHubForm.PerformanceButtonsSpec)
+        {
+            var item = new ToolStripMenuItem { Tag = spec.ModeKey };
+            item.Click += (_, _) => selectPerformanceMode(spec.ModeKey);
+            _performance.DropDownItems.Add(item);
+        }
+
+        foreach (var percent in TrayQuickHubForm.ChargeLimitPresets)
+        {
+            var item = new ToolStripMenuItem($"{percent}%") { Tag = percent };
+            item.Click += (_, _) => selectChargeLimit(percent);
+            _charging.DropDownItems.Add(item);
+        }
+
+        var padding = new Padding(4, _menu.Font.Height / 4, 4, _menu.Font.Height / 4);
+        foreach (var item in _menu.Items.OfType<ToolStripMenuItem>()
+            .Concat(_performance.DropDownItems.OfType<ToolStripMenuItem>())
+            .Concat(_charging.DropDownItems.OfType<ToolStripMenuItem>()))
+        {
+            item.Padding = padding;
+        }
+
+        _menu.Opening += (_, _) =>
+        {
+            open.Text = ResourceStringService.GetString("Tray.Menu.OpenController", "Open Meow Box");
+            _performance.Text = ResourceStringService.GetString("QuickHub.PerformanceSection", "Performance");
+            _charging.Text = ResourceStringService.GetString("QuickHub.ChargingSection", "Smart charging");
+            exit.Text = ResourceStringService.GetString("Tray.Menu.ExitService", "Exit service");
+            UpdateMenuState(getCachedBattery());
+            refreshBattery();
+        };
+
+        _notifyIcon.ContextMenuStrip = _menu;
+        _notifyIcon.DoubleClick += (_, _) => openController();
+        _notifyIcon.MouseClick += (_, e) =>
+        {
+            if (e.Button == MouseButtons.Left)
+            {
+                onLeftClick();
+            }
+        };
+        _notifyIcon.Icon = _currentIcon;
     }
 
     public bool IsVisible => _notifyIcon.Visible;
@@ -57,13 +83,23 @@ internal sealed class TrayIconService : IDisposable
             return;
         }
 
-        if (visible && _notifyIcon.Icon is null)
+        _notifyIcon.Visible = visible;
+    }
+
+    public void UpdateMenuState(BatteryControlState? battery)
+    {
+        _performance.Enabled = _charging.Enabled = battery is { Supported: true };
+        foreach (ToolStripMenuItem item in _performance.DropDownItems)
         {
-            _notifyIcon.Icon = LoadApplicationIcon();
-            _currentIcon = _notifyIcon.Icon;
+            var mode = (string)item.Tag!;
+            item.Text = BatteryControlCatalog.GetPerformanceModeLabel(mode);
+            item.Checked = _performance.Enabled && mode == battery?.SelectedPerformanceModeKey;
         }
 
-        _notifyIcon.Visible = visible;
+        foreach (ToolStripMenuItem item in _charging.DropDownItems)
+        {
+            item.Checked = _charging.Enabled && (int)item.Tag! == battery?.ChargeLimitPercent;
+        }
     }
 
     public void UpdateTooltip(bool isListening, string? performanceModeLabel)
@@ -90,85 +126,10 @@ internal sealed class TrayIconService : IDisposable
     public void Dispose()
     {
         _notifyIcon.Visible = false;
-        _notifyIcon.MouseUp -= OnNotifyIconMouseUp;
         _notifyIcon.Dispose();
-        _popupMenuWindow.Dispose();
-        _currentIcon?.Dispose();
-    }
-
-    private void OnNotifyIconMouseUp(object? sender, MouseEventArgs eventArgs)
-    {
-        if (!_notifyIcon.Visible)
-        {
-            return;
-        }
-
-        if (eventArgs.Button == MouseButtons.Left)
-        {
-            _toggleQuickHubCallback();
-            return;
-        }
-
-        if (eventArgs.Button == MouseButtons.Right)
-        {
-            ShowNativeContextMenu();
-        }
-    }
-
-    private void ShowNativeContextMenu()
-    {
-        var menuHandle = CreatePopupMenu();
-        if (menuHandle == IntPtr.Zero)
-        {
-            return;
-        }
-
-        try
-        {
-            var isListening = _isListeningProvider();
-            var openLabel = ResourceStringService.GetString("Tray.Menu.OpenController", "Open Meow Box");
-            var toggleLabel = isListening
-                ? ResourceStringService.GetString("Tray.Menu.PauseRemapping", "Pause remapping")
-                : ResourceStringService.GetString("Tray.Menu.ResumeRemapping", "Resume remapping");
-            var exitLabel = ResourceStringService.GetString("Tray.Menu.ExitService", "Exit service");
-
-            _ = AppendMenu(menuHandle, MfString, OpenControllerCommandId, openLabel);
-            _ = AppendMenu(menuHandle, MfString, ToggleListeningCommandId, toggleLabel);
-            _ = AppendMenu(menuHandle, MfSeparator, 0, null);
-            _ = AppendMenu(menuHandle, MfString, ExitServiceCommandId, exitLabel);
-
-            var ownerHandle = _popupMenuWindow.Handle;
-            _ = SetForegroundWindow(ownerHandle);
-
-            var cursorPosition = Cursor.Position;
-            var selectedCommand = TrackPopupMenuEx(
-                menuHandle,
-                TpmLeftAlign | TpmBottomAlign | TpmRightButton | TpmReturnCommand,
-                cursorPosition.X,
-                cursorPosition.Y,
-                ownerHandle,
-                IntPtr.Zero);
-
-            switch (selectedCommand)
-            {
-                case OpenControllerCommandId:
-                    _openControllerCallback();
-                    break;
-                case ToggleListeningCommandId:
-                    _toggleListeningCallback();
-                    break;
-                case ExitServiceCommandId:
-                    _notifyIcon.Visible = false;
-                    _exitServiceCallback();
-                    break;
-            }
-
-            _ = PostMessage(ownerHandle, WmNull, IntPtr.Zero, IntPtr.Zero);
-        }
-        finally
-        {
-            _ = DestroyMenu(menuHandle);
-        }
+        _menu.Dispose();
+        _boldFont.Dispose();
+        _currentIcon.Dispose();
     }
 
     private static Icon LoadApplicationIcon()
@@ -187,46 +148,6 @@ internal sealed class TrayIconService : IDisposable
         catch (Exception exception)
         {
             throw new InvalidOperationException($"Failed to load application icon from '{iconPath}'.", exception);
-        }
-    }
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern bool AppendMenu(IntPtr hMenu, uint uFlags, nuint uIdNewItem, string? lpNewItem);
-
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern IntPtr CreatePopupMenu();
-
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern bool DestroyMenu(IntPtr hMenu);
-
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern bool SetForegroundWindow(IntPtr hWnd);
-
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern int TrackPopupMenuEx(
-        IntPtr hMenu,
-        uint uFlags,
-        int x,
-        int y,
-        IntPtr hWnd,
-        IntPtr lptpm);
-
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
-
-    private sealed class PopupMenuWindow : NativeWindow, IDisposable
-    {
-        public PopupMenuWindow()
-        {
-            CreateHandle(new CreateParams());
-        }
-
-        public void Dispose()
-        {
-            if (Handle != IntPtr.Zero)
-            {
-                DestroyHandle();
-            }
         }
     }
 }

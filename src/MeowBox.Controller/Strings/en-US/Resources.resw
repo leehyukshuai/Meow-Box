@@ -75,9 +75,6 @@
   <data name="AppPicker.FoundInstalledApps" xml:space="preserve">
     <value>Found {0} installed apps.</value>
   </data>
-  <data name="AppTitleTextBlock.Text" xml:space="preserve">
-    <value>Meow Box</value>
-  </data>
   <data name="MappingsItem.Content" xml:space="preserve">
     <value>Keyboard</value>
   </data>
@@ -1308,8 +1305,6 @@
   <data name="DecreaseValueButton.AutomationProperties.Name" xml:space="preserve"><value>Decrease value</value></data>
   <data name="IncreaseValueButton.AutomationProperties.Name" xml:space="preserve"><value>Increase value</value></data>
   <data name="Tray.Menu.OpenController" xml:space="preserve"><value>Open Meow Box</value></data>
-  <data name="Tray.Menu.PauseRemapping" xml:space="preserve"><value>Pause remapping</value></data>
-  <data name="Tray.Menu.ResumeRemapping" xml:space="preserve"><value>Resume remapping</value></data>
   <data name="Tray.Menu.ExitService" xml:space="preserve"><value>Exit service</value></data>
   <data name="Tray.Status.Running" xml:space="preserve"><value>Running</value></data>
   <data name="Tray.Status.Paused" xml:space="preserve"><value>Paused</value></data>
@@ -1324,9 +1319,6 @@
   <data name="QuickHub.Power.Battery" xml:space="preserve"><value>On battery</value></data>
   <data name="QuickHub.HardwareUnavailable" xml:space="preserve"><value>Unavailable</value></data>
   <data name="QuickHub.ChargeLimitFormat" xml:space="preserve"><value>Limit {0}%</value></data>
-  <data name="QuickHub.ChargeLimitOff" xml:space="preserve"><value>100% (Off)</value></data>
-  <data name="QuickHub.PauseButton" xml:space="preserve"><value>Pause remapping</value></data>
-  <data name="QuickHub.ResumeButton" xml:space="preserve"><value>Resume remapping</value></data>
   <data name="Mapping.Summary.DisabledShort" xml:space="preserve"><value>Disabled</value></data>
   <data name="Mapping.Summary.OpenAppFormat" xml:space="preserve"><value>Open {0}</value></data>
   <data name="Mapping.EnabledHint.Active" xml:space="preserve"><value>Custom action runs when this key is pressed.</value></data>
@@ -1404,4 +1396,7 @@
   <data name="Nfc.Error.WriteFailed" xml:space="preserve"><value>Could not write to the NFC tag.</value></data>
   <data name="Nfc.Error.RestoreFailed" xml:space="preserve"><value>Could not restore the NFC tag image.</value></data>
   <data name="Nfc.Error.InvalidImage" xml:space="preserve"><value>Invalid 2044-byte NFC image</value></data>
+  <!-- Lane A -->
+  <data name="TrayQuickHubText.Text" xml:space="preserve"><value>Quick panel on tray click</value></data>
+  <data name="TrayQuickHubDescription.Text" xml:space="preserve"><value>Click the tray icon to open quick controls. Turn this off to open the main window instead.</value></data>
 </root>

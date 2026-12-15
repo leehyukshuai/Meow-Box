@@ -5,82 +5,88 @@
 
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
-            <Color x:Key="AppBackgroundColor">#FFF7F2E8</Color>
-            <Color x:Key="AppPaneBackgroundColor">#CCFAF6EE</Color>
-            <Color x:Key="AppCardBackgroundColor">#C8FFFCF7</Color>
-            <Color x:Key="AppSubtleBackgroundColor">#AEF1ECE2</Color>
-            <Color x:Key="AppSubtleBackgroundPointerOverColor">#FFEDE5D8</Color>
-            <Color x:Key="AppSubtleBackgroundPressedColor">#FFE4DACB</Color>
-            <Color x:Key="AppStrokeColor">#FFE1D8CA</Color>
-            <Color x:Key="AppStrokePointerOverColor">#FFD1C5B5</Color>
-            <Color x:Key="AppStrokePressedColor">#FFC3B4A2</Color>
-            <Color x:Key="AppDividerColor">#FFE8DFD3</Color>
-            <Color x:Key="AppTextPrimaryColor">#FF22262D</Color>
-            <Color x:Key="AppTextSecondaryColor">#FF606873</Color>
-            <Color x:Key="AppTextDisabledColor">#8A606873</Color>
-            <Color x:Key="AppButtonBackgroundColor">#FFFFFBF4</Color>
-            <Color x:Key="AppButtonBackgroundPointerOverColor">#FFF0E8DB</Color>
-            <Color x:Key="AppButtonBackgroundPressedColor">#FFE6DDCF</Color>
-            <Color x:Key="AppButtonBorderColor">#FFE1D8CA</Color>
-            <Color x:Key="AppButtonBorderPointerOverColor">#FFD1C5B5</Color>
-            <Color x:Key="AppButtonBorderPressedColor">#FFC3B4A2</Color>
-            <Color x:Key="AppButtonForegroundColor">#FF22262D</Color>
-            <Color x:Key="DangerButtonBackgroundColor">#FFF8F2F2</Color>
-            <Color x:Key="DangerButtonBorderColor">#FFE6C9C9</Color>
-            <Color x:Key="DangerButtonForegroundColor">#FF8B3A3A</Color>
+            <Color x:Key="AppBackgroundColor">#FFF4F8FD</Color>
+            <Color x:Key="AppPaneBackgroundColor">#B2F3F8FF</Color>
+            <Color x:Key="AppCardBackgroundColor">#A8FFFFFF</Color>
+            <Color x:Key="AppSubtleBackgroundColor">#6CE9F0FA</Color>
+            <Color x:Key="AppSubtleBackgroundPointerOverColor">#AAD9E7F6</Color>
+            <Color x:Key="AppSubtleBackgroundPressedColor">#BCCFDEEF</Color>
+            <Color x:Key="AppStrokeColor">#24243D60</Color>
+            <Color x:Key="AppStrokePointerOverColor">#3C254F7B</Color>
+            <Color x:Key="AppStrokePressedColor">#4A254F7B</Color>
+            <Color x:Key="AppDividerColor">#1C223D61</Color>
+            <Color x:Key="AppTextPrimaryColor">#FF162337</Color>
+            <Color x:Key="AppTextSecondaryColor">#FF465972</Color>
+            <Color x:Key="AppTextDisabledColor">#9955667B</Color>
+            <Color x:Key="AppButtonBackgroundColor">#BCFFFFFF</Color>
+            <Color x:Key="AppButtonBackgroundPointerOverColor">#EBF7FBFF</Color>
+            <Color x:Key="AppButtonBackgroundPressedColor">#BBDCE8F6</Color>
+            <Color x:Key="AppButtonBorderColor">#30243D60</Color>
+            <Color x:Key="AppButtonBorderPointerOverColor">#4B254F7B</Color>
+            <Color x:Key="AppButtonBorderPressedColor">#54254F7B</Color>
+            <Color x:Key="AppButtonForegroundColor">#FF162337</Color>
+            <Color x:Key="DangerButtonBackgroundColor">#8EFFF2F4</Color>
+            <Color x:Key="DangerButtonBorderColor">#40AC374E</Color>
+            <Color x:Key="DangerButtonForegroundColor">#FF98243E</Color>
             <Color x:Key="ListIconForegroundColor">#FFFFFFFF</Color>
+            <Color x:Key="ShellAccentSoftColor">#1920A77A</Color>
+            <Color x:Key="ShellInfoSoftColor">#171A75CE</Color>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
-            <Color x:Key="AppBackgroundColor">#FF111318</Color>
-            <Color x:Key="AppPaneBackgroundColor">#B8171A20</Color>
-            <Color x:Key="AppCardBackgroundColor">#B81B1F26</Color>
-            <Color x:Key="AppSubtleBackgroundColor">#9E20252D</Color>
-            <Color x:Key="AppSubtleBackgroundPointerOverColor">#FF2A303A</Color>
-            <Color x:Key="AppSubtleBackgroundPressedColor">#FF242A33</Color>
-            <Color x:Key="AppStrokeColor">#FF323A46</Color>
-            <Color x:Key="AppStrokePointerOverColor">#FF465160</Color>
-            <Color x:Key="AppStrokePressedColor">#FF3C4653</Color>
-            <Color x:Key="AppDividerColor">#FF2B313B</Color>
-            <Color x:Key="AppTextPrimaryColor">#FFF3F6FA</Color>
-            <Color x:Key="AppTextSecondaryColor">#FFC3CAD5</Color>
-            <Color x:Key="AppTextDisabledColor">#66C3CAD5</Color>
-            <Color x:Key="AppButtonBackgroundColor">#FF20252D</Color>
-            <Color x:Key="AppButtonBackgroundPointerOverColor">#1AFFFFFF</Color>
-            <Color x:Key="AppButtonBackgroundPressedColor">#12FFFFFF</Color>
-            <Color x:Key="AppButtonBorderColor">#FF323A46</Color>
-            <Color x:Key="AppButtonBorderPointerOverColor">#33FFFFFF</Color>
-            <Color x:Key="AppButtonBorderPressedColor">#29FFFFFF</Color>
-            <Color x:Key="AppButtonForegroundColor">#FFF3F6FA</Color>
-            <Color x:Key="DangerButtonBackgroundColor">#14FFB3B3</Color>
-            <Color x:Key="DangerButtonBorderColor">#33FFB3B3</Color>
-            <Color x:Key="DangerButtonForegroundColor">#FFFFC1C1</Color>
+            <Color x:Key="AppBackgroundColor">#FF101722</Color>
+            <Color x:Key="AppPaneBackgroundColor">#98131D2C</Color>
+            <Color x:Key="AppCardBackgroundColor">#86273346</Color>
+            <Color x:Key="AppSubtleBackgroundColor">#6234465A</Color>
+            <Color x:Key="AppSubtleBackgroundPointerOverColor">#82445B73</Color>
+            <Color x:Key="AppSubtleBackgroundPressedColor">#70314560</Color>
+            <Color x:Key="AppStrokeColor">#25F0F7FF</Color>
+            <Color x:Key="AppStrokePointerOverColor">#45E7F3FF</Color>
+            <Color x:Key="AppStrokePressedColor">#33E7F3FF</Color>
+            <Color x:Key="AppDividerColor">#1DF0F7FF</Color>
+            <Color x:Key="AppTextPrimaryColor">#FFF5F8FF</Color>
+            <Color x:Key="AppTextSecondaryColor">#FFC2CFE1</Color>
+            <Color x:Key="AppTextDisabledColor">#8CAFBFD3</Color>
+            <Color x:Key="AppButtonBackgroundColor">#16EBF5FF</Color>
+            <Color x:Key="AppButtonBackgroundPointerOverColor">#25E3F3FF</Color>
+            <Color x:Key="AppButtonBackgroundPressedColor">#10D7E9FF</Color>
+            <Color x:Key="AppButtonBorderColor">#2CEDF7FF</Color>
+            <Color x:Key="AppButtonBorderPointerOverColor">#49EDF7FF</Color>
+            <Color x:Key="AppButtonBorderPressedColor">#33EDF7FF</Color>
+            <Color x:Key="AppButtonForegroundColor">#FFF5F8FF</Color>
+            <Color x:Key="DangerButtonBackgroundColor">#18FF91A7</Color>
+            <Color x:Key="DangerButtonBorderColor">#42FFABBA</Color>
+            <Color x:Key="DangerButtonForegroundColor">#FFFFB7C3</Color>
             <Color x:Key="ListIconForegroundColor">#FFFFFFFF</Color>
+            <Color x:Key="ShellAccentSoftColor">#244AE3B4</Color>
+            <Color x:Key="ShellInfoSoftColor">#2568B7FF</Color>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Default">
-            <Color x:Key="AppBackgroundColor">#FF111318</Color>
-            <Color x:Key="AppPaneBackgroundColor">#B8171A20</Color>
-            <Color x:Key="AppCardBackgroundColor">#B81B1F26</Color>
-            <Color x:Key="AppSubtleBackgroundColor">#9E20252D</Color>
-            <Color x:Key="AppSubtleBackgroundPointerOverColor">#FF2A303A</Color>
-            <Color x:Key="AppSubtleBackgroundPressedColor">#FF242A33</Color>
-            <Color x:Key="AppStrokeColor">#FF323A46</Color>
-            <Color x:Key="AppStrokePointerOverColor">#FF465160</Color>
-            <Color x:Key="AppStrokePressedColor">#FF3C4653</Color>
-            <Color x:Key="AppDividerColor">#FF2B313B</Color>
-            <Color x:Key="AppTextPrimaryColor">#FFF3F6FA</Color>
-            <Color x:Key="AppTextSecondaryColor">#FFC3CAD5</Color>
-            <Color x:Key="AppTextDisabledColor">#66C3CAD5</Color>
-            <Color x:Key="AppButtonBackgroundColor">#FF20252D</Color>
-            <Color x:Key="AppButtonBackgroundPointerOverColor">#1AFFFFFF</Color>
-            <Color x:Key="AppButtonBackgroundPressedColor">#12FFFFFF</Color>
-            <Color x:Key="AppButtonBorderColor">#FF323A46</Color>
-            <Color x:Key="AppButtonBorderPointerOverColor">#33FFFFFF</Color>
-            <Color x:Key="AppButtonBorderPressedColor">#29FFFFFF</Color>
-            <Color x:Key="AppButtonForegroundColor">#FFF3F6FA</Color>
-            <Color x:Key="DangerButtonBackgroundColor">#14FFB3B3</Color>
-            <Color x:Key="DangerButtonBorderColor">#33FFB3B3</Color>
-            <Color x:Key="DangerButtonForegroundColor">#FFFFC1C1</Color>
+            <Color x:Key="AppBackgroundColor">#FF101722</Color>
+            <Color x:Key="AppPaneBackgroundColor">#98131D2C</Color>
+            <Color x:Key="AppCardBackgroundColor">#86273346</Color>
+            <Color x:Key="AppSubtleBackgroundColor">#6234465A</Color>
+            <Color x:Key="AppSubtleBackgroundPointerOverColor">#82445B73</Color>
+            <Color x:Key="AppSubtleBackgroundPressedColor">#70314560</Color>
+            <Color x:Key="AppStrokeColor">#25F0F7FF</Color>
+            <Color x:Key="AppStrokePointerOverColor">#45E7F3FF</Color>
+            <Color x:Key="AppStrokePressedColor">#33E7F3FF</Color>
+            <Color x:Key="AppDividerColor">#1DF0F7FF</Color>
+            <Color x:Key="AppTextPrimaryColor">#FFF5F8FF</Color>
+            <Color x:Key="AppTextSecondaryColor">#FFC2CFE1</Color>
+            <Color x:Key="AppTextDisabledColor">#8CAFBFD3</Color>
+            <Color x:Key="AppButtonBackgroundColor">#16EBF5FF</Color>
+            <Color x:Key="AppButtonBackgroundPointerOverColor">#25E3F3FF</Color>
+            <Color x:Key="AppButtonBackgroundPressedColor">#10D7E9FF</Color>
+            <Color x:Key="AppButtonBorderColor">#2CEDF7FF</Color>
+            <Color x:Key="AppButtonBorderPointerOverColor">#49EDF7FF</Color>
+            <Color x:Key="AppButtonBorderPressedColor">#33EDF7FF</Color>
+            <Color x:Key="AppButtonForegroundColor">#FFF5F8FF</Color>
+            <Color x:Key="DangerButtonBackgroundColor">#18FF91A7</Color>
+            <Color x:Key="DangerButtonBorderColor">#42FFABBA</Color>
+            <Color x:Key="DangerButtonForegroundColor">#FFFFB7C3</Color>
             <Color x:Key="ListIconForegroundColor">#FFFFFFFF</Color>
+            <Color x:Key="ShellAccentSoftColor">#244AE3B4</Color>
+            <Color x:Key="ShellInfoSoftColor">#2568B7FF</Color>
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
@@ -136,9 +142,9 @@
     <SolidColorBrush x:Key="NavigationViewButtonBackgroundPressed" Color="{ThemeResource AppSubtleBackgroundPressedColor}" />
     <SolidColorBrush x:Key="NavigationViewButtonForegroundPointerOver" Color="{ThemeResource AppTextPrimaryColor}" />
 
-    <SolidColorBrush x:Key="ShellAccentSoftBrush" Color="#1F4CC473" />
-    <SolidColorBrush x:Key="ShellInfoSoftBrush" Color="#1F4A90E2" />
-    <SolidColorBrush x:Key="ListIconBackgroundBrush" Color="#FF4D8F73" />
+    <SolidColorBrush x:Key="ShellAccentSoftBrush" Color="{ThemeResource ShellAccentSoftColor}" />
+    <SolidColorBrush x:Key="ShellInfoSoftBrush" Color="{ThemeResource ShellInfoSoftColor}" />
+    <SolidColorBrush x:Key="ListIconBackgroundBrush" Color="#FF187764" />
     <SolidColorBrush x:Key="ListIconForegroundBrush" Color="{ThemeResource ListIconForegroundColor}" />
     <SolidColorBrush x:Key="AppPickerSelectedBackgroundBrush" Color="{ThemeResource SystemAccentColor}" Opacity="0.17" />
     <SolidColorBrush x:Key="AppPickerSelectedBorderBrush" Color="{ThemeResource SystemAccentColor}" Opacity="0.48" />
