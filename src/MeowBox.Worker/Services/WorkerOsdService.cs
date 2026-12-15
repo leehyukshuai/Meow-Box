@@ -345,7 +345,7 @@ internal sealed class OsdForm : Form
             e.Graphics.ReleaseHdc(dc);
         }
 
-        e.Graphics.Clear(_darkTheme ? Color.FromArgb(14, 15, 20) : Color.FromArgb(243, 245, 248));
+        e.Graphics.Clear(_darkTheme ? Color.FromArgb(16, 23, 34) : Color.FromArgb(249, 246, 238));
         DrawContent(e.Graphics);
     }
 
@@ -863,21 +863,21 @@ internal sealed class OsdForm : Form
 
     internal static Color ResolveAcrylicTint(bool darkTheme)
     {
-        return darkTheme ? Color.FromArgb(1, 14, 15, 20) : Color.FromArgb(0x80, 243, 245, 248);
+        return darkTheme ? Color.FromArgb(1, 16, 23, 34) : Color.FromArgb(0x80, 249, 246, 238);
     }
 
     internal static Color ResolveBorderColor(bool darkTheme)
     {
         return darkTheme
-            ? Color.FromArgb(62, 66, 76)
-            : Color.FromArgb(182, 190, 204);
+            ? Color.FromArgb(50, 65, 86)
+            : Color.FromArgb(216, 208, 190);
     }
 
     internal static Color GetContentColor(bool darkTheme)
     {
         return darkTheme
-            ? Color.FromArgb(245, 248, 250)
-            : Color.FromArgb(20, 24, 32);
+            ? Color.FromArgb(245, 248, 255)
+            : Color.FromArgb(38, 32, 25);
     }
 
     private string ResolveEffectiveDisplayMode()

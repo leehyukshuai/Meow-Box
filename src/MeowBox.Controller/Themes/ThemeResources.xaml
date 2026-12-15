@@ -5,7 +5,9 @@
 
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
+            <!-- Neutral Surfaces, Strokes & 3-Tier Text (~90% of visual area) -->
             <Color x:Key="AppBackgroundColor">#FFFFFFFF</Color>
+            <Color x:Key="AppWindowMicaOverlayColor">#B0FFFFFF</Color>
             <Color x:Key="AppPaneBackgroundColor">#D8FAFAFA</Color>
             <Color x:Key="AppCardBackgroundColor">#E6F9F6EE</Color>
             <Color x:Key="AppSubtleBackgroundColor">#E0F1ECE0</Color>
@@ -17,7 +19,7 @@
             <Color x:Key="AppDividerColor">#CCE3DCCB</Color>
             <Color x:Key="AppTextPrimaryColor">#FF262019</Color>
             <Color x:Key="AppTextSecondaryColor">#FF665B4D</Color>
-            <Color x:Key="AppTextDisabledColor">#AA786D60</Color>
+            <Color x:Key="AppTextDisabledColor">#99786D60</Color>
             <Color x:Key="AppButtonBackgroundColor">#EEF6F2E8</Color>
             <Color x:Key="AppButtonBackgroundPointerOverColor">#FFF9F6EE</Color>
             <Color x:Key="AppButtonBackgroundPressedColor">#FFEDE7D9</Color>
@@ -25,43 +27,122 @@
             <Color x:Key="AppButtonBorderPointerOverColor">#FFC4BAA4</Color>
             <Color x:Key="AppButtonBorderPressedColor">#FFABA089</Color>
             <Color x:Key="AppButtonForegroundColor">#FF262019</Color>
-            <Color x:Key="DangerButtonBackgroundColor">#8EFFF2F4</Color>
-            <Color x:Key="DangerButtonBorderColor">#40AC374E</Color>
-            <Color x:Key="DangerButtonForegroundColor">#FF98243E</Color>
-            <SolidColorBrush x:Key="CardBackgroundFillColorSecondaryBrush" Color="{StaticResource AppSubtleBackgroundColor}" />
-            <Color x:Key="SystemAccentColor">#FF935B32</Color>
-            <Color x:Key="SystemAccentColorLight1">#FFA26437</Color>
-            <Color x:Key="SystemAccentColorDark1">#FF764224</Color>
-            <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="{StaticResource SystemAccentColor}" />
-            <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="{StaticResource SystemAccentColorLight1}" />
-            <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="{StaticResource SystemAccentColorDark1}" />
-            <Color x:Key="ListIconBackgroundColor">#FF875531</Color>
-            <Color x:Key="ListIconForegroundColor">#FFFFFFFF</Color>
-            <Color x:Key="ShellAccentSoftColor">#24A76432</Color>
-            <Color x:Key="ShellInfoSoftColor">#24926E44</Color>
             <Color x:Key="DialogSurfaceColor">#FFF9F6EE</Color>
             <Color x:Key="DialogFooterColor">#FFF1ECE0</Color>
             <Color x:Key="DialogItemSurfaceColor">#FFF6F2E8</Color>
             <Color x:Key="DialogBorderColor">#FFE3DCCB</Color>
-            <Color x:Key="WarningBannerBackgroundColor">#D8FFF8E8</Color>
-            <Color x:Key="WarningBannerBorderColor">#66C98A1A</Color>
-            <Color x:Key="WarningBannerIconColor">#FF9E6404</Color>
-            <Color x:Key="WarningBannerForegroundColor">#FF4E3406</Color>
-            <Color x:Key="NfcStatusReadyBackgroundColor">#1C1B8E5A</Color>
-            <Color x:Key="NfcStatusReadyBorderColor">#451B8E5A</Color>
-            <Color x:Key="NfcStatusReadyForegroundColor">#FF136841</Color>
-            <Color x:Key="NfcStatusBusyBackgroundColor">#20A76432</Color>
-            <Color x:Key="NfcStatusBusyBorderColor">#50A76432</Color>
-            <Color x:Key="NfcStatusBusyForegroundColor">#FF80451F</Color>
-            <Color x:Key="NfcStatusErrorBackgroundColor">#1ED13438</Color>
-            <Color x:Key="NfcStatusErrorBorderColor">#4CD13438</Color>
-            <Color x:Key="NfcStatusErrorForegroundColor">#FF9E212B</Color>
+
+            <!-- Window TitleBar Caption Buttons -->
+            <Color x:Key="AppTitleBarButtonForegroundColor">#FF262019</Color>
+            <Color x:Key="AppTitleBarButtonHoverForegroundColor">#FF1E170F</Color>
+            <Color x:Key="AppTitleBarButtonHoverBackgroundColor">#18262019</Color>
+            <Color x:Key="AppTitleBarButtonPressedForegroundColor">#FF665B4D</Color>
+            <Color x:Key="AppTitleBarButtonPressedBackgroundColor">#24262019</Color>
+            <Color x:Key="AppTitleBarButtonInactiveForegroundColor">#FF7F7363</Color>
+
+            <!-- Decorative Monochrome Art Tints -->
+            <Color x:Key="AppCatArtTintColor">#FF665B4D</Color>
+            <Color x:Key="AppTouchpadPawTintColor">#FF665B4D</Color>
+
+            <!-- Neutral Cycle Cards & Keycaps & Touchpad Canvas -->
+            <Color x:Key="AppCycleCardBackgroundColor">#FFF1ECE0</Color>
+            <Color x:Key="AppCycleCardBorderColor">#FFD8D0BE</Color>
+            <Color x:Key="AppCycleDefaultBadgeBackgroundColor">#18262019</Color>
+            <Color x:Key="AppCycleConnectorColor">#A5665B4D</Color>
+            <Color x:Key="AppTouchpadPadFillColor">#FFF6F2E8</Color>
+            <Color x:Key="AppTouchpadZoneFillColor">#FFEDE7D9</Color>
+            <Color x:Key="AppTouchpadZoneStrokeColor">#FFC4BAA4</Color>
+            <Color x:Key="AppTouchpadZoneLabelColor">#FF665B4D</Color>
+            <Color x:Key="AppTouchpadGridColor">#FFE6DFCF</Color>
+            <Color x:Key="AppTouchpadContactInactiveColor">#FF786D60</Color>
+            <Color x:Key="AppTouchpadContactStrokeColor">#FFF9F6EE</Color>
+            <Color x:Key="AppKeycapFaceColor">#FFF6F2E8</Color>
+            <Color x:Key="AppKeycapLipColor">#FFEDE7D9</Color>
+            <Color x:Key="AppKeycapBorderColor">#FFD8D0BE</Color>
+            <Color x:Key="AppKeycapPlaceholderFaceColor">#FFF1ECE0</Color>
+            <Color x:Key="AppKeycapPlaceholderLipColor">#FFE3DCCB</Color>
+            <Color x:Key="AppKeycapPlaceholderBorderColor">#FFC8BEA9</Color>
+            <Color x:Key="AppKeycapStatusPillBackgroundColor">#8CF1ECE0</Color>
+            <Color x:Key="AppKeycapStatusPillBorderColor">#FFE3DCCB</Color>
+
+            <!-- Single Primary Accent (Restrained Steel Blue, Hue ~211°) -->
+            <Color x:Key="SystemAccentColor">#FF2D639B</Color>
+            <Color x:Key="SystemAccentColorLight1">#FF3A72AB</Color>
+            <Color x:Key="SystemAccentColorLight2">#FF5289BF</Color>
+            <Color x:Key="SystemAccentColorLight3">#FF7AA9D6</Color>
+            <Color x:Key="SystemAccentColorDark1">#FF245282</Color>
+            <Color x:Key="SystemAccentColorDark2">#FF1B4068</Color>
+            <Color x:Key="SystemAccentColorDark3">#FF143152</Color>
+            <Color x:Key="AppAccentTintSubtleColor">#142D639B</Color>
+            <Color x:Key="AppAccentTintColor">#1F2D639B</Color>
+            <Color x:Key="AppAccentTintStrongColor">#292D639B</Color>
+            <Color x:Key="AppAccentBorderSubtleColor">#482D639B</Color>
+            <Color x:Key="AppAccentBorderColor">#782D639B</Color>
+            <Color x:Key="AppAccentTextColor">#FF1E4B7A</Color>
+            <Color x:Key="AppTouchpadSelectedFillColor">#FFDCE6F0</Color>
+            <Color x:Key="AppKeycapActiveFaceColor">#FFE4EEF8</Color>
+            <Color x:Key="AppKeycapActiveLipColor">#FFC7DBEE</Color>
+            <Color x:Key="AppKeycapActiveBorderColor">#FF2D639B</Color>
             <Color x:Key="PrimaryAccentDisabledBackgroundColor">#18262019</Color>
             <Color x:Key="PrimaryAccentDisabledBorderColor">#28262019</Color>
             <Color x:Key="PrimaryAccentDisabledForegroundColor">#99574D41</Color>
+            <Color x:Key="AppTextOnAccentPrimaryColor">#FFFFFFFF</Color>
+            <Color x:Key="AppTextOnAccentSecondaryColor">#E6FFFFFF</Color>
+
+            <!-- Global Semantic Status Colors (Strictly 3: Success / Warning / Danger) -->
+            <Color x:Key="SemanticSuccessColor">#FF247A52</Color>
+            <Color x:Key="SemanticSuccessBackgroundColor">#18247A52</Color>
+            <Color x:Key="SemanticSuccessBorderColor">#48247A52</Color>
+            <Color x:Key="SemanticSuccessForegroundColor">#FF1C6342</Color>
+
+            <Color x:Key="SemanticWarningColor">#FFA66A14</Color>
+            <Color x:Key="SemanticWarningBackgroundColor">#D8FFF7E8</Color>
+            <Color x:Key="SemanticWarningBorderColor">#59B57718</Color>
+            <Color x:Key="SemanticWarningIconColor">#FF9A600C</Color>
+            <Color x:Key="SemanticWarningForegroundColor">#FF593A0A</Color>
+
+            <Color x:Key="SemanticDangerColor">#FFB83A44</Color>
+            <Color x:Key="SemanticDangerBackgroundColor">#1AB83A44</Color>
+            <Color x:Key="SemanticDangerBorderColor">#48B83A44</Color>
+            <Color x:Key="SemanticDangerForegroundColor">#FF962833</Color>
+
+            <!-- BatteryPage 4 Performance Modes (Restrained Active-Only Hues) -->
+            <Color x:Key="PerfModeBatteryAccentColor">#FF1A7F78</Color>
+            <Color x:Key="PerfModeBatteryBackgroundColor">#141A7F78</Color>
+            <Color x:Key="PerfModeBatteryBorderColor">#591A7F78</Color>
+            <Color x:Key="PerfModeBatteryForegroundColor">#FF14645F</Color>
+
+            <Color x:Key="PerfModeSilentAccentColor">#FF2D67A8</Color>
+            <Color x:Key="PerfModeSilentBackgroundColor">#142D67A8</Color>
+            <Color x:Key="PerfModeSilentBorderColor">#592D67A8</Color>
+            <Color x:Key="PerfModeSilentForegroundColor">#FF1F4E82</Color>
+
+            <Color x:Key="PerfModeSmartAccentColor">#FF277D4E</Color>
+            <Color x:Key="PerfModeSmartBackgroundColor">#14277D4E</Color>
+            <Color x:Key="PerfModeSmartBorderColor">#59277D4E</Color>
+            <Color x:Key="PerfModeSmartForegroundColor">#FF1D613C</Color>
+
+            <Color x:Key="PerfModeExtremeAccentColor">#FFC87408</Color>
+            <Color x:Key="PerfModeExtremeBackgroundColor">#16C87408</Color>
+            <Color x:Key="PerfModeExtremeBorderColor">#66C87408</Color>
+            <Color x:Key="PerfModeExtremeForegroundColor">#FF8F5204</Color>
+
+            <!-- WinUI 3 Built-In Control Accent Overrides -->
+            <SolidColorBrush x:Key="CardBackgroundFillColorSecondaryBrush" Color="{StaticResource AppSubtleBackgroundColor}" />
+            <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="{StaticResource SystemAccentColor}" />
+            <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="{StaticResource SystemAccentColorLight1}" />
+            <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="{StaticResource SystemAccentColorDark1}" />
+            <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="{StaticResource SystemAccentColorDark1}" />
+            <SolidColorBrush x:Key="AccentTextFillColorSecondaryBrush" Color="{StaticResource SystemAccentColorDark2}" />
+            <SolidColorBrush x:Key="AccentTextFillColorTertiaryBrush" Color="{StaticResource SystemAccentColor}" />
+            <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="{StaticResource AppTextOnAccentPrimaryColor}" />
+            <SolidColorBrush x:Key="TextOnAccentFillColorSecondaryBrush" Color="{StaticResource AppTextOnAccentSecondaryColor}" />
         </ResourceDictionary>
+
         <ResourceDictionary x:Key="Dark">
+            <!-- Neutral Surfaces, Strokes & 3-Tier Text (~90% of visual area) -->
             <Color x:Key="AppBackgroundColor">#FF101722</Color>
+            <Color x:Key="AppWindowMicaOverlayColor">#00000000</Color>
             <Color x:Key="AppPaneBackgroundColor">#98131D2C</Color>
             <Color x:Key="AppCardBackgroundColor">#86273346</Color>
             <Color x:Key="AppSubtleBackgroundColor">#6234465A</Color>
@@ -81,36 +162,122 @@
             <Color x:Key="AppButtonBorderPointerOverColor">#49EDF7FF</Color>
             <Color x:Key="AppButtonBorderPressedColor">#33EDF7FF</Color>
             <Color x:Key="AppButtonForegroundColor">#FFF5F8FF</Color>
-            <Color x:Key="DangerButtonBackgroundColor">#18FF91A7</Color>
-            <Color x:Key="DangerButtonBorderColor">#42FFABBA</Color>
-            <Color x:Key="DangerButtonForegroundColor">#FFFFB7C3</Color>
-            <Color x:Key="ListIconForegroundColor">#FFFFFFFF</Color>
-            <Color x:Key="ListIconBackgroundColor">#FF187764</Color>
-            <Color x:Key="ShellAccentSoftColor">#244AE3B4</Color>
-            <Color x:Key="ShellInfoSoftColor">#2568B7FF</Color>
             <Color x:Key="DialogSurfaceColor">#FF1B222E</Color>
             <Color x:Key="DialogFooterColor">#FF151B25</Color>
             <Color x:Key="DialogItemSurfaceColor">#FF242E3F</Color>
             <Color x:Key="DialogBorderColor">#FF324156</Color>
-            <Color x:Key="WarningBannerBackgroundColor">#1FF5B841</Color>
-            <Color x:Key="WarningBannerBorderColor">#52F5B841</Color>
-            <Color x:Key="WarningBannerIconColor">#FFF7C96A</Color>
-            <Color x:Key="WarningBannerForegroundColor">#FFF4ECE0</Color>
-            <Color x:Key="NfcStatusReadyBackgroundColor">#223ED691</Color>
-            <Color x:Key="NfcStatusReadyBorderColor">#524CE29E</Color>
-            <Color x:Key="NfcStatusReadyForegroundColor">#FF8BEBBF</Color>
-            <Color x:Key="NfcStatusBusyBackgroundColor">#2468B7FF</Color>
-            <Color x:Key="NfcStatusBusyBorderColor">#507CC2FF</Color>
-            <Color x:Key="NfcStatusBusyForegroundColor">#FFA8D5FF</Color>
-            <Color x:Key="NfcStatusErrorBackgroundColor">#26FF7A85</Color>
-            <Color x:Key="NfcStatusErrorBorderColor">#55FF8E97</Color>
-            <Color x:Key="NfcStatusErrorForegroundColor">#FFFFB8BE</Color>
+
+            <!-- Window TitleBar Caption Buttons -->
+            <Color x:Key="AppTitleBarButtonForegroundColor">#FFF5F8FF</Color>
+            <Color x:Key="AppTitleBarButtonHoverForegroundColor">#FFFFFFFF</Color>
+            <Color x:Key="AppTitleBarButtonHoverBackgroundColor">#18FFFFFF</Color>
+            <Color x:Key="AppTitleBarButtonPressedForegroundColor">#FFC2CFE1</Color>
+            <Color x:Key="AppTitleBarButtonPressedBackgroundColor">#10FFFFFF</Color>
+            <Color x:Key="AppTitleBarButtonInactiveForegroundColor">#FF8A96A8</Color>
+
+            <!-- Decorative Monochrome Art Tints -->
+            <Color x:Key="AppCatArtTintColor">#FFD4DEE9</Color>
+            <Color x:Key="AppTouchpadPawTintColor">#FFC8D6E6</Color>
+
+            <!-- Neutral Cycle Cards & Keycaps & Touchpad Canvas -->
+            <Color x:Key="AppCycleCardBackgroundColor">#6234465A</Color>
+            <Color x:Key="AppCycleCardBorderColor">#37F0F7FF</Color>
+            <Color x:Key="AppCycleDefaultBadgeBackgroundColor">#24F5F8FF</Color>
+            <Color x:Key="AppCycleConnectorColor">#A5C2CFE1</Color>
+            <Color x:Key="AppTouchpadPadFillColor">#FF1E2736</Color>
+            <Color x:Key="AppTouchpadZoneFillColor">#FF293548</Color>
+            <Color x:Key="AppTouchpadZoneStrokeColor">#FF52627A</Color>
+            <Color x:Key="AppTouchpadZoneLabelColor">#FFC2CFE1</Color>
+            <Color x:Key="AppTouchpadGridColor">#FF2C384B</Color>
+            <Color x:Key="AppTouchpadContactInactiveColor">#FF8896AA</Color>
+            <Color x:Key="AppTouchpadContactStrokeColor">#FFF5F8FF</Color>
+            <Color x:Key="AppKeycapFaceColor">#FF2A3444</Color>
+            <Color x:Key="AppKeycapLipColor">#FF151C26</Color>
+            <Color x:Key="AppKeycapBorderColor">#FF435268</Color>
+            <Color x:Key="AppKeycapPlaceholderFaceColor">#FF202836</Color>
+            <Color x:Key="AppKeycapPlaceholderLipColor">#FF141A24</Color>
+            <Color x:Key="AppKeycapPlaceholderBorderColor">#FF38465B</Color>
+            <Color x:Key="AppKeycapStatusPillBackgroundColor">#8C242E3F</Color>
+            <Color x:Key="AppKeycapStatusPillBorderColor">#FF38465B</Color>
+
+            <!-- Single Primary Accent (Restrained Steel Blue, Hue ~211°) -->
+            <Color x:Key="SystemAccentColor">#FF5B9CE0</Color>
+            <Color x:Key="SystemAccentColorLight1">#FF6EA9E6</Color>
+            <Color x:Key="SystemAccentColorLight2">#FF8AC0F5</Color>
+            <Color x:Key="SystemAccentColorLight3">#FFB4D8F8</Color>
+            <Color x:Key="SystemAccentColorDark1">#FF4B8CD1</Color>
+            <Color x:Key="SystemAccentColorDark2">#FF3A75B5</Color>
+            <Color x:Key="SystemAccentColorDark3">#FF29588A</Color>
+            <Color x:Key="AppAccentTintSubtleColor">#1A5B9CE0</Color>
+            <Color x:Key="AppAccentTintColor">#2B5B9CE0</Color>
+            <Color x:Key="AppAccentTintStrongColor">#385B9CE0</Color>
+            <Color x:Key="AppAccentBorderSubtleColor">#485B9CE0</Color>
+            <Color x:Key="AppAccentBorderColor">#855B9CE0</Color>
+            <Color x:Key="AppAccentTextColor">#FFB4D8F8</Color>
+            <Color x:Key="AppTouchpadSelectedFillColor">#FF2A3E58</Color>
+            <Color x:Key="AppKeycapActiveFaceColor">#FF233850</Color>
+            <Color x:Key="AppKeycapActiveLipColor">#FF172638</Color>
+            <Color x:Key="AppKeycapActiveBorderColor">#FF5B9CE0</Color>
             <Color x:Key="PrimaryAccentDisabledBackgroundColor">#1CEBF5FF</Color>
             <Color x:Key="PrimaryAccentDisabledBorderColor">#2CEDF7FF</Color>
             <Color x:Key="PrimaryAccentDisabledForegroundColor">#88C2CFE1</Color>
+            <Color x:Key="AppTextOnAccentPrimaryColor">#FF0D1520</Color>
+            <Color x:Key="AppTextOnAccentSecondaryColor">#CC0D1520</Color>
+
+            <!-- Global Semantic Status Colors (Strictly 3: Success / Warning / Danger) -->
+            <Color x:Key="SemanticSuccessColor">#FF56BA86</Color>
+            <Color x:Key="SemanticSuccessBackgroundColor">#1E56BA86</Color>
+            <Color x:Key="SemanticSuccessBorderColor">#4D56BA86</Color>
+            <Color x:Key="SemanticSuccessForegroundColor">#FF8AD4AE</Color>
+
+            <Color x:Key="SemanticWarningColor">#FFDFAB4D</Color>
+            <Color x:Key="SemanticWarningBackgroundColor">#1EDFBA5A</Color>
+            <Color x:Key="SemanticWarningBorderColor">#4DE5B852</Color>
+            <Color x:Key="SemanticWarningIconColor">#FFEBC16B</Color>
+            <Color x:Key="SemanticWarningForegroundColor">#FFF2E6D2</Color>
+
+            <Color x:Key="SemanticDangerColor">#FFE27079</Color>
+            <Color x:Key="SemanticDangerBackgroundColor">#1EE27079</Color>
+            <Color x:Key="SemanticDangerBorderColor">#4DE27079</Color>
+            <Color x:Key="SemanticDangerForegroundColor">#FFF5A8AE</Color>
+
+            <!-- BatteryPage 4 Performance Modes (Restrained Active-Only Hues) -->
+            <Color x:Key="PerfModeBatteryAccentColor">#FF4CB5AD</Color>
+            <Color x:Key="PerfModeBatteryBackgroundColor">#1E4CB5AD</Color>
+            <Color x:Key="PerfModeBatteryBorderColor">#664CB5AD</Color>
+            <Color x:Key="PerfModeBatteryForegroundColor">#FF9ADAD5</Color>
+
+            <Color x:Key="PerfModeSilentAccentColor">#FF63A1E6</Color>
+            <Color x:Key="PerfModeSilentBackgroundColor">#1E63A1E6</Color>
+            <Color x:Key="PerfModeSilentBorderColor">#6663A1E6</Color>
+            <Color x:Key="PerfModeSilentForegroundColor">#FFB3D4F8</Color>
+
+            <Color x:Key="PerfModeSmartAccentColor">#FF57BC82</Color>
+            <Color x:Key="PerfModeSmartBackgroundColor">#1E57BC82</Color>
+            <Color x:Key="PerfModeSmartBorderColor">#6657BC82</Color>
+            <Color x:Key="PerfModeSmartForegroundColor">#FFA0DFBA</Color>
+
+            <Color x:Key="PerfModeExtremeAccentColor">#FFE89B34</Color>
+            <Color x:Key="PerfModeExtremeBackgroundColor">#1EE89B34</Color>
+            <Color x:Key="PerfModeExtremeBorderColor">#66E89B34</Color>
+            <Color x:Key="PerfModeExtremeForegroundColor">#FFF5CA87</Color>
+
+            <!-- WinUI 3 Built-In Control Accent Overrides -->
+            <SolidColorBrush x:Key="CardBackgroundFillColorSecondaryBrush" Color="{StaticResource AppSubtleBackgroundColor}" />
+            <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="{StaticResource SystemAccentColor}" />
+            <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="{StaticResource SystemAccentColorLight1}" />
+            <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="{StaticResource SystemAccentColorDark1}" />
+            <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="{StaticResource SystemAccentColorLight2}" />
+            <SolidColorBrush x:Key="AccentTextFillColorSecondaryBrush" Color="{StaticResource SystemAccentColorLight3}" />
+            <SolidColorBrush x:Key="AccentTextFillColorTertiaryBrush" Color="{StaticResource SystemAccentColorLight1}" />
+            <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="{StaticResource AppTextOnAccentPrimaryColor}" />
+            <SolidColorBrush x:Key="TextOnAccentFillColorSecondaryBrush" Color="{StaticResource AppTextOnAccentSecondaryColor}" />
         </ResourceDictionary>
+
         <ResourceDictionary x:Key="Default">
+            <!-- Mirrors Dark Theme -->
             <Color x:Key="AppBackgroundColor">#FF101722</Color>
+            <Color x:Key="AppWindowMicaOverlayColor">#00000000</Color>
             <Color x:Key="AppPaneBackgroundColor">#98131D2C</Color>
             <Color x:Key="AppCardBackgroundColor">#86273346</Color>
             <Color x:Key="AppSubtleBackgroundColor">#6234465A</Color>
@@ -130,36 +297,113 @@
             <Color x:Key="AppButtonBorderPointerOverColor">#49EDF7FF</Color>
             <Color x:Key="AppButtonBorderPressedColor">#33EDF7FF</Color>
             <Color x:Key="AppButtonForegroundColor">#FFF5F8FF</Color>
-            <Color x:Key="DangerButtonBackgroundColor">#18FF91A7</Color>
-            <Color x:Key="DangerButtonBorderColor">#42FFABBA</Color>
-            <Color x:Key="DangerButtonForegroundColor">#FFFFB7C3</Color>
-            <Color x:Key="ListIconForegroundColor">#FFFFFFFF</Color>
-            <Color x:Key="ListIconBackgroundColor">#FF187764</Color>
-            <Color x:Key="ShellAccentSoftColor">#244AE3B4</Color>
-            <Color x:Key="ShellInfoSoftColor">#2568B7FF</Color>
             <Color x:Key="DialogSurfaceColor">#FF1B222E</Color>
             <Color x:Key="DialogFooterColor">#FF151B25</Color>
             <Color x:Key="DialogItemSurfaceColor">#FF242E3F</Color>
             <Color x:Key="DialogBorderColor">#FF324156</Color>
-            <Color x:Key="WarningBannerBackgroundColor">#1FF5B841</Color>
-            <Color x:Key="WarningBannerBorderColor">#52F5B841</Color>
-            <Color x:Key="WarningBannerIconColor">#FFF7C96A</Color>
-            <Color x:Key="WarningBannerForegroundColor">#FFF4ECE0</Color>
-            <Color x:Key="NfcStatusReadyBackgroundColor">#223ED691</Color>
-            <Color x:Key="NfcStatusReadyBorderColor">#524CE29E</Color>
-            <Color x:Key="NfcStatusReadyForegroundColor">#FF8BEBBF</Color>
-            <Color x:Key="NfcStatusBusyBackgroundColor">#2468B7FF</Color>
-            <Color x:Key="NfcStatusBusyBorderColor">#507CC2FF</Color>
-            <Color x:Key="NfcStatusBusyForegroundColor">#FFA8D5FF</Color>
-            <Color x:Key="NfcStatusErrorBackgroundColor">#26FF7A85</Color>
-            <Color x:Key="NfcStatusErrorBorderColor">#55FF8E97</Color>
-            <Color x:Key="NfcStatusErrorForegroundColor">#FFFFB8BE</Color>
+
+            <Color x:Key="AppTitleBarButtonForegroundColor">#FFF5F8FF</Color>
+            <Color x:Key="AppTitleBarButtonHoverForegroundColor">#FFFFFFFF</Color>
+            <Color x:Key="AppTitleBarButtonHoverBackgroundColor">#18FFFFFF</Color>
+            <Color x:Key="AppTitleBarButtonPressedForegroundColor">#FFC2CFE1</Color>
+            <Color x:Key="AppTitleBarButtonPressedBackgroundColor">#10FFFFFF</Color>
+            <Color x:Key="AppTitleBarButtonInactiveForegroundColor">#FF8A96A8</Color>
+
+            <Color x:Key="AppCatArtTintColor">#FFD4DEE9</Color>
+            <Color x:Key="AppTouchpadPawTintColor">#FFC8D6E6</Color>
+
+            <Color x:Key="AppCycleCardBackgroundColor">#6234465A</Color>
+            <Color x:Key="AppCycleCardBorderColor">#37F0F7FF</Color>
+            <Color x:Key="AppCycleDefaultBadgeBackgroundColor">#24F5F8FF</Color>
+            <Color x:Key="AppCycleConnectorColor">#A5C2CFE1</Color>
+            <Color x:Key="AppTouchpadPadFillColor">#FF1E2736</Color>
+            <Color x:Key="AppTouchpadZoneFillColor">#FF293548</Color>
+            <Color x:Key="AppTouchpadZoneStrokeColor">#FF52627A</Color>
+            <Color x:Key="AppTouchpadZoneLabelColor">#FFC2CFE1</Color>
+            <Color x:Key="AppTouchpadGridColor">#FF2C384B</Color>
+            <Color x:Key="AppTouchpadContactInactiveColor">#FF8896AA</Color>
+            <Color x:Key="AppTouchpadContactStrokeColor">#FFF5F8FF</Color>
+            <Color x:Key="AppKeycapFaceColor">#FF2A3444</Color>
+            <Color x:Key="AppKeycapLipColor">#FF151C26</Color>
+            <Color x:Key="AppKeycapBorderColor">#FF435268</Color>
+            <Color x:Key="AppKeycapPlaceholderFaceColor">#FF202836</Color>
+            <Color x:Key="AppKeycapPlaceholderLipColor">#FF141A24</Color>
+            <Color x:Key="AppKeycapPlaceholderBorderColor">#FF38465B</Color>
+            <Color x:Key="AppKeycapStatusPillBackgroundColor">#8C242E3F</Color>
+            <Color x:Key="AppKeycapStatusPillBorderColor">#FF38465B</Color>
+
+            <Color x:Key="SystemAccentColor">#FF5B9CE0</Color>
+            <Color x:Key="SystemAccentColorLight1">#FF6EA9E6</Color>
+            <Color x:Key="SystemAccentColorLight2">#FF8AC0F5</Color>
+            <Color x:Key="SystemAccentColorLight3">#FFB4D8F8</Color>
+            <Color x:Key="SystemAccentColorDark1">#FF4B8CD1</Color>
+            <Color x:Key="SystemAccentColorDark2">#FF3A75B5</Color>
+            <Color x:Key="SystemAccentColorDark3">#FF29588A</Color>
+            <Color x:Key="AppAccentTintSubtleColor">#1A5B9CE0</Color>
+            <Color x:Key="AppAccentTintColor">#2B5B9CE0</Color>
+            <Color x:Key="AppAccentTintStrongColor">#385B9CE0</Color>
+            <Color x:Key="AppAccentBorderSubtleColor">#485B9CE0</Color>
+            <Color x:Key="AppAccentBorderColor">#855B9CE0</Color>
+            <Color x:Key="AppAccentTextColor">#FFB4D8F8</Color>
+            <Color x:Key="AppTouchpadSelectedFillColor">#FF2A3E58</Color>
+            <Color x:Key="AppKeycapActiveFaceColor">#FF233850</Color>
+            <Color x:Key="AppKeycapActiveLipColor">#FF172638</Color>
+            <Color x:Key="AppKeycapActiveBorderColor">#FF5B9CE0</Color>
             <Color x:Key="PrimaryAccentDisabledBackgroundColor">#1CEBF5FF</Color>
             <Color x:Key="PrimaryAccentDisabledBorderColor">#2CEDF7FF</Color>
             <Color x:Key="PrimaryAccentDisabledForegroundColor">#88C2CFE1</Color>
+            <Color x:Key="AppTextOnAccentPrimaryColor">#FF0D1520</Color>
+            <Color x:Key="AppTextOnAccentSecondaryColor">#CC0D1520</Color>
+
+            <Color x:Key="SemanticSuccessColor">#FF56BA86</Color>
+            <Color x:Key="SemanticSuccessBackgroundColor">#1E56BA86</Color>
+            <Color x:Key="SemanticSuccessBorderColor">#4D56BA86</Color>
+            <Color x:Key="SemanticSuccessForegroundColor">#FF8AD4AE</Color>
+
+            <Color x:Key="SemanticWarningColor">#FFDFAB4D</Color>
+            <Color x:Key="SemanticWarningBackgroundColor">#1EDFBA5A</Color>
+            <Color x:Key="SemanticWarningBorderColor">#4DE5B852</Color>
+            <Color x:Key="SemanticWarningIconColor">#FFEBC16B</Color>
+            <Color x:Key="SemanticWarningForegroundColor">#FFF2E6D2</Color>
+
+            <Color x:Key="SemanticDangerColor">#FFE27079</Color>
+            <Color x:Key="SemanticDangerBackgroundColor">#1EE27079</Color>
+            <Color x:Key="SemanticDangerBorderColor">#4DE27079</Color>
+            <Color x:Key="SemanticDangerForegroundColor">#FFF5A8AE</Color>
+
+            <Color x:Key="PerfModeBatteryAccentColor">#FF4CB5AD</Color>
+            <Color x:Key="PerfModeBatteryBackgroundColor">#1E4CB5AD</Color>
+            <Color x:Key="PerfModeBatteryBorderColor">#664CB5AD</Color>
+            <Color x:Key="PerfModeBatteryForegroundColor">#FF9ADAD5</Color>
+
+            <Color x:Key="PerfModeSilentAccentColor">#FF63A1E6</Color>
+            <Color x:Key="PerfModeSilentBackgroundColor">#1E63A1E6</Color>
+            <Color x:Key="PerfModeSilentBorderColor">#6663A1E6</Color>
+            <Color x:Key="PerfModeSilentForegroundColor">#FFB3D4F8</Color>
+
+            <Color x:Key="PerfModeSmartAccentColor">#FF57BC82</Color>
+            <Color x:Key="PerfModeSmartBackgroundColor">#1E57BC82</Color>
+            <Color x:Key="PerfModeSmartBorderColor">#6657BC82</Color>
+            <Color x:Key="PerfModeSmartForegroundColor">#FFA0DFBA</Color>
+
+            <Color x:Key="PerfModeExtremeAccentColor">#FFE89B34</Color>
+            <Color x:Key="PerfModeExtremeBackgroundColor">#1EE89B34</Color>
+            <Color x:Key="PerfModeExtremeBorderColor">#66E89B34</Color>
+            <Color x:Key="PerfModeExtremeForegroundColor">#FFF5CA87</Color>
+
+            <SolidColorBrush x:Key="CardBackgroundFillColorSecondaryBrush" Color="{StaticResource AppSubtleBackgroundColor}" />
+            <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="{StaticResource SystemAccentColor}" />
+            <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="{StaticResource SystemAccentColorLight1}" />
+            <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="{StaticResource SystemAccentColorDark1}" />
+            <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="{StaticResource SystemAccentColorLight2}" />
+            <SolidColorBrush x:Key="AccentTextFillColorSecondaryBrush" Color="{StaticResource SystemAccentColorLight3}" />
+            <SolidColorBrush x:Key="AccentTextFillColorTertiaryBrush" Color="{StaticResource SystemAccentColorLight1}" />
+            <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="{StaticResource AppTextOnAccentPrimaryColor}" />
+            <SolidColorBrush x:Key="TextOnAccentFillColorSecondaryBrush" Color="{StaticResource AppTextOnAccentSecondaryColor}" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
+    <!-- Neutral Surface & Control Brushes -->
     <SolidColorBrush x:Key="ApplicationPageBackgroundThemeBrush" Color="{ThemeResource AppBackgroundColor}" />
     <SolidColorBrush x:Key="LayerFillColorDefaultBrush" Color="{ThemeResource AppBackgroundColor}" />
     <SolidColorBrush x:Key="LayerFillColorAltBrush" Color="{ThemeResource AppSubtleBackgroundColor}" />
@@ -217,33 +461,38 @@
     <SolidColorBrush x:Key="NavigationViewButtonBackgroundPressed" Color="{ThemeResource AppSubtleBackgroundPressedColor}" />
     <SolidColorBrush x:Key="NavigationViewButtonForegroundPointerOver" Color="{ThemeResource AppTextPrimaryColor}" />
 
-    <SolidColorBrush x:Key="ShellAccentSoftBrush" Color="{ThemeResource ShellAccentSoftColor}" />
-    <SolidColorBrush x:Key="ShellInfoSoftBrush" Color="{ThemeResource ShellInfoSoftColor}" />
-    <SolidColorBrush x:Key="WarningBannerBackgroundBrush" Color="{ThemeResource WarningBannerBackgroundColor}" />
-    <SolidColorBrush x:Key="WarningBannerBorderBrush" Color="{ThemeResource WarningBannerBorderColor}" />
-    <SolidColorBrush x:Key="WarningBannerIconBrush" Color="{ThemeResource WarningBannerIconColor}" />
-    <SolidColorBrush x:Key="WarningBannerForegroundBrush" Color="{ThemeResource WarningBannerForegroundColor}" />
-    <SolidColorBrush x:Key="NfcStatusReadyBackgroundBrush" Color="{ThemeResource NfcStatusReadyBackgroundColor}" />
-    <SolidColorBrush x:Key="NfcStatusReadyBorderBrush" Color="{ThemeResource NfcStatusReadyBorderColor}" />
-    <SolidColorBrush x:Key="NfcStatusReadyForegroundBrush" Color="{ThemeResource NfcStatusReadyForegroundColor}" />
-    <SolidColorBrush x:Key="NfcStatusBusyBackgroundBrush" Color="{ThemeResource NfcStatusBusyBackgroundColor}" />
-    <SolidColorBrush x:Key="NfcStatusBusyBorderBrush" Color="{ThemeResource NfcStatusBusyBorderColor}" />
-    <SolidColorBrush x:Key="NfcStatusBusyForegroundBrush" Color="{ThemeResource NfcStatusBusyForegroundColor}" />
-    <SolidColorBrush x:Key="NfcStatusErrorBackgroundBrush" Color="{ThemeResource NfcStatusErrorBackgroundColor}" />
-    <SolidColorBrush x:Key="NfcStatusErrorBorderBrush" Color="{ThemeResource NfcStatusErrorBorderColor}" />
-    <SolidColorBrush x:Key="NfcStatusErrorForegroundBrush" Color="{ThemeResource NfcStatusErrorForegroundColor}" />
-    <SolidColorBrush x:Key="ListIconBackgroundBrush" Color="{ThemeResource ListIconBackgroundColor}" />
-    <SolidColorBrush x:Key="ListIconForegroundBrush" Color="{ThemeResource ListIconForegroundColor}" />
-    <SolidColorBrush x:Key="AppPickerSelectedBackgroundBrush" Color="{ThemeResource SystemAccentColor}" Opacity="0.17" />
-    <SolidColorBrush x:Key="AppPickerSelectedBorderBrush" Color="{ThemeResource SystemAccentColor}" Opacity="0.48" />
-    <SolidColorBrush x:Key="AppPickerSelectedBackgroundPointerOverBrush" Color="{ThemeResource SystemAccentColor}" Opacity="0.22" />
-    <SolidColorBrush x:Key="AppPickerSelectedBorderPointerOverBrush" Color="{ThemeResource SystemAccentColor}" Opacity="0.62" />
-    <SolidColorBrush x:Key="ActionPickerSelectedBackgroundBrush" Color="{ThemeResource SystemAccentColor}" Opacity="0.09" />
-    <SolidColorBrush x:Key="ActionPickerSelectedBorderBrush" Color="{ThemeResource SystemAccentColor}" Opacity="0.34" />
-    <SolidColorBrush x:Key="ActionPickerSelectedBackgroundPointerOverBrush" Color="{ThemeResource SystemAccentColor}" Opacity="0.12" />
-    <SolidColorBrush x:Key="ActionPickerSelectedBorderPointerOverBrush" Color="{ThemeResource SystemAccentColor}" Opacity="0.42" />
-    <SolidColorBrush x:Key="ActionPickerPressedOverlayBrush" Color="{ThemeResource SystemAccentColor}" Opacity="0.12" />
+    <!-- Unified Primary Accent Soft & Selection Brushes -->
+    <SolidColorBrush x:Key="AppAccentTintSubtleBrush" Color="{ThemeResource AppAccentTintSubtleColor}" />
+    <SolidColorBrush x:Key="AppAccentTintBrush" Color="{ThemeResource AppAccentTintColor}" />
+    <SolidColorBrush x:Key="AppAccentTintStrongBrush" Color="{ThemeResource AppAccentTintStrongColor}" />
+    <SolidColorBrush x:Key="AppAccentBorderSubtleBrush" Color="{ThemeResource AppAccentBorderSubtleColor}" />
+    <SolidColorBrush x:Key="AppAccentBorderBrush" Color="{ThemeResource AppAccentBorderColor}" />
+    <SolidColorBrush x:Key="AppAccentTextBrush" Color="{ThemeResource AppAccentTextColor}" />
+    <SolidColorBrush x:Key="ShellInfoSoftBrush" Color="{ThemeResource AppAccentTintColor}" />
+    <SolidColorBrush x:Key="ListIconBackgroundBrush" Color="{ThemeResource AppAccentTintColor}" />
+    <SolidColorBrush x:Key="ListIconForegroundBrush" Color="{ThemeResource AppAccentTextColor}" />
+    <SolidColorBrush x:Key="ActionPickerSelectedBackgroundBrush" Color="{ThemeResource AppAccentTintSubtleColor}" />
+    <SolidColorBrush x:Key="ActionPickerSelectedBorderBrush" Color="{ThemeResource AppAccentBorderSubtleColor}" />
+    <SolidColorBrush x:Key="ActionPickerSelectedBackgroundPointerOverBrush" Color="{ThemeResource AppAccentTintColor}" />
+    <SolidColorBrush x:Key="ActionPickerSelectedBorderPointerOverBrush" Color="{ThemeResource AppAccentBorderColor}" />
+    <SolidColorBrush x:Key="ActionPickerPressedOverlayBrush" Color="{ThemeResource AppAccentTintStrongColor}" />
 
+    <!-- Unified Semantic Status Brushes (Success / Warning / Danger) -->
+    <SolidColorBrush x:Key="SemanticSuccessBackgroundBrush" Color="{ThemeResource SemanticSuccessBackgroundColor}" />
+    <SolidColorBrush x:Key="SemanticSuccessBorderBrush" Color="{ThemeResource SemanticSuccessBorderColor}" />
+    <SolidColorBrush x:Key="SemanticSuccessForegroundBrush" Color="{ThemeResource SemanticSuccessForegroundColor}" />
+
+    <SolidColorBrush x:Key="WarningBannerBackgroundBrush" Color="{ThemeResource SemanticWarningBackgroundColor}" />
+    <SolidColorBrush x:Key="WarningBannerBorderBrush" Color="{ThemeResource SemanticWarningBorderColor}" />
+    <SolidColorBrush x:Key="WarningBannerIconBrush" Color="{ThemeResource SemanticWarningIconColor}" />
+    <SolidColorBrush x:Key="WarningBannerForegroundBrush" Color="{ThemeResource SemanticWarningForegroundColor}" />
+    <SolidColorBrush x:Key="SemanticWarningForegroundBrush" Color="{ThemeResource SemanticWarningIconColor}" />
+
+    <SolidColorBrush x:Key="SemanticDangerBackgroundBrush" Color="{ThemeResource SemanticDangerBackgroundColor}" />
+    <SolidColorBrush x:Key="SemanticDangerBorderBrush" Color="{ThemeResource SemanticDangerBorderColor}" />
+    <SolidColorBrush x:Key="SemanticDangerForegroundBrush" Color="{ThemeResource SemanticDangerForegroundColor}" />
+
+    <!-- Button & GridView Control Brushes -->
     <SolidColorBrush x:Key="ButtonBackground" Color="{ThemeResource AppButtonBackgroundColor}" />
     <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="{ThemeResource AppButtonBackgroundPointerOverColor}" />
     <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="{ThemeResource AppButtonBackgroundPressedColor}" />
@@ -414,9 +663,9 @@
     </Style>
 
     <Style x:Key="DangerButtonStyle" TargetType="Button" BasedOn="{StaticResource AccentTextButtonStyle}">
-        <Setter Property="Background" Value="{ThemeResource DangerButtonBackgroundColor}" />
-        <Setter Property="BorderBrush" Value="{ThemeResource DangerButtonBorderColor}" />
-        <Setter Property="Foreground" Value="{ThemeResource DangerButtonForegroundColor}" />
+        <Setter Property="Background" Value="{ThemeResource SemanticDangerBackgroundBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource SemanticDangerBorderBrush}" />
+        <Setter Property="Foreground" Value="{ThemeResource SemanticDangerForegroundBrush}" />
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
 

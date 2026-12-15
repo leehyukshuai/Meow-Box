@@ -94,7 +94,7 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <Border Width="36" Height="36" VerticalAlignment="Center" Background="{ThemeResource ShellInfoSoftBrush}" CornerRadius="9">
-                            <FontIcon x:Name="ActionIcon" FontFamily="Segoe Fluent Icons" FontSize="16" />
+                            <FontIcon x:Name="ActionIcon" FontFamily="Segoe Fluent Icons" FontSize="16" Foreground="{ThemeResource AppAccentTextBrush}" />
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                             <TextBlock x:Name="ActionName" Style="{StaticResource CardTitleTextBlockStyle}" TextWrapping="Wrap" />
@@ -139,8 +139,8 @@
                                     <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="{ThemeResource SystemAccentColorLight1}" />
                                     <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="{ThemeResource SystemAccentColorDark1}" />
                                     <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="{ThemeResource PrimaryAccentDisabledBorderColor}" />
-                                    <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#FFFFFFFF" />
-                                    <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#E6FFFFFF" />
+                                    <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="{ThemeResource AppTextOnAccentPrimaryColor}" />
+                                    <SolidColorBrush x:Key="ButtonForegroundPressed" Color="{ThemeResource AppTextOnAccentSecondaryColor}" />
                                     <SolidColorBrush x:Key="ButtonForegroundDisabled" Color="{ThemeResource PrimaryAccentDisabledForegroundColor}" />
                                 </Button.Resources>
                             </Button>
@@ -214,7 +214,7 @@
                             <TextBlock
                                 x:Name="Validation"
                                 TextWrapping="Wrap"
-                                Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                Foreground="{ThemeResource SemanticDangerForegroundBrush}"
                                 Visibility="Collapsed" />
                         </StackPanel>
                     </ContentControl>

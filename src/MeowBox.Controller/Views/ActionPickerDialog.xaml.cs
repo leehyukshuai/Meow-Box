@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using MeowBox.Controller.Services;
 using MeowBox.Core.Models;
 using MeowBox.Core.Services;
 using Windows.System;
@@ -299,23 +300,18 @@ public sealed partial class ActionPickerDialog : ContentDialog
             matched.Add(action);
         }
 
-        var isLight = RequestedTheme == ElementTheme.Light ||
-                      (RequestedTheme == ElementTheme.Default && App.ThemeService.GetResolvedTheme() == ElementTheme.Light);
+        var theme = RequestedTheme != ElementTheme.Default
+            ? RequestedTheme
+            : App.ThemeService.GetResolvedTheme();
         var currentBadgeText = ResourceStringService.GetString("ActionPicker.CurrentBadge", "Current");
-        var defaultCardBg = new SolidColorBrush(isLight
-            ? Microsoft.UI.ColorHelper.FromArgb(255, 246, 242, 232)
-            : Microsoft.UI.ColorHelper.FromArgb(255, 36, 46, 63));
-        var defaultCardBorder = new SolidColorBrush(isLight
-            ? Microsoft.UI.ColorHelper.FromArgb(255, 227, 220, 203)
-            : Microsoft.UI.ColorHelper.FromArgb(255, 50, 65, 86));
-        var currentCardBg = new SolidColorBrush(isLight
-            ? Microsoft.UI.ColorHelper.FromArgb(255, 241, 236, 224)
-            : Microsoft.UI.ColorHelper.FromArgb(255, 30, 48, 68));
-        var currentCardBorder = ResolveBrush("ActionPickerSelectedBorderBrush") ?? defaultCardBorder;
-        var defaultIconBg = ResolveBrush("ShellInfoSoftBrush");
-        var currentIconBg = ResolveBrush("ListIconBackgroundBrush") ?? defaultIconBg;
-        var defaultIconFg = ResolveBrush("TextFillColorPrimaryBrush");
-        var currentIconFg = ResolveBrush("ListIconForegroundBrush") ?? defaultIconFg;
+        var defaultCardBg = ThemeResourceHelper.GetBrush(theme, "DialogItemSurfaceColor");
+        var defaultCardBorder = ThemeResourceHelper.GetBrush(theme, "DialogBorderColor");
+        var currentCardBg = ThemeResourceHelper.GetBrush(theme, "AppAccentTintSubtleColor");
+        var currentCardBorder = ThemeResourceHelper.GetBrush(theme, "AppAccentBorderColor");
+        var defaultIconBg = ThemeResourceHelper.GetBrush(theme, "AppAccentTintColor");
+        var currentIconBg = ThemeResourceHelper.GetBrush(theme, "SystemAccentColor");
+        var defaultIconFg = ThemeResourceHelper.GetBrush(theme, "AppAccentTextColor");
+        var currentIconFg = ThemeResourceHelper.GetBrush(theme, "AppTextOnAccentPrimaryColor");
 
         var groups = new List<ActionPickerGroup>();
         _visibleItems.Clear();
@@ -491,15 +487,6 @@ public sealed partial class ActionPickerDialog : ContentDialog
         }
 
         return ActionTag.System;
-    }
-
-    private static Brush? ResolveBrush(string resourceKey)
-    {
-        return Application.Current?.Resources is { } resources &&
-               resources.TryGetValue(resourceKey, out var value) &&
-               value is Brush brush
-            ? brush
-            : null;
     }
 
     private void ApplyDialogChromeStyles()

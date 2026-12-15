@@ -91,16 +91,16 @@
                                 VerticalAlignment="Stretch" />
                             <Border
                                 x:Name="HoverOverlay"
-                                Background="{StaticResource ActionPickerSelectedBackgroundBrush}"
-                                BorderBrush="{StaticResource ActionPickerSelectedBorderBrush}"
+                                Background="{ThemeResource ActionPickerSelectedBackgroundBrush}"
+                                BorderBrush="{ThemeResource ActionPickerSelectedBorderBrush}"
                                 BorderThickness="1"
                                 CornerRadius="8"
                                 IsHitTestVisible="False"
                                 Opacity="0" />
                             <Border
                                 x:Name="SelectedOverlay"
-                                Background="{StaticResource ActionPickerSelectedBackgroundBrush}"
-                                BorderBrush="{StaticResource ActionPickerSelectedBorderPointerOverBrush}"
+                                Background="{ThemeResource ActionPickerSelectedBackgroundBrush}"
+                                BorderBrush="{ThemeResource ActionPickerSelectedBorderPointerOverBrush}"
                                 BorderThickness="1.5"
                                 CornerRadius="8"
                                 IsHitTestVisible="False"
@@ -118,8 +118,8 @@
                                 Opacity="0" />
                             <Border
                                 x:Name="PressedOverlay"
-                                Background="{StaticResource ActionPickerPressedOverlayBrush}"
-                                BorderBrush="{StaticResource ActionPickerSelectedBorderPointerOverBrush}"
+                                Background="{ThemeResource ActionPickerPressedOverlayBrush}"
+                                BorderBrush="{ThemeResource ActionPickerSelectedBorderPointerOverBrush}"
                                 BorderThickness="1"
                                 CornerRadius="8"
                                 IsHitTestVisible="False"
@@ -308,15 +308,15 @@
                                         <Border
                                             Padding="7,1"
                                             VerticalAlignment="Center"
-                                            Background="{StaticResource ActionPickerSelectedBackgroundBrush}"
-                                            BorderBrush="{StaticResource ActionPickerSelectedBorderBrush}"
+                                            Background="{ThemeResource ActionPickerSelectedBackgroundBrush}"
+                                            BorderBrush="{ThemeResource ActionPickerSelectedBorderBrush}"
                                             BorderThickness="1"
                                             CornerRadius="8"
                                             Visibility="{Binding CurrentBadgeVisibility}">
                                             <TextBlock
                                                 FontSize="11"
                                                 FontWeight="SemiBold"
-                                                Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                                Foreground="{ThemeResource AppAccentTextBrush}"
                                                 Text="{Binding CurrentBadgeText}" />
                                         </Border>
                                     </StackPanel>

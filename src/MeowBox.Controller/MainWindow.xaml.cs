@@ -16,7 +16,6 @@ using MeowBox.Core.Services;
 using WinRT.Interop;
 using Windows.Foundation;
 using Windows.Graphics;
-using Windows.UI;
 
 namespace MeowBox.Controller;
 
@@ -280,19 +279,11 @@ public sealed partial class MainWindow : Window
 
     private void UpdateNavSelectionVisuals(string activeKey)
     {
-        var isDark = RootGrid.ActualTheme == ElementTheme.Dark;
-        var activeBg = new SolidColorBrush(isDark
-            ? Color.FromArgb(36, 152, 206, 255)
-            : Color.FromArgb(230, 249, 246, 238));
-        var activeBorder = new SolidColorBrush(isDark
-            ? Color.FromArgb(46, 224, 242, 255)
-            : Color.FromArgb(255, 227, 220, 203));
-        var activeFg = new SolidColorBrush(isDark
-            ? Color.FromArgb(255, 245, 248, 255)
-            : Color.FromArgb(255, 38, 32, 25));
-        var inactiveFg = new SolidColorBrush(isDark
-            ? Color.FromArgb(204, 194, 207, 225)
-            : Color.FromArgb(255, 102, 91, 77));
+        var theme = ThemeResourceHelper.ResolveTheme(RootGrid);
+        var activeBg = ThemeResourceHelper.GetBrush(theme, "AppAccentTintSubtleColor");
+        var activeBorder = ThemeResourceHelper.GetBrush(theme, "AppAccentBorderSubtleColor");
+        var activeFg = ThemeResourceHelper.GetBrush(theme, "AppTextPrimaryColor");
+        var inactiveFg = ThemeResourceHelper.GetBrush(theme, "AppTextSecondaryColor");
         var transparent = new SolidColorBrush(Colors.Transparent);
 
         foreach (var (key, item) in _navItems)
@@ -317,13 +308,16 @@ public sealed partial class MainWindow : Window
 
     private void ApplyTitleBarTheme(ElementTheme theme)
     {
-        var isDark = theme == ElementTheme.Dark;
+        var resolvedTheme = theme == ElementTheme.Default ? ThemeResourceHelper.ResolveTheme(RootGrid) : theme;
+        var isDark = resolvedTheme == ElementTheme.Dark;
+        var baseBg = ThemeResourceHelper.GetColor(resolvedTheme, "AppBackgroundColor");
+        var colorRef = ((uint)baseBg.B << 16) | ((uint)baseBg.G << 8) | baseBg.R;
         // Match the HWND erase color to the XAML surface before DWM presents its first frame (COLORREF).
-        _ = SetWindowSubclass(_windowHandle, BackgroundProc, 1, isDark ? 0x00221710u : 0x00FFFFFFu);
+        _ = SetWindowSubclass(_windowHandle, BackgroundProc, 1, colorRef);
 
         if (_micaSupported)
         {
-            RootGrid.Background = new SolidColorBrush(isDark ? Colors.Transparent : Color.FromArgb(176, 255, 255, 255));
+            RootGrid.Background = ThemeResourceHelper.GetBrush(resolvedTheme, "AppWindowMicaOverlayColor");
         }
         else
         {
@@ -331,6 +325,7 @@ public sealed partial class MainWindow : Window
         }
 
         UpdateNavSelectionVisuals(_currentNavKey);
+        UpdateServiceIndicator();
 
         if (_windowHandle != IntPtr.Zero && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
         {
@@ -352,34 +347,18 @@ public sealed partial class MainWindow : Window
         var titleBar = _appWindow.TitleBar;
         titleBar.ButtonBackgroundColor = Colors.Transparent;
         titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
-
-        if (isDark)
-        {
-            titleBar.ButtonForegroundColor = Color.FromArgb(255, 243, 246, 250);
-            titleBar.ButtonHoverForegroundColor = Colors.White;
-            titleBar.ButtonHoverBackgroundColor = Color.FromArgb(24, 255, 255, 255);
-            titleBar.ButtonPressedForegroundColor = Color.FromArgb(255, 214, 220, 228);
-            titleBar.ButtonPressedBackgroundColor = Color.FromArgb(16, 255, 255, 255);
-            titleBar.ButtonInactiveForegroundColor = Color.FromArgb(255, 138, 146, 160);
-        }
-        else
-        {
-            titleBar.ButtonForegroundColor = Color.FromArgb(255, 38, 32, 25);
-            titleBar.ButtonHoverForegroundColor = Color.FromArgb(255, 30, 23, 15);
-            titleBar.ButtonHoverBackgroundColor = Color.FromArgb(24, 89, 63, 37);
-            titleBar.ButtonPressedForegroundColor = Color.FromArgb(255, 102, 91, 77);
-            titleBar.ButtonPressedBackgroundColor = Color.FromArgb(36, 89, 63, 37);
-            titleBar.ButtonInactiveForegroundColor = Color.FromArgb(255, 127, 115, 99);
-        }
+        titleBar.ButtonForegroundColor = ThemeResourceHelper.GetColor(resolvedTheme, "AppTitleBarButtonForegroundColor");
+        titleBar.ButtonHoverForegroundColor = ThemeResourceHelper.GetColor(resolvedTheme, "AppTitleBarButtonHoverForegroundColor");
+        titleBar.ButtonHoverBackgroundColor = ThemeResourceHelper.GetColor(resolvedTheme, "AppTitleBarButtonHoverBackgroundColor");
+        titleBar.ButtonPressedForegroundColor = ThemeResourceHelper.GetColor(resolvedTheme, "AppTitleBarButtonPressedForegroundColor");
+        titleBar.ButtonPressedBackgroundColor = ThemeResourceHelper.GetColor(resolvedTheme, "AppTitleBarButtonPressedBackgroundColor");
+        titleBar.ButtonInactiveForegroundColor = ThemeResourceHelper.GetColor(resolvedTheme, "AppTitleBarButtonInactiveForegroundColor");
     }
 
     private void UpdateFallbackRootBackground()
     {
-        if (Application.Current.Resources.TryGetValue("ApplicationPageBackgroundThemeBrush", out var brushObj) &&
-            brushObj is Brush brush)
-        {
-            RootGrid.Background = brush;
-        }
+        var theme = ThemeResourceHelper.ResolveTheme(RootGrid);
+        RootGrid.Background = ThemeResourceHelper.GetBrush(theme, "AppBackgroundColor");
     }
 
     private void OnTitleBarLayoutChanged(object sender, RoutedEventArgs e)
@@ -526,30 +505,18 @@ public sealed partial class MainWindow : Window
         ToolTipService.SetToolTip(ServiceStatusBadge, statusText);
         AutomationProperties.SetName(ServiceStatusBadge, statusText);
 
-        var glowColor = Controller.ServiceState switch
+        var theme = ThemeResourceHelper.ResolveTheme(RootGrid);
+        var semanticKey = Controller.ServiceState switch
         {
-            WorkerServiceState.Running => ColorHelper.FromArgb(96, 76, 196, 115),
-            WorkerServiceState.Starting or WorkerServiceState.Stopping => ColorHelper.FromArgb(96, 255, 192, 82),
-            _ => ColorHelper.FromArgb(96, 255, 111, 97)
+            WorkerServiceState.Running => "SemanticSuccessColor",
+            WorkerServiceState.Starting or WorkerServiceState.Stopping => "SemanticWarningColor",
+            _ => "SemanticDangerColor"
         };
+        var semanticColor = ThemeResourceHelper.GetColor(theme, semanticKey);
 
-        var haloColor = Controller.ServiceState switch
-        {
-            WorkerServiceState.Running => ColorHelper.FromArgb(255, 58, 128, 78),
-            WorkerServiceState.Starting or WorkerServiceState.Stopping => ColorHelper.FromArgb(255, 191, 132, 42),
-            _ => ColorHelper.FromArgb(255, 144, 54, 48)
-        };
-
-        var coreColor = Controller.ServiceState switch
-        {
-            WorkerServiceState.Running => ColorHelper.FromArgb(255, 118, 232, 145),
-            WorkerServiceState.Starting or WorkerServiceState.Stopping => ColorHelper.FromArgb(255, 255, 214, 120),
-            _ => ColorHelper.FromArgb(255, 255, 138, 124)
-        };
-
-        ServiceStatusGlow.Fill = new SolidColorBrush(glowColor);
-        ServiceStatusHalo.Fill = new SolidColorBrush(haloColor);
-        ServiceStatusCore.Fill = new SolidColorBrush(coreColor);
+        ServiceStatusGlow.Fill = new SolidColorBrush(ThemeResourceHelper.WithAlpha(semanticColor, 56));
+        ServiceStatusHalo.Fill = new SolidColorBrush(ThemeResourceHelper.WithAlpha(semanticColor, 144));
+        ServiceStatusCore.Fill = new SolidColorBrush(semanticColor);
     }
 
     private void UpdateServiceStoppedBannerVisibility()

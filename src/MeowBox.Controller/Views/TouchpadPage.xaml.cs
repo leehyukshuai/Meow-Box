@@ -24,8 +24,6 @@ public sealed partial class TouchpadPage : Page
     private const double CompactLayoutThresholdDip = 860d;
     private const double RegularListWidthDip = 300d;
     private const double CompactListWidthDip = 252d;
-    private const string TouchpadPawLightFill = "#665B4D";
-    private const string TouchpadPawDarkFill = "#C8D6E6";
     private double _displayPressure;
     private DateTimeOffset _lastDisplayPressureAt;
     private double _pressureDescriptionValue;
@@ -775,9 +773,7 @@ public sealed partial class TouchpadPage : Page
     private async void UpdateTouchpadPawSource()
     {
         var theme = App.ThemeService.GetResolvedTheme();
-        var fill = theme == ElementTheme.Light
-            ? TouchpadPawLightFill
-            : TouchpadPawDarkFill;
+        var fill = ThemeResourceHelper.GetHexColor(theme, "AppTouchpadPawTintColor");
 
         var source = await SvgAssetTintService.CreateTintedImageSourceAsync("cat-paw.svg", fill);
         if (App.ThemeService.GetResolvedTheme() == theme)
@@ -971,8 +967,8 @@ public sealed partial class TouchpadPage : Page
         {
             var haloBrush = new SolidColorBrush(Colors.Transparent);
             var circleBrush = new SolidColorBrush(Colors.Transparent);
-            var strokeBrush = new SolidColorBrush(Colors.White);
-            var labelBrush = new SolidColorBrush(Colors.White);
+            var strokeBrush = new SolidColorBrush(Colors.Transparent);
+            var labelBrush = new SolidColorBrush(Colors.Transparent);
 
             var halo = new Ellipse
             {
@@ -1124,39 +1120,24 @@ public sealed partial class TouchpadPage : Page
 
     private static TouchpadVisualizerPalette GetTouchpadPalette()
     {
-        return App.ThemeService.GetResolvedTheme() == ElementTheme.Light
-            ? new TouchpadVisualizerPalette(
-                PadFill: ColorHelper.FromArgb(255, 246, 242, 232),
-                OverlayFill: ColorHelper.FromArgb(255, 237, 231, 217),
-                OverlayStroke: ColorHelper.FromArgb(255, 177, 166, 143),
-                SelectedOverlayFill: ColorHelper.FromArgb(255, 228, 215, 190),
-                SelectedOverlayStroke: ColorHelper.FromArgb(255, 142, 105, 64),
-                SelectedOverlayLabel: ColorHelper.FromArgb(255, 89, 62, 32),
-                Grid: ColorHelper.FromArgb(255, 232, 225, 209),
-                OverlayLabel: ColorHelper.FromArgb(255, 89, 75, 56),
-                ContactInactive: ColorHelper.FromArgb(255, 120, 105, 85),
-                ContactStroke: ColorHelper.FromArgb(255, 249, 246, 238),
-                ContactLabel: Colors.White,
-                PressureLight: ColorHelper.FromArgb(255, 161, 96, 34),
-                PressureMedium: ColorHelper.FromArgb(255, 187, 77, 36),
-                PressureHigh: ColorHelper.FromArgb(255, 154, 39, 36),
-                ContactHaloAlpha: 42)
-            : new TouchpadVisualizerPalette(
-                PadFill: ColorHelper.FromArgb(255, 34, 39, 48),
-                OverlayFill: ColorHelper.FromArgb(255, 45, 53, 66),
-                OverlayStroke: ColorHelper.FromArgb(255, 88, 98, 116),
-                SelectedOverlayFill: ColorHelper.FromArgb(255, 36, 67, 97),
-                SelectedOverlayStroke: ColorHelper.FromArgb(255, 96, 184, 255),
-                SelectedOverlayLabel: ColorHelper.FromArgb(255, 200, 232, 255),
-                Grid: ColorHelper.FromArgb(255, 48, 55, 67),
-                OverlayLabel: ColorHelper.FromArgb(255, 192, 200, 214),
-                ContactInactive: ColorHelper.FromArgb(255, 132, 140, 156),
-                ContactStroke: Colors.White,
-                ContactLabel: Colors.White,
-                PressureLight: ColorHelper.FromArgb(255, 79, 170, 255),
-                PressureMedium: ColorHelper.FromArgb(255, 255, 156, 84),
-                PressureHigh: ColorHelper.FromArgb(255, 255, 96, 96),
-                ContactHaloAlpha: 52);
+        var theme = App.ThemeService.GetResolvedTheme();
+        var isLight = theme == ElementTheme.Light;
+        return new TouchpadVisualizerPalette(
+            PadFill: ThemeResourceHelper.GetColor(theme, "AppTouchpadPadFillColor"),
+            OverlayFill: ThemeResourceHelper.GetColor(theme, "AppTouchpadZoneFillColor"),
+            OverlayStroke: ThemeResourceHelper.GetColor(theme, "AppTouchpadZoneStrokeColor"),
+            SelectedOverlayFill: ThemeResourceHelper.GetColor(theme, "AppTouchpadSelectedFillColor"),
+            SelectedOverlayStroke: ThemeResourceHelper.GetColor(theme, "SystemAccentColor"),
+            SelectedOverlayLabel: ThemeResourceHelper.GetColor(theme, "AppAccentTextColor"),
+            Grid: ThemeResourceHelper.GetColor(theme, "AppTouchpadGridColor"),
+            OverlayLabel: ThemeResourceHelper.GetColor(theme, "AppTouchpadZoneLabelColor"),
+            ContactInactive: ThemeResourceHelper.GetColor(theme, "AppTouchpadContactInactiveColor"),
+            ContactStroke: ThemeResourceHelper.GetColor(theme, "AppTouchpadContactStrokeColor"),
+            ContactLabel: ThemeResourceHelper.GetColor(theme, "TextOnAccentFillColorPrimaryBrush"),
+            PressureLight: ThemeResourceHelper.GetColor(theme, "SystemAccentColor"),
+            PressureMedium: ThemeResourceHelper.GetColor(theme, "SemanticWarningColor"),
+            PressureHigh: ThemeResourceHelper.GetColor(theme, "SemanticDangerColor"),
+            ContactHaloAlpha: isLight ? (byte)42 : (byte)52);
     }
 
     private void UpdatePressureDescriptionText(double pressure)

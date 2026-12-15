@@ -6,7 +6,6 @@ using MeowBox.Core.Models;
 using MeowBox.Core.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 using static MeowBox.Core.Services.ResourceStringService;
 using ActionItem = MeowBox.Controller.Views.NfcActionPickerDialog.ActionItem;
 using Kind = MeowBox.Core.Models.NfcTagScenarioKind;
@@ -254,22 +253,23 @@ public sealed partial class NfcPage : Page
     {
         _currentTone = tone;
         _currentBadgeText = badgeText;
+        var theme = ThemeResourceHelper.ResolveTheme(this);
 
         var iconContainerKey = tone switch
         {
-            StatusTone.Warning => "WarningBannerBackgroundBrush",
-            StatusTone.Error => "NfcStatusErrorBackgroundBrush",
-            _ => "ShellInfoSoftBrush"
+            StatusTone.Warning => "SemanticWarningBackgroundColor",
+            StatusTone.Error => "SemanticDangerBackgroundColor",
+            _ => "AppAccentTintColor"
         };
         var iconForegroundKey = tone switch
         {
-            StatusTone.Warning => "WarningBannerIconBrush",
-            StatusTone.Error => "NfcStatusErrorForegroundBrush",
-            _ => "TextFillColorPrimaryBrush"
+            StatusTone.Warning => "SemanticWarningIconColor",
+            StatusTone.Error => "SemanticDangerForegroundColor",
+            _ => "AppAccentTextColor"
         };
 
-        CurrentIconContainer.Background = ResolveThemeBrush(iconContainerKey);
-        CurrentIcon.Foreground = ResolveThemeBrush(iconForegroundKey);
+        CurrentIconContainer.Background = ThemeResourceHelper.GetBrush(theme, iconContainerKey);
+        CurrentIcon.Foreground = ThemeResourceHelper.GetBrush(theme, iconForegroundKey);
 
         if (string.IsNullOrWhiteSpace(badgeText))
         {
@@ -279,22 +279,19 @@ public sealed partial class NfcPage : Page
 
         var (bgKey, borderKey, fgKey) = tone switch
         {
-            StatusTone.Ready => ("NfcStatusReadyBackgroundBrush", "NfcStatusReadyBorderBrush", "NfcStatusReadyForegroundBrush"),
-            StatusTone.Busy => ("NfcStatusBusyBackgroundBrush", "NfcStatusBusyBorderBrush", "NfcStatusBusyForegroundBrush"),
-            StatusTone.Warning => ("WarningBannerBackgroundBrush", "WarningBannerBorderBrush", "WarningBannerForegroundBrush"),
-            StatusTone.Error => ("NfcStatusErrorBackgroundBrush", "NfcStatusErrorBorderBrush", "NfcStatusErrorForegroundBrush"),
-            _ => ("LayerFillColorAltBrush", "DividerStrokeColorDefaultBrush", "TextFillColorSecondaryBrush")
+            StatusTone.Ready => ("SemanticSuccessBackgroundColor", "SemanticSuccessBorderColor", "SemanticSuccessForegroundColor"),
+            StatusTone.Busy => ("AppAccentTintColor", "AppAccentBorderColor", "AppAccentTextColor"),
+            StatusTone.Warning => ("SemanticWarningBackgroundColor", "SemanticWarningBorderColor", "SemanticWarningForegroundColor"),
+            StatusTone.Error => ("SemanticDangerBackgroundColor", "SemanticDangerBorderColor", "SemanticDangerForegroundColor"),
+            _ => ("AppSubtleBackgroundColor", "AppDividerColor", "AppTextSecondaryColor")
         };
 
-        CurrentStatusBadge.Background = ResolveThemeBrush(bgKey);
-        CurrentStatusBadge.BorderBrush = ResolveThemeBrush(borderKey);
-        CurrentStatusBadgeText.Foreground = ResolveThemeBrush(fgKey);
+        CurrentStatusBadge.Background = ThemeResourceHelper.GetBrush(theme, bgKey);
+        CurrentStatusBadge.BorderBrush = ThemeResourceHelper.GetBrush(theme, borderKey);
+        CurrentStatusBadgeText.Foreground = ThemeResourceHelper.GetBrush(theme, fgKey);
         CurrentStatusBadgeText.Text = badgeText;
         CurrentStatusBadge.Visibility = Visibility.Visible;
     }
-
-    private static Brush? ResolveThemeBrush(string key) =>
-        Application.Current.Resources.TryGetValue(key, out var value) ? value as Brush : null;
 
     private void Prefill(NfcDetectedScenario scenario, Kind kind)
     {

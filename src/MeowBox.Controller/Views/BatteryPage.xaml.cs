@@ -20,10 +20,7 @@ namespace MeowBox.Controller.Views;
 
 public sealed partial class BatteryPage : Page
 {
-    private static readonly Windows.UI.Color EnergySaverAccent = ColorHelper.FromArgb(255, 68, 178, 134);
     private const double CompactOverviewThresholdDip = 600d;
-    private const string PerformanceCatLightFill = "#665B4D";
-    private const string PerformanceCatDarkFill = "#D8E0EA";
     private const double PerformanceCatLightOpacity = 0.24;
     private const double PerformanceCatDarkOpacity = 0.42;
     private const int PowerStatusRefreshIntervalSeconds = 15;
@@ -399,34 +396,22 @@ public sealed partial class BatteryPage : Page
     {
         BatteryHealthValueTextBlock.Text = Controller.CurrentBatteryHealthLabel;
         BatteryHealthStatusTextBlock.Text = Controller.CurrentBatteryHealthStatusLabel;
+        BatteryHealthValueTextBlock.ClearValue(TextBlock.ForegroundProperty);
 
         if (Controller.CurrentBatteryHealthPercent < 0)
         {
-            BatteryHealthValueTextBlock.ClearValue(TextBlock.ForegroundProperty);
             BatteryHealthStatusTextBlock.ClearValue(TextBlock.ForegroundProperty);
             return;
         }
 
-        var brush = new SolidColorBrush(GetBatteryHealthColor(Controller.CurrentBatteryHealthPercent));
-        BatteryHealthValueTextBlock.Foreground = brush;
-        BatteryHealthStatusTextBlock.Foreground = brush;
-    }
-
-    private Windows.UI.Color GetBatteryHealthColor(int percent)
-    {
-        var dark = ActualTheme == ElementTheme.Dark;
-        return percent switch
+        var theme = ThemeResourceHelper.ResolveTheme(this);
+        var semanticKey = Controller.CurrentBatteryHealthPercent switch
         {
-            >= 80 => dark
-                ? ColorHelper.FromArgb(255, 92, 214, 139)
-                : ColorHelper.FromArgb(255, 36, 128, 74),
-            >= 60 => dark
-                ? ColorHelper.FromArgb(255, 242, 192, 90)
-                : ColorHelper.FromArgb(255, 156, 104, 24),
-            _ => dark
-                ? ColorHelper.FromArgb(255, 255, 125, 125)
-                : ColorHelper.FromArgb(255, 180, 52, 52)
+            >= 80 => "SemanticSuccessForegroundColor",
+            >= 60 => "SemanticWarningIconColor",
+            _ => "SemanticDangerForegroundColor"
         };
+        BatteryHealthStatusTextBlock.Foreground = ThemeResourceHelper.GetBrush(theme, semanticKey);
     }
 
     private async Task InitializeBatteryControlsAsync(CancellationToken cancellationToken)
@@ -607,8 +592,8 @@ public sealed partial class BatteryPage : Page
 
     private void SyncPerformanceCycleStripUi(bool animateChanges)
     {
-        ApplySegmentedPillVisualState(CycleAcPill, Controller.EditingAcCycle, !Controller.BatteryControlBusy, SegmentedPillAccent);
-        ApplySegmentedPillVisualState(CycleDcPill, !Controller.EditingAcCycle, !Controller.BatteryControlBusy, SegmentedPillAccent);
+        ApplySegmentedPillVisualState(CycleAcPill, Controller.EditingAcCycle, !Controller.BatteryControlBusy);
+        ApplySegmentedPillVisualState(CycleDcPill, !Controller.EditingAcCycle, !Controller.BatteryControlBusy);
 
         var items = Controller.PerformanceCycleModeItems;
         var count = items.Count;
@@ -617,7 +602,8 @@ public sealed partial class BatteryPage : Page
             return;
         }
 
-        var dark = ActualTheme == ElementTheme.Dark;
+        var theme = ThemeResourceHelper.ResolveTheme(this);
+        var dark = theme == ElementTheme.Dark;
         EnsureCycleCardsCreated(items);
 
         var firstIncludedIndex = -1;
@@ -630,9 +616,7 @@ public sealed partial class BatteryPage : Page
             }
         }
 
-        var arrowBrush = new SolidColorBrush(dark
-            ? ColorHelper.FromArgb(165, 195, 202, 213)
-            : ColorHelper.FromArgb(165, 102, 91, 77));
+        var arrowBrush = ThemeResourceHelper.GetBrush(theme, "AppCycleConnectorColor");
         for (var i = 0; i < _cycleConnectorIcons.Count; i++)
         {
             _cycleConnectorIcons[i].Foreground = arrowBrush;
@@ -828,10 +812,11 @@ public sealed partial class BatteryPage : Page
         bool dark,
         bool animate)
     {
-        var primary = dark ? ColorHelper.FromArgb(255, 245, 248, 255) : ColorHelper.FromArgb(255, 38, 32, 25);
-        var secondary = dark ? ColorHelper.FromArgb(255, 194, 207, 225) : ColorHelper.FromArgb(255, 102, 91, 77);
-        var targetBg = dark ? ColorHelper.FromArgb(98, 52, 70, 90) : ColorHelper.FromArgb(255, 241, 236, 224);
-        var targetBorder = dark ? ColorHelper.FromArgb(55, 240, 247, 255) : ColorHelper.FromArgb(255, 216, 208, 190);
+        var theme = dark ? ElementTheme.Dark : ElementTheme.Light;
+        var primary = ThemeResourceHelper.GetColor(theme, "AppTextPrimaryColor");
+        var secondary = ThemeResourceHelper.GetColor(theme, "AppTextSecondaryColor");
+        var targetBg = ThemeResourceHelper.GetColor(theme, "AppCycleCardBackgroundColor");
+        var targetBorder = ThemeResourceHelper.GetColor(theme, "AppCycleCardBorderColor");
         var targetOpacity = item.IsIncluded ? 1.0 : 0.78;
         var targetLabelColor = item.IsIncluded ? primary : secondary;
 
@@ -854,7 +839,7 @@ public sealed partial class BatteryPage : Page
         slot.ModeLabel.Text = item.Label;
         slot.ModeLabel.FontWeight = item.IsIncluded ? FontWeights.SemiBold : FontWeights.Normal;
         slot.DefaultBadgeText.Text = ResourceStringService.GetString("Battery.Cycle.DefaultBadge", "Default");
-        slot.BadgeBgBrush.Color = dark ? ColorHelper.FromArgb(36, 245, 248, 255) : ColorHelper.FromArgb(24, 38, 32, 25);
+        slot.BadgeBgBrush.Color = ThemeResourceHelper.GetColor(theme, "AppCycleDefaultBadgeBackgroundColor");
         slot.BadgeFgBrush.Color = primary;
         slot.MoveButtonFgBrush.Color = secondary;
 
@@ -1156,14 +1141,6 @@ public sealed partial class BatteryPage : Page
         };
     }
 
-    private static Windows.UI.Color BlendColor(Windows.UI.Color baseColor, Windows.UI.Color targetColor, double amount)
-    {
-        var r = (byte)Math.Clamp((int)Math.Round(baseColor.R + ((targetColor.R - baseColor.R) * amount)), 0, 255);
-        var g = (byte)Math.Clamp((int)Math.Round(baseColor.G + ((targetColor.G - baseColor.G) * amount)), 0, 255);
-        var b = (byte)Math.Clamp((int)Math.Round(baseColor.B + ((targetColor.B - baseColor.B) * amount)), 0, 255);
-        return ColorHelper.FromArgb(255, r, g, b);
-    }
-
     private void SyncPerformanceModeSelectionUi(string modeKey)
     {
         var normalized = BatteryControlCatalog.NormalizeSelectedPerformanceModeKey(modeKey);
@@ -1222,10 +1199,8 @@ public sealed partial class BatteryPage : Page
 
     private async void UpdatePerformanceCatArtSources()
     {
-        var theme = ActualTheme;
-        var fillColor = theme == ElementTheme.Light
-            ? PerformanceCatLightFill
-            : PerformanceCatDarkFill;
+        var theme = ThemeResourceHelper.ResolveTheme(this);
+        var fillColor = ThemeResourceHelper.GetHexColor(theme, "AppCatArtTintColor");
         var opacity = theme == ElementTheme.Light
             ? PerformanceCatLightOpacity
             : PerformanceCatDarkOpacity;
@@ -1240,7 +1215,7 @@ public sealed partial class BatteryPage : Page
         var extremeSource = await SvgAssetTintService.CreateTintedImageSourceAsync("cat-run.svg", fillColor);
         var batterySource = await SvgAssetTintService.CreateTintedImageSourceAsync("cat-sleep.svg", fillColor);
 
-        if (!_isActive || ActualTheme != theme)
+        if (!_isActive || ThemeResourceHelper.ResolveTheme(this) != theme)
         {
             return;
         }
@@ -1253,26 +1228,16 @@ public sealed partial class BatteryPage : Page
 
     private void SyncBatterySaverThresholdPillsUi(int thresholdPercent, bool enabled)
     {
-        var neverAccent = ActualTheme == ElementTheme.Dark
-            ? ColorHelper.FromArgb(255, 92, 146, 220)
-            : ColorHelper.FromArgb(255, 147, 91, 50);
         foreach (var button in _batterySaverPillButtons)
         {
             var value = ParseIntTag(button.Tag, BatteryControlCatalog.AutoSwitchNeverThreshold);
             var selected = value == thresholdPercent;
             button.IsEnabled = enabled;
-            var pillAccent = value == BatteryControlCatalog.AutoSwitchNeverThreshold
-                ? neverAccent
-                : EnergySaverAccent;
-            ApplySegmentedPillVisualState(button, selected, enabled, pillAccent);
+            ApplySegmentedPillVisualState(button, selected, enabled);
         }
 
         BatterySaverSegmentedTrack.Opacity = enabled ? 1.0 : 0.65;
     }
-
-    private Windows.UI.Color SegmentedPillAccent => ActualTheme == ElementTheme.Dark
-        ? ColorHelper.FromArgb(255, 72, 148, 232)
-        : ColorHelper.FromArgb(255, 147, 91, 50);
 
     private void SyncChargeLimitPillsUi(int chargeLimitPercent, bool enabled)
     {
@@ -1289,7 +1254,7 @@ public sealed partial class BatteryPage : Page
             }
 
             button.IsEnabled = enabled;
-            ApplySegmentedPillVisualState(button, selected, enabled, SegmentedPillAccent);
+            ApplySegmentedPillVisualState(button, selected, enabled);
         }
 
         if (!matchedPreset)
@@ -1305,26 +1270,22 @@ public sealed partial class BatteryPage : Page
         ChargeLimitSegmentedTrack.Opacity = enabled ? 1.0 : 0.65;
     }
 
-    private void ApplySegmentedPillVisualState(Button button, bool selected, bool enabled, Windows.UI.Color accentColor)
+    private void ApplySegmentedPillVisualState(Button button, bool selected, bool enabled)
     {
-        var dark = ActualTheme == ElementTheme.Dark;
+        var theme = ThemeResourceHelper.ResolveTheme(this);
 
         if (selected)
         {
-            button.Background = new SolidColorBrush(ColorHelper.FromArgb(dark ? (byte)54 : (byte)30, accentColor.R, accentColor.G, accentColor.B));
-            button.BorderBrush = new SolidColorBrush(ColorHelper.FromArgb(dark ? (byte)175 : (byte)145, accentColor.R, accentColor.G, accentColor.B));
-            button.Foreground = new SolidColorBrush(dark
-                ? BlendColor(accentColor, Colors.White, 0.55)
-                : BlendColor(accentColor, Colors.Black, 0.36));
+            button.Background = ThemeResourceHelper.GetBrush(theme, "AppAccentTintColor");
+            button.BorderBrush = ThemeResourceHelper.GetBrush(theme, "AppAccentBorderColor");
+            button.Foreground = ThemeResourceHelper.GetBrush(theme, "AppAccentTextColor");
             button.FontWeight = FontWeights.SemiBold;
         }
         else
         {
             button.Background = new SolidColorBrush(Colors.Transparent);
             button.BorderBrush = new SolidColorBrush(Colors.Transparent);
-            button.Foreground = new SolidColorBrush(dark
-                ? ColorHelper.FromArgb(215, 204, 212, 224)
-                : ColorHelper.FromArgb(220, 102, 91, 77));
+            button.Foreground = ThemeResourceHelper.GetBrush(theme, "AppTextSecondaryColor");
             button.FontWeight = FontWeights.Normal;
         }
 
@@ -1374,14 +1335,15 @@ public sealed partial class BatteryPage : Page
     private static object CreatePerformanceModeButtonContent(string label, string glyph)
     {
         var content = new Grid { ColumnSpacing = 0 };
-        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3) });
+        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(6) });
         content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
         var indicator = new Border
         {
+            Width = 3,
             Background = new SolidColorBrush(Colors.Transparent),
-            CornerRadius = new CornerRadius(8, 0, 0, 8),
-            Margin = new Thickness(0)
+            CornerRadius = new CornerRadius(1.5),
+            Margin = new Thickness(3, 7, 0, 7)
         };
         content.Children.Add(indicator);
 
@@ -1389,7 +1351,7 @@ public sealed partial class BatteryPage : Page
         {
             Orientation = Orientation.Horizontal,
             Spacing = 8,
-            Margin = new Thickness(8, 8, 12, 8)
+            Margin = new Thickness(6, 8, 12, 8)
         };
         Grid.SetColumn(body, 1);
         body.Children.Add(new FontIcon
@@ -1412,14 +1374,15 @@ public sealed partial class BatteryPage : Page
     private void ApplyPerformanceModeButtonSelectionState(Button button, bool selected)
     {
         var enabled = button.IsEnabled;
-        var dark = ActualTheme == ElementTheme.Dark;
-        var accentColor = GetPerformanceModeAccentColor(button.Tag as string);
+        var theme = ThemeResourceHelper.ResolveTheme(this);
+        var modePrefix = GetPerformanceModeTokenPrefix(button.Tag as string);
+        var active = selected && enabled;
 
         button.BorderThickness = new Thickness(1);
-        if (selected && enabled)
+        if (active)
         {
-            button.BorderBrush = new SolidColorBrush(accentColor);
-            button.Background = new SolidColorBrush(ModeBackground(accentColor, dark));
+            button.BorderBrush = ThemeResourceHelper.GetBrush(theme, modePrefix + "BorderColor");
+            button.Background = ThemeResourceHelper.GetBrush(theme, modePrefix + "BackgroundColor");
         }
         else
         {
@@ -1436,19 +1399,18 @@ public sealed partial class BatteryPage : Page
 
         if (content.Children[0] is Border indicator)
         {
-            indicator.Background = selected && enabled
-                ? new SolidColorBrush(accentColor)
+            indicator.Background = active
+                ? ThemeResourceHelper.GetBrush(theme, modePrefix + "AccentColor")
                 : new SolidColorBrush(Colors.Transparent);
         }
 
         if (content.Children[1] is StackPanel body)
         {
-            var normalBrush = new SolidColorBrush(dark
-                ? ColorHelper.FromArgb(255, 243, 246, 250)
-                : ColorHelper.FromArgb(255, 38, 32, 25));
-            var disabledBrush = new SolidColorBrush(dark
-                ? ColorHelper.FromArgb(140, 195, 202, 213)
-                : ColorHelper.FromArgb(140, 102, 91, 77));
+            var neutralPrimaryBrush = ThemeResourceHelper.GetBrush(theme, "AppTextPrimaryColor");
+            var neutralSecondaryBrush = ThemeResourceHelper.GetBrush(theme, "AppTextSecondaryColor");
+            var disabledBrush = ThemeResourceHelper.GetBrush(theme, "AppTextDisabledColor");
+            var activeAccentBrush = ThemeResourceHelper.GetBrush(theme, modePrefix + "AccentColor");
+            var activeTextBrush = ThemeResourceHelper.GetBrush(theme, modePrefix + "ForegroundColor");
 
             foreach (var child in body.Children)
             {
@@ -1457,31 +1419,24 @@ public sealed partial class BatteryPage : Page
                     case TextBlock textBlock:
                         textBlock.FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal;
                         textBlock.Foreground = !enabled ? disabledBrush
-                            : selected ? new SolidColorBrush(ModeText(accentColor, dark)) : normalBrush;
+                            : active ? activeTextBrush : neutralPrimaryBrush;
                         break;
                     case FontIcon icon:
-                        icon.Foreground = enabled ? new SolidColorBrush(accentColor) : disabledBrush;
+                        icon.Foreground = !enabled ? disabledBrush
+                            : active ? activeAccentBrush : neutralSecondaryBrush;
                         break;
                 }
             }
         }
     }
 
-    private static Windows.UI.Color ModeBackground(Windows.UI.Color accent, bool dark) =>
-        dark
-            ? BlendColor(ColorHelper.FromArgb(255, 26, 35, 49), accent, 0.21)
-            : BlendColor(Colors.White, accent, 0.17);
-
-    private static Windows.UI.Color ModeText(Windows.UI.Color accent, bool dark) =>
-        dark ? BlendColor(accent, Colors.White, 0.56) : BlendColor(accent, Colors.Black, 0.40);
-
-    private static Windows.UI.Color GetPerformanceModeAccentColor(string? modeKey) =>
+    private static string GetPerformanceModeTokenPrefix(string? modeKey) =>
         BatteryControlCatalog.NormalizeSelectedPerformanceModeKey(modeKey) switch
         {
-            BatteryControlCatalog.Battery => ColorHelper.FromArgb(255, 13, 148, 136),
-            BatteryControlCatalog.Silent => ColorHelper.FromArgb(255, 59, 130, 246),
-            BatteryControlCatalog.Extreme => ColorHelper.FromArgb(255, 234, 140, 0),
-            _ => ColorHelper.FromArgb(255, 22, 163, 74)
+            BatteryControlCatalog.Battery => "PerfModeBattery",
+            BatteryControlCatalog.Silent => "PerfModeSilent",
+            BatteryControlCatalog.Extreme => "PerfModeExtreme",
+            _ => "PerfModeSmart"
         };
 
     private string BuildRuntimeStateText()

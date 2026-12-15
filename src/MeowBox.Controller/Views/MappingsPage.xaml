@@ -50,8 +50,8 @@
                                     </Grid.ColumnDefinitions>
 
                                     <Grid Grid.RowSpan="2" Width="32" Height="32" Margin="2,6,4,6" VerticalAlignment="Center">
-                                        <Ellipse Fill="{StaticResource ListIconBackgroundBrush}" />
-                                        <FontIcon HorizontalAlignment="Center" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons" FontSize="13" Foreground="{StaticResource ListIconForegroundBrush}" Glyph="{Binding ActionIconGlyph}" />
+                                        <Ellipse Fill="{ThemeResource ListIconBackgroundBrush}" />
+                                        <FontIcon HorizontalAlignment="Center" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons" FontSize="13" Foreground="{ThemeResource ListIconForegroundBrush}" Glyph="{Binding ActionIconGlyph}" />
                                     </Grid>
 
                                     <TextBlock Grid.Column="1" Margin="12,6,0,0" Style="{ThemeResource BaseTextBlockStyle}" Text="{Binding ListTitle}" TextTrimming="CharacterEllipsis" />
@@ -128,8 +128,8 @@
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
 
-                                        <Border Width="36" Height="36" VerticalAlignment="Center" Background="{StaticResource ShellInfoSoftBrush}" CornerRadius="9">
-                                            <FontIcon HorizontalAlignment="Center" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons" FontSize="15" Glyph="{Binding SelectedMapping.ActionIconGlyph, Mode=OneWay}" />
+                                        <Border Width="36" Height="36" VerticalAlignment="Center" Background="{ThemeResource ShellInfoSoftBrush}" CornerRadius="9">
+                                            <FontIcon HorizontalAlignment="Center" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons" FontSize="15" Foreground="{ThemeResource AppAccentTextBrush}" Glyph="{Binding SelectedMapping.ActionIconGlyph, Mode=OneWay}" />
                                         </Border>
 
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">

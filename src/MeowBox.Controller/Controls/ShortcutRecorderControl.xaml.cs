@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using Microsoft.UI;
 using Microsoft.UI.Input;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -8,6 +7,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using MeowBox.Controller.Services;
 using MeowBox.Controller.ViewModels;
 using MeowBox.Core.Models;
 using MeowBox.Core.Services;
@@ -396,15 +396,11 @@ public sealed partial class ShortcutRecorderControl : UserControl
                 : $"{chordText} — {statusLabel}";
         AutomationProperties.SetName(RecordButton, accessibleName);
 
-        if (_isRecording &&
-            Application.Current?.Resources is { } resources &&
-            resources.TryGetValue("AppPickerSelectedBackgroundBrush", out var bgObj) &&
-            bgObj is Brush bg &&
-            resources.TryGetValue("AppPickerSelectedBorderBrush", out var borderObj) &&
-            borderObj is Brush border)
+        if (_isRecording)
         {
-            RecordButton.Background = bg;
-            RecordButton.BorderBrush = border;
+            var theme = ThemeResourceHelper.ResolveTheme(this);
+            RecordButton.Background = ThemeResourceHelper.GetBrush(theme, "AppAccentTintSubtleColor");
+            RecordButton.BorderBrush = ThemeResourceHelper.GetBrush(theme, "AppAccentBorderColor");
             RecordButton.BorderThickness = new Thickness(1.5);
         }
         else
@@ -618,48 +614,28 @@ public sealed partial class ShortcutRecorderControl : UserControl
 
     private KeycapPalette ResolvePalette()
     {
-        var isLight = ActualTheme == ElementTheme.Light ||
-                      (ActualTheme == ElementTheme.Default && App.ThemeService.GetResolvedTheme() == ElementTheme.Light);
+        var theme = ThemeResourceHelper.ResolveTheme(this);
+        var secondaryText = ThemeResourceHelper.GetColor(theme, "AppTextSecondaryColor");
 
-        return isLight
-            ? new KeycapPalette(
-                CapFace: ColorHelper.FromArgb(255, 246, 242, 232),
-                CapLip: ColorHelper.FromArgb(255, 237, 231, 217),
-                CapBorder: ColorHelper.FromArgb(255, 216, 208, 190),
-                CapText: ColorHelper.FromArgb(255, 38, 32, 25),
-                ActiveCapFace: ColorHelper.FromArgb(255, 255, 238, 217),
-                ActiveCapLip: ColorHelper.FromArgb(255, 239, 198, 148),
-                ActiveCapBorder: ColorHelper.FromArgb(255, 172, 92, 42),
-                PlaceholderCapFace: ColorHelper.FromArgb(255, 241, 236, 224),
-                PlaceholderCapLip: ColorHelper.FromArgb(255, 227, 220, 203),
-                PlaceholderCapBorder: ColorHelper.FromArgb(255, 200, 190, 169),
-                PlusColor: ColorHelper.FromArgb(255, 102, 91, 77),
-                SubtleText: ColorHelper.FromArgb(255, 102, 91, 77),
-                AccentText: ColorHelper.FromArgb(255, 118, 66, 36),
-                AccentDot: ColorHelper.FromArgb(255, 147, 91, 50),
-                StatusPillBackground: ColorHelper.FromArgb(140, 241, 236, 224),
-                StatusPillBorder: ColorHelper.FromArgb(255, 227, 220, 203),
-                StatusPillActiveBackground: ColorHelper.FromArgb(40, 147, 91, 50),
-                StatusPillActiveBorder: ColorHelper.FromArgb(120, 147, 91, 50))
-            : new KeycapPalette(
-                CapFace: ColorHelper.FromArgb(255, 44, 51, 63),
-                CapLip: ColorHelper.FromArgb(255, 18, 22, 29),
-                CapBorder: ColorHelper.FromArgb(255, 70, 80, 97),
-                CapText: ColorHelper.FromArgb(255, 243, 246, 250),
-                ActiveCapFace: ColorHelper.FromArgb(255, 32, 62, 92),
-                ActiveCapLip: ColorHelper.FromArgb(255, 18, 37, 56),
-                ActiveCapBorder: ColorHelper.FromArgb(255, 92, 174, 255),
-                PlaceholderCapFace: ColorHelper.FromArgb(255, 32, 37, 46),
-                PlaceholderCapLip: ColorHelper.FromArgb(255, 18, 21, 27),
-                PlaceholderCapBorder: ColorHelper.FromArgb(255, 58, 67, 82),
-                PlusColor: ColorHelper.FromArgb(255, 165, 174, 188),
-                SubtleText: ColorHelper.FromArgb(255, 195, 202, 213),
-                AccentText: ColorHelper.FromArgb(255, 152, 208, 255),
-                AccentDot: ColorHelper.FromArgb(255, 96, 184, 255),
-                StatusPillBackground: ColorHelper.FromArgb(140, 38, 44, 54),
-                StatusPillBorder: ColorHelper.FromArgb(255, 58, 67, 82),
-                StatusPillActiveBackground: ColorHelper.FromArgb(46, 96, 184, 255),
-                StatusPillActiveBorder: ColorHelper.FromArgb(140, 96, 184, 255));
+        return new KeycapPalette(
+            CapFace: ThemeResourceHelper.GetColor(theme, "AppKeycapFaceColor"),
+            CapLip: ThemeResourceHelper.GetColor(theme, "AppKeycapLipColor"),
+            CapBorder: ThemeResourceHelper.GetColor(theme, "AppKeycapBorderColor"),
+            CapText: ThemeResourceHelper.GetColor(theme, "AppTextPrimaryColor"),
+            ActiveCapFace: ThemeResourceHelper.GetColor(theme, "AppKeycapActiveFaceColor"),
+            ActiveCapLip: ThemeResourceHelper.GetColor(theme, "AppKeycapActiveLipColor"),
+            ActiveCapBorder: ThemeResourceHelper.GetColor(theme, "AppKeycapActiveBorderColor"),
+            PlaceholderCapFace: ThemeResourceHelper.GetColor(theme, "AppKeycapPlaceholderFaceColor"),
+            PlaceholderCapLip: ThemeResourceHelper.GetColor(theme, "AppKeycapPlaceholderLipColor"),
+            PlaceholderCapBorder: ThemeResourceHelper.GetColor(theme, "AppKeycapPlaceholderBorderColor"),
+            PlusColor: secondaryText,
+            SubtleText: secondaryText,
+            AccentText: ThemeResourceHelper.GetColor(theme, "AppAccentTextColor"),
+            AccentDot: ThemeResourceHelper.GetColor(theme, "SystemAccentColor"),
+            StatusPillBackground: ThemeResourceHelper.GetColor(theme, "AppKeycapStatusPillBackgroundColor"),
+            StatusPillBorder: ThemeResourceHelper.GetColor(theme, "AppKeycapStatusPillBorderColor"),
+            StatusPillActiveBackground: ThemeResourceHelper.GetColor(theme, "AppAccentTintColor"),
+            StatusPillActiveBorder: ThemeResourceHelper.GetColor(theme, "AppAccentBorderColor"));
     }
 
     private static List<string> GetPressedModifiers()

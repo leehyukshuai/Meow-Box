@@ -105,7 +105,7 @@
 
         <TextBlock
             x:Name="ErrorStatusText"
-            Foreground="{ThemeResource SystemFillColorCautionBrush}"
+            Foreground="{ThemeResource SemanticWarningForegroundBrush}"
             Style="{StaticResource CaptionTextBlockStyle}"
             TextWrapping="WrapWholeWords"
             Visibility="Collapsed" />

@@ -140,4 +140,62 @@ public sealed class LocalizationParityTests
         Assert.Equal(21, ActionCatalog.All.Count);
         Assert.All(ActionCatalog.All, a => Assert.False(string.IsNullOrWhiteSpace(a.Label)));
     }
+
+    [Fact]
+    public void ThemeResources_LightDarkDefaultHaveExactKeyParityAndValidTokenReferences()
+    {
+        var root = FindRepoRoot();
+        var themeDoc = XDocument.Load(Path.Combine(root, "src", "MeowBox.Controller", "Themes", "ThemeResources.xaml"));
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        XNamespace ui = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+
+        var dictionaries = themeDoc
+            .Descendants(ui + "ResourceDictionary")
+            .Where(d => d.Attribute(x + "Key") is not null)
+            .ToDictionary(
+                d => d.Attribute(x + "Key")!.Value,
+                d => d.Elements()
+                    .Where(e => e.Attribute(x + "Key") is not null)
+                    .ToDictionary(e => e.Attribute(x + "Key")!.Value, e => e.Value.Trim(), StringComparer.Ordinal),
+                StringComparer.Ordinal);
+
+        Assert.Contains("Light", dictionaries.Keys);
+        Assert.Contains("Dark", dictionaries.Keys);
+        Assert.Contains("Default", dictionaries.Keys);
+
+        var light = dictionaries["Light"];
+        var dark = dictionaries["Dark"];
+        var @default = dictionaries["Default"];
+
+        Assert.Empty(light.Keys.Except(dark.Keys));
+        Assert.Empty(dark.Keys.Except(light.Keys));
+        Assert.Empty(dark.Keys.Except(@default.Keys));
+        Assert.Empty(@default.Keys.Except(dark.Keys));
+
+        // Verify Extreme mode accent stays pure warm orange (hue 28..42 deg) in both Light and Dark themes.
+        foreach (var theme in new[] { light, dark })
+        {
+            var hex = theme["PerfModeExtremeAccentColor"];
+            var r = Convert.ToInt32(hex.Substring(3, 2), 16);
+            var g = Convert.ToInt32(hex.Substring(5, 2), 16);
+            var b = Convert.ToInt32(hex.Substring(7, 2), 16);
+            var hue = 60.0 * (g - b) / (r - b);
+            Assert.InRange(hue, 28.0, 42.0);
+        }
+
+        // Verify every ThemeResourceHelper string literal in Controller .cs files exists in both Light and Dark.
+        var controllerDir = Path.Combine(root, "src", "MeowBox.Controller");
+        var callPattern = new System.Text.RegularExpressions.Regex(
+            @"ThemeResourceHelper\.(?:GetColor|GetBrush|GetHexColor)\s*\([^,]+,\s*""([^""]+)""");
+        foreach (var file in Directory.GetFiles(controllerDir, "*.cs", SearchOption.AllDirectories))
+        {
+            var content = File.ReadAllText(file);
+            foreach (System.Text.RegularExpressions.Match match in callPattern.Matches(content))
+            {
+                var key = match.Groups[1].Value;
+                Assert.True(light.ContainsKey(key), $"Missing Light theme key '{key}' referenced in {Path.GetFileName(file)}.");
+                Assert.True(dark.ContainsKey(key), $"Missing Dark theme key '{key}' referenced in {Path.GetFileName(file)}.");
+            }
+        }
+    }
 }

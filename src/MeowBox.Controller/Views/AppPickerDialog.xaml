@@ -73,16 +73,16 @@
                                 VerticalAlignment="Stretch" />
                             <Border
                                 x:Name="HoverOverlay"
-                                Background="{StaticResource ActionPickerSelectedBackgroundBrush}"
-                                BorderBrush="{StaticResource ActionPickerSelectedBorderBrush}"
+                                Background="{ThemeResource ActionPickerSelectedBackgroundBrush}"
+                                BorderBrush="{ThemeResource ActionPickerSelectedBorderBrush}"
                                 BorderThickness="1"
                                 CornerRadius="8"
                                 IsHitTestVisible="False"
                                 Opacity="0" />
                             <Border
                                 x:Name="SelectedOverlay"
-                                Background="{StaticResource ActionPickerSelectedBackgroundBrush}"
-                                BorderBrush="{StaticResource ActionPickerSelectedBorderPointerOverBrush}"
+                                Background="{ThemeResource ActionPickerSelectedBackgroundBrush}"
+                                BorderBrush="{ThemeResource ActionPickerSelectedBorderPointerOverBrush}"
                                 BorderThickness="1.5"
                                 CornerRadius="8"
                                 IsHitTestVisible="False"
@@ -100,8 +100,8 @@
                                 Opacity="0" />
                             <Border
                                 x:Name="PressedOverlay"
-                                Background="{StaticResource ActionPickerPressedOverlayBrush}"
-                                BorderBrush="{StaticResource ActionPickerSelectedBorderPointerOverBrush}"
+                                Background="{ThemeResource ActionPickerPressedOverlayBrush}"
+                                BorderBrush="{ThemeResource ActionPickerSelectedBorderPointerOverBrush}"
                                 BorderThickness="1"
                                 CornerRadius="8"
                                 IsHitTestVisible="False"
@@ -205,14 +205,14 @@
                                     Width="34"
                                     Height="34"
                                     VerticalAlignment="Center"
-                                    Background="{StaticResource ShellInfoSoftBrush}"
+                                    Background="{ThemeResource ShellInfoSoftBrush}"
                                     CornerRadius="8">
                                     <FontIcon
                                         HorizontalAlignment="Center"
                                         VerticalAlignment="Center"
                                         FontFamily="Segoe Fluent Icons"
                                         FontSize="14"
-                                        Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                        Foreground="{ThemeResource AppAccentTextBrush}"
                                         Glyph="&#xECAA;" />
                                 </Border>
 
