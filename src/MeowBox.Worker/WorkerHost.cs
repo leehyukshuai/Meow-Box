@@ -55,6 +55,7 @@ internal sealed class WorkerHost : IDisposable
     private readonly BatterySaverCoordinator _batterySaver;
     private readonly IDisposable _powerSubscription;
     private int _acConnected;
+    private bool? _lastAcPowered;
     private int _batteryRefreshVersion;
     private CancellationTokenSource _batteryRestore;
     private readonly WorkerShutdown _shutdown = new();
@@ -672,6 +673,12 @@ internal sealed class WorkerHost : IDisposable
 
     private void SyncWindowsEnergySaver(bool enabled)
     {
+        // Configuration can be reloaded while the WMI write settles.
+        if (!_configuration.Preferences.SyncWindowsEnergySaver)
+        {
+            return;
+        }
+
         try
         {
             _windowsPowerModeService.SetEnergySaverEnabled(enabled);
@@ -1417,9 +1424,16 @@ internal sealed class WorkerHost : IDisposable
                 PersistPreferredPerformanceSelection(saved, state.IsAcPowered);
             }
 
+            var sourceChanged = _lastAcPowered.HasValue && _lastAcPowered != state.IsAcPowered;
+            _lastAcPowered = state.IsAcPowered;
             if (updatedState.PerformanceModeKey != state.PerformanceModeKey)
             {
                 NotifyControllerAboutBatteryMutation();
+            }
+            else if (sourceChanged)
+            {
+                // Firmware may switch after the first power notification and WMI read.
+                _ = RefreshBatteryStateAfterMutationAsync();
             }
 
             return updatedState;

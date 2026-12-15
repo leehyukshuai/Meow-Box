@@ -12,7 +12,7 @@ internal sealed class BatterySaverCoordinator(
 {
     private int? _threshold;
     private string? _manualDcMode;
-    private bool _windowsSaverRequested;
+    private string? _confirmedMode;
 
     public void OnAcConnected() => _manualDcMode = null;
 
@@ -64,8 +64,15 @@ internal sealed class BatterySaverCoordinator(
                 throw;
             }
 
-            showOsd(new BuiltInOsdDefinition(GetPerformanceModeLabel(raw), GetPerformanceModeOsdAssetKey(raw)));
+            // Firmware can temporarily change modes on AC/DC transitions. Restoring the
+            // same confirmed target is a correction, not a new selection to announce.
+            if (_confirmedMode != raw)
+            {
+                showOsd(new BuiltInOsdDefinition(GetPerformanceModeLabel(raw), GetPerformanceModeOsdAssetKey(raw)));
+            }
         }
+
+        _confirmedMode = updated.PerformanceModeKey;
 
         if (request is not null)
         {
@@ -87,11 +94,9 @@ internal sealed class BatterySaverCoordinator(
             }
         }
 
-        // Disabling sync in Power Saver releases our last request exactly once.
-        if (preferences.SyncWindowsEnergySaver || _windowsSaverRequested)
+        if (preferences.SyncWindowsEnergySaver)
         {
-            _windowsSaverRequested = preferences.SyncWindowsEnergySaver && raw == Battery;
-            setWindowsSaver(_windowsSaverRequested);
+            setWindowsSaver(raw == Battery);
         }
 
         return Describe(updated, preferences);

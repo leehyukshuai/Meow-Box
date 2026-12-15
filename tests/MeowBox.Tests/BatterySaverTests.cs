@@ -1,3 +1,5 @@
+using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using MeowBox.Controller.Services;
 using MeowBox.Core.Contracts;
@@ -127,20 +129,88 @@ public sealed class BatterySaverTests
     }
 
     [Fact]
-    public void ChangingSyncWhileSavingImmediatelyTogglesWindowsOnly()
+    public void DisablingSyncStopsAllWindowsWritesEvenWhenSaverWasRequested()
     {
         Assert.True(_preferences.SyncWindowsEnergySaver);
         Apply(Battery);
         _preferences.SyncWindowsEnergySaver = false;
         Apply();
         Apply();
+        Assert.Equal([true], _windowsWrites);
+        Assert.True(_windowsSaver);
         _preferences.SyncWindowsEnergySaver = true;
         Apply();
         Apply(Smart);
-        Assert.Equal([true, false, true, false], _windowsWrites);
+        Assert.Equal([true, true, false], _windowsWrites);
         Assert.Equal([Battery, Smart], _writes);
         Assert.Equal(2, _osds.Count);
     }
+
+    [Fact]
+    public void PowerServiceOnlyImportsNotificationsFromPowerProfileApi()
+    {
+        var imports = typeof(WindowsPowerModeService)
+            .GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+            .Select(method => method.GetCustomAttribute<DllImportAttribute>())
+            .Where(import => string.Equals(import?.Value, "powrprof.dll", StringComparison.OrdinalIgnoreCase))
+            .Select(import => import!.EntryPoint)
+            .Order();
+        Assert.Equal(["PowerSettingRegisterNotification", "PowerSettingUnregisterNotification"], imports);
+    }
+
+    [Theory]
+    [InlineData(Silent)]
+    [InlineData(Smart)]
+    [InlineData(Battery)]
+    public void UnplugAtFullChargeSilentlyCorrectsFirmwareDriftWithoutWindowsSync(string firmwareMode)
+    {
+        _preferences.PreferredPerformanceModeKey = Silent;
+        _preferences.PreferredDcPerformanceModeKey = Silent;
+        _preferences.SyncWindowsEnergySaver = false;
+        _state.BatteryLevelPercent = 100;
+        _state.IsAcPowered = true;
+        _state.PerformanceModeKey = Silent;
+        Apply();
+        _state.IsAcPowered = false;
+        _state.PerformanceModeKey = firmwareMode;
+        Apply();
+        Apply();
+        Assert.Equal(Silent, _state.PerformanceModeKey);
+        Assert.Equal(firmwareMode == Silent ? Array.Empty<string>() : [Silent], _writes);
+        Assert.Empty(_windowsWrites);
+        Assert.Empty(_osds);
+    }
+
+    [Fact]
+    public void PowerSourceTransitionAndThresholdCrossingAnnounceOnlyNewTargets()
+    {
+        _preferences.PreferredPerformanceModeKey = Extreme;
+        _preferences.PreferredDcPerformanceModeKey = Silent;
+        _state.IsAcPowered = true;
+        _state.PerformanceModeKey = Beast;
+        Apply();
+        _state.IsAcPowered = false;
+        Apply();
+        _state.PerformanceModeKey = Smart;
+        Apply();
+        _state.BatteryLevelPercent = 60;
+        Apply();
+        _state.PerformanceModeKey = Smart;
+        Apply();
+        Assert.Equal([Silent, Silent, Battery, Battery], _writes);
+        Assert.Equal([BuiltInOsdAsset.PerformanceSilent, BuiltInOsdAsset.PerformanceBattery],
+            _osds.Select(osd => osd.AssetKey));
+    }
+
+    [Theory]
+    [InlineData(Battery, BuiltInOsdAsset.PerformanceBattery)]
+    [InlineData(Silent, BuiltInOsdAsset.PerformanceSilent)]
+    [InlineData(Smart, BuiltInOsdAsset.PerformanceSmart)]
+    [InlineData(Extreme, BuiltInOsdAsset.PerformanceBeast)]
+    [InlineData(Beast, BuiltInOsdAsset.PerformanceBeast)]
+    [InlineData(Turbo, BuiltInOsdAsset.PerformanceTurbo)]
+    public void OsdAssetMatchesMode(string mode, string asset) =>
+        Assert.Equal(asset, GetPerformanceModeOsdAssetKey(mode));
 
     [Theory]
     [InlineData(20)]

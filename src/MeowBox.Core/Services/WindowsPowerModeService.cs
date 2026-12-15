@@ -5,13 +5,6 @@ namespace MeowBox.Core.Services;
 
 public sealed class WindowsPowerModeService
 {
-    public const string HighPerformanceSchemeAlias = "SCHEME_MIN";
-    public const string BalancedSchemeAlias = "SCHEME_BALANCED";
-    public const string PowerSaverSchemeAlias = "SCHEME_MAX";
-
-    private static readonly Guid HighPerformanceSchemeGuid = new("8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c");
-    private static readonly Guid BalancedSchemeGuid = new("381b4222-f694-41f0-9685-ff5bb260df2e");
-    private static readonly Guid PowerSaverSchemeGuid = new("a1841308-3541-4fab-bc81-f71556f20b4a");
     private static readonly Guid AcDcPowerSourceGuid = new("5d3e9a59-e9d5-4b00-a6bd-ff34ff516548");
     private static readonly Guid BatteryPercentageRemainingGuid = new("a7ad8041-b45a-4cae-87a3-eecbb468a9e1");
     private static readonly Guid EnergySaverStatusGuid = OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100)
@@ -133,23 +126,6 @@ public sealed class WindowsPowerModeService
         }
     }
 
-    public void SetActiveScheme(string schemeAlias)
-    {
-        if (string.IsNullOrWhiteSpace(schemeAlias))
-        {
-            throw new ArgumentException("A power scheme alias is required.", nameof(schemeAlias));
-        }
-
-        var schemeGuid = ResolveSchemeGuid(schemeAlias);
-        var result = PowerSetActiveScheme(IntPtr.Zero, ref schemeGuid);
-        if (result == 0)
-        {
-            return;
-        }
-
-        throw new InvalidOperationException("Failed to set the active Windows power scheme. Win32 error: " + result.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".");
-    }
-
     public void SetEnergySaverEnabled(bool enabled)
     {
         // SystemStatusFlag misses standard Energy Saver on Windows 11 24H2 and later.
@@ -169,17 +145,6 @@ public sealed class WindowsPowerModeService
             throw new InvalidOperationException(ResourceStringService.GetString(
                 "Battery.Error.EnergySaver", "Windows could not switch Energy Saver."));
         }
-    }
-
-    private static Guid ResolveSchemeGuid(string schemeAlias)
-    {
-        return schemeAlias.ToUpperInvariant() switch
-        {
-            HighPerformanceSchemeAlias => HighPerformanceSchemeGuid,
-            BalancedSchemeAlias => BalancedSchemeGuid,
-            PowerSaverSchemeAlias => PowerSaverSchemeGuid,
-            _ => throw new ArgumentOutOfRangeException(nameof(schemeAlias), schemeAlias, "Unknown Windows power scheme alias.")
-        };
     }
 
     private static Dictionary<string, uint> ReadBatteryCapacities(string className, string propertyName)
@@ -306,9 +271,6 @@ public sealed class WindowsPowerModeService
 
     [DllImport("ntdll.dll")]
     private static extern int RtlPublishWnfStateData(ulong stateName, IntPtr typeId, ref uint value, uint length, IntPtr scope);
-
-    [DllImport("powrprof.dll", SetLastError = true)]
-    private static extern uint PowerSetActiveScheme(IntPtr userRootPowerKey, ref Guid schemeGuid);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

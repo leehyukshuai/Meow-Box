@@ -121,13 +121,13 @@ public static class BatteryControlCatalog
 
     public static string? GetPerformanceModeOsdAssetKey(string? modeKey)
     {
-        return NormalizePerformanceModeKey(modeKey) switch
+        return modeKey?.ToLowerInvariant() switch
         {
             Battery => BuiltInOsdAsset.PerformanceBattery,
             Silent => BuiltInOsdAsset.PerformanceSilent,
             Smart => BuiltInOsdAsset.PerformanceSmart,
             Turbo => BuiltInOsdAsset.PerformanceTurbo,
-            Beast => BuiltInOsdAsset.PerformanceBeast,
+            Beast or Extreme => BuiltInOsdAsset.PerformanceBeast,
             _ => null
         };
     }
