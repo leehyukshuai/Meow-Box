@@ -12,9 +12,14 @@ namespace MeowBox.Worker.Services;
 
 internal sealed class WorkerOsdService : IDisposable
 {
+    private const uint WmQuit = 0x0012;
+    private const int GracefulExitJoinMs = 250;
+    private const int ForceQuitJoinMs = 550;
+
     private readonly Thread _thread;
     private readonly OsdForm _form;
     private readonly Action<string> _reportError;
+    private uint _nativeThreadId;
     private volatile bool _systemDarkTheme = IsSystemDarkTheme();
     private int _disposed;
 
@@ -27,6 +32,7 @@ internal sealed class WorkerOsdService : IDisposable
         {
             try
             {
+                _nativeThreadId = GetCurrentThreadId();
                 using var form = new OsdForm();
                 _ = form.Handle;
                 ready.SetResult(form);
@@ -75,12 +81,53 @@ internal sealed class WorkerOsdService : IDisposable
         }
 
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
-        if (_thread.IsAlive)
+        if (!_thread.IsAlive)
         {
-            _form.BeginInvoke(Application.ExitThread);
-            _thread.Join();
+            return;
         }
+
+        try
+        {
+            if (!_form.IsDisposed && _form.IsHandleCreated)
+            {
+                _form.BeginInvoke(() =>
+                {
+                    try
+                    {
+                        _form.Close();
+                    }
+                    catch
+                    {
+                    }
+
+                    Application.ExitThread();
+                });
+            }
+        }
+        catch
+        {
+        }
+
+        if (_thread.Join(GracefulExitJoinMs))
+        {
+            return;
+        }
+
+        var nativeThreadId = _nativeThreadId;
+        if (nativeThreadId != 0)
+        {
+            _ = PostThreadMessage(nativeThreadId, WmQuit, IntPtr.Zero, IntPtr.Zero);
+        }
+
+        // Bounded join guarantees Dispose can never hang Worker shutdown indefinitely.
+        _ = _thread.Join(ForceQuitJoinMs);
     }
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool PostThreadMessage(uint idThread, uint msg, IntPtr wParam, IntPtr lParam);
 
     public bool ResolveDarkTheme(string? themePreference)
     {

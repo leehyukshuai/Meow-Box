@@ -1,95 +1,274 @@
+using System.Collections.Concurrent;
 using System.IO.Pipes;
+using System.Security.Principal;
 using System.Text.Json;
 using MeowBox.Core.Contracts;
+using MeowBox.Core.Services;
 
 namespace MeowBox.Controller.Services;
 
 internal sealed class ControllerPipeServer : IDisposable
 {
+    public const int DefaultMaxConcurrentConnections = 16;
+    public const int DefaultReadTimeoutMs = 5000;
+    public const int DefaultWriteTimeoutMs = 5000;
+    private const int AcceptRetryBackoffMs = 50;
+    private const int DisposeWaitTimeoutMs = 500;
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
     };
 
+    private readonly string _pipeName;
     private readonly Func<WorkerNotification, Task> _handler;
+    private readonly Func<PipeSecurity> _pipeSecurityFactory;
+    private readonly SecurityIdentifier _expectedUserSid;
+    private readonly int _maxFrameBytes;
+    private readonly int _readTimeoutMs;
+    private readonly int _writeTimeoutMs;
     private readonly CancellationTokenSource _cancellationTokenSource = new();
-    private readonly List<Task> _connections = [];
+    private readonly SemaphoreSlim _concurrencyLimiter;
+    private readonly ConcurrentDictionary<int, ActiveConnection> _activeConnections = new();
+    private readonly Task _acceptLoopTask;
+    private int _nextConnectionId;
+    private int _disposed;
 
     public ControllerPipeServer(Func<WorkerNotification, Task> handler)
+        : this(
+            ControllerPipeConstants.PipeName,
+            handler,
+            () => ControllerPipeSecurityFactory.Create(),
+            IpcPipeSecurity.ResolveInteractiveUserSid(),
+            DefaultMaxConcurrentConnections,
+            IpcPipeFraming.DefaultMaxFrameBytes,
+            DefaultReadTimeoutMs,
+            DefaultWriteTimeoutMs)
     {
-        _handler = handler;
-        _ = AcceptLoopAsync(_cancellationTokenSource.Token);
+    }
+
+    internal ControllerPipeServer(
+        string pipeName,
+        Func<WorkerNotification, Task> handler,
+        Func<PipeSecurity>? pipeSecurityFactory = null,
+        SecurityIdentifier? expectedUserSid = null,
+        int maxConcurrentConnections = DefaultMaxConcurrentConnections,
+        int maxFrameBytes = IpcPipeFraming.DefaultMaxFrameBytes,
+        int readTimeoutMs = DefaultReadTimeoutMs,
+        int writeTimeoutMs = DefaultWriteTimeoutMs)
+    {
+        _pipeName = pipeName;
+        _handler = handler ?? throw new ArgumentNullException(nameof(handler));
+        _pipeSecurityFactory = pipeSecurityFactory ?? (() => ControllerPipeSecurityFactory.Create());
+        _expectedUserSid = expectedUserSid ?? IpcPipeSecurity.ResolveInteractiveUserSid();
+        _maxFrameBytes = maxFrameBytes;
+        _readTimeoutMs = readTimeoutMs;
+        _writeTimeoutMs = writeTimeoutMs;
+        _concurrencyLimiter = new SemaphoreSlim(maxConcurrentConnections, maxConcurrentConnections);
+        _acceptLoopTask = Task.Run(() => AcceptLoopAsync(_cancellationTokenSource.Token));
     }
 
     public void Dispose()
     {
-        _cancellationTokenSource.Cancel();
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+
         try
         {
-            Task.WaitAll(_connections.ToArray(), TimeSpan.FromSeconds(2));
+            _cancellationTokenSource.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+
+        var pendingTasks = new List<Task> { _acceptLoopTask };
+        foreach (var entry in _activeConnections.Values)
+        {
+            SafeDisposeStream(entry.Stream);
+            if (entry.Task is not null)
+            {
+                pendingTasks.Add(entry.Task);
+            }
+        }
+
+        try
+        {
+            Task.WaitAll(pendingTasks.ToArray(), TimeSpan.FromMilliseconds(DisposeWaitTimeoutMs));
         }
         catch
         {
         }
+
+        _activeConnections.Clear();
+        _concurrencyLimiter.Dispose();
+        _cancellationTokenSource.Dispose();
     }
 
     private async Task AcceptLoopAsync(CancellationToken cancellationToken)
     {
         while (!cancellationToken.IsCancellationRequested)
         {
-            var server = NamedPipeServerStreamAcl.Create(
-                ControllerPipeConstants.PipeName,
-                PipeDirection.InOut,
-                NamedPipeServerStream.MaxAllowedServerInstances,
-                PipeTransmissionMode.Byte,
-                PipeOptions.Asynchronous,
-                0,
-                0,
-                ControllerPipeSecurityFactory.Create());
+            NamedPipeServerStream? server = null;
+            var slotAcquired = false;
 
             try
             {
-                await server.WaitForConnectionAsync(cancellationToken);
-                var task = HandleConnectionAsync(server, cancellationToken);
-                _connections.Add(task);
-                _ = task.ContinueWith(_ => _connections.Remove(task), TaskScheduler.Default);
+                await _concurrencyLimiter.WaitAsync(cancellationToken).ConfigureAwait(false);
+                slotAcquired = true;
+
+                server = NamedPipeServerStreamAcl.Create(
+                    _pipeName,
+                    PipeDirection.InOut,
+                    NamedPipeServerStream.MaxAllowedServerInstances,
+                    PipeTransmissionMode.Byte,
+                    PipeOptions.Asynchronous,
+                    0,
+                    0,
+                    _pipeSecurityFactory());
+
+                using var cancelRegistration = cancellationToken.Register(static state => SafeDisposeStream(state as NamedPipeServerStream), server);
+                await server.WaitForConnectionAsync(cancellationToken).ConfigureAwait(false);
+
+                var connectionId = Interlocked.Increment(ref _nextConnectionId);
+                var connectedStream = server;
+                server = null;
+                slotAcquired = false;
+
+                var active = new ActiveConnection(connectedStream);
+                _activeConnections[connectionId] = active;
+                active.Task = Task.Run(() => HandleConnectionAsync(connectionId, connectedStream, cancellationToken));
             }
-            catch (Exception exception)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                if (exception is OperationCanceledException && cancellationToken.IsCancellationRequested)
+                SafeDisposeStream(server);
+                if (slotAcquired)
+                {
+                    ReleaseSlotSafe();
+                }
+
+                break;
+            }
+            catch (ObjectDisposedException) when (cancellationToken.IsCancellationRequested)
+            {
+                SafeDisposeStream(server);
+                if (slotAcquired)
+                {
+                    ReleaseSlotSafe();
+                }
+
+                break;
+            }
+            catch
+            {
+                SafeDisposeStream(server);
+                if (slotAcquired)
+                {
+                    ReleaseSlotSafe();
+                }
+
+                try
+                {
+                    await Task.Delay(AcceptRetryBackoffMs, cancellationToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
                 {
                     break;
                 }
-
-                server.Dispose();
             }
         }
     }
 
-    private async Task HandleConnectionAsync(NamedPipeServerStream stream, CancellationToken cancellationToken)
+    private async Task HandleConnectionAsync(int connectionId, NamedPipeServerStream stream, CancellationToken serverCancellationToken)
     {
-        await using var _ = stream.ConfigureAwait(false);
-        using var reader = new StreamReader(stream);
-        await using var writer = new StreamWriter(stream) { AutoFlush = true };
+        try
+        {
+            if (!IpcPipeSecurity.ValidateConnectedClient(
+                stream,
+                _expectedUserSid,
+                allowSameSessionAdministrators: true,
+                out _))
+            {
+                return;
+            }
 
-        var payload = await reader.ReadLineAsync(cancellationToken);
-        if (string.IsNullOrWhiteSpace(payload))
+            string? payload;
+            using (var readTimeoutCts = CancellationTokenSource.CreateLinkedTokenSource(serverCancellationToken))
+            {
+                readTimeoutCts.CancelAfter(_readTimeoutMs);
+                using var abortOnReadTimeout = readTimeoutCts.Token.Register(static state => SafeDisposeStream(state as NamedPipeServerStream), stream);
+                payload = await IpcPipeFraming.ReadLineBoundedAsync(stream, _maxFrameBytes, readTimeoutCts.Token).ConfigureAwait(false);
+            }
+
+            if (string.IsNullOrWhiteSpace(payload))
+            {
+                return;
+            }
+
+            var ack = new WorkerNotificationAck { Success = true };
+            try
+            {
+                var notification = JsonSerializer.Deserialize<WorkerNotification>(payload, JsonOptions) ?? new WorkerNotification();
+                await _handler(notification).ConfigureAwait(false);
+            }
+            catch
+            {
+                ack.Success = false;
+            }
+
+            var response = JsonSerializer.Serialize(ack, JsonOptions);
+            using (var writeTimeoutCts = CancellationTokenSource.CreateLinkedTokenSource(serverCancellationToken))
+            {
+                writeTimeoutCts.CancelAfter(_writeTimeoutMs);
+                using var abortOnWriteTimeout = writeTimeoutCts.Token.Register(static state => SafeDisposeStream(state as NamedPipeServerStream), stream);
+                await IpcPipeFraming.WriteLineAsync(stream, response, writeTimeoutCts.Token).ConfigureAwait(false);
+            }
+        }
+        catch
+        {
+        }
+        finally
+        {
+            SafeDisposeStream(stream);
+            _activeConnections.TryRemove(connectionId, out _);
+            ReleaseSlotSafe();
+        }
+    }
+
+    private void ReleaseSlotSafe()
+    {
+        try
+        {
+            _concurrencyLimiter.Release();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+        catch (SemaphoreFullException)
+        {
+        }
+    }
+
+    private static void SafeDisposeStream(NamedPipeServerStream? stream)
+    {
+        if (stream is null)
         {
             return;
         }
 
-        var ack = new WorkerNotificationAck { Success = true };
         try
         {
-            var notification = JsonSerializer.Deserialize<WorkerNotification>(payload, JsonOptions) ?? new WorkerNotification();
-            await _handler(notification);
+            stream.Dispose();
         }
         catch
         {
-            ack.Success = false;
         }
+    }
 
-        var response = JsonSerializer.Serialize(ack, JsonOptions);
-        await writer.WriteLineAsync(response);
+    private sealed class ActiveConnection(NamedPipeServerStream stream)
+    {
+        public NamedPipeServerStream Stream { get; } = stream;
+        public Task? Task { get; set; }
     }
 }

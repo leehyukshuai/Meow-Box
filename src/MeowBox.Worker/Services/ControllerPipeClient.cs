@@ -1,6 +1,8 @@
 using System.IO.Pipes;
+using System.Security.Principal;
 using System.Text.Json;
 using MeowBox.Core.Contracts;
+using MeowBox.Core.Services;
 
 namespace MeowBox.Worker.Services;
 
@@ -11,23 +13,42 @@ internal sealed class ControllerPipeClient
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
     };
 
-    public async Task<bool> SendAsync(WorkerNotification notification, int connectTimeoutMs = 1200, CancellationToken cancellationToken = default)
+    private readonly string _pipeName;
+    private readonly int _maxResponseBytes;
+
+    public ControllerPipeClient()
+        : this(ControllerPipeConstants.PipeName, IpcPipeFraming.DefaultMaxFrameBytes)
+    {
+    }
+
+    internal ControllerPipeClient(string pipeName, int maxResponseBytes = IpcPipeFraming.DefaultMaxFrameBytes)
+    {
+        _pipeName = pipeName;
+        _maxResponseBytes = maxResponseBytes;
+    }
+
+    public async Task<bool> SendAsync(WorkerNotification notification, int timeoutMs = 1200, CancellationToken cancellationToken = default)
     {
         try
         {
-            await using var client = new NamedPipeClientStream(".", ControllerPipeConstants.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
-            using var linkedCancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            linkedCancellationTokenSource.CancelAfter(connectTimeoutMs);
-            var token = linkedCancellationTokenSource.Token;
+            await using var client = new NamedPipeClientStream(
+                ".",
+                _pipeName,
+                PipeDirection.InOut,
+                PipeOptions.Asynchronous,
+                TokenImpersonationLevel.Identification);
+
+            using var deadlineCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            deadlineCts.CancelAfter(Math.Max(1, timeoutMs));
+            var token = deadlineCts.Token;
+            using var abortOnTimeout = token.Register(static state => SafeDispose(state as NamedPipeClientStream), client);
 
             await client.ConnectAsync(token).ConfigureAwait(false);
 
-            using var reader = new StreamReader(client);
-            await using var writer = new StreamWriter(client) { AutoFlush = true };
-
             var payload = JsonSerializer.Serialize(notification, JsonOptions);
-            await writer.WriteLineAsync(payload.AsMemory(), token).ConfigureAwait(false);
-            var ackJson = await reader.ReadLineAsync(token).ConfigureAwait(false);
+            await IpcPipeFraming.WriteLineAsync(client, payload, token).ConfigureAwait(false);
+
+            var ackJson = await IpcPipeFraming.ReadLineBoundedAsync(client, _maxResponseBytes, token).ConfigureAwait(false);
             if (string.IsNullOrWhiteSpace(ackJson))
             {
                 return false;
@@ -39,6 +60,17 @@ internal sealed class ControllerPipeClient
         catch
         {
             return false;
+        }
+    }
+
+    private static void SafeDispose(NamedPipeClientStream? stream)
+    {
+        try
+        {
+            stream?.Dispose();
+        }
+        catch
+        {
         }
     }
 }

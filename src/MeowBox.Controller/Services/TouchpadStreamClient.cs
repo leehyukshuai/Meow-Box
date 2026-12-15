@@ -1,7 +1,9 @@
 using System.IO.Pipes;
+using System.Security.Principal;
 using System.Text.Json;
 using MeowBox.Core.Contracts;
 using MeowBox.Core.Models;
+using MeowBox.Core.Services;
 
 namespace MeowBox.Controller.Services;
 
@@ -61,8 +63,15 @@ public sealed class TouchpadStreamClient : IDisposable
         {
             try
             {
-                using var client = new NamedPipeClientStream(".", TouchpadPipeConstants.PipeName, PipeDirection.In, PipeOptions.Asynchronous);
-                await client.ConnectAsync(1500, cancellationToken);
+                using var client = new NamedPipeClientStream(
+                    ".",
+                    TouchpadPipeConstants.PipeName,
+                    PipeDirection.In,
+                    PipeOptions.Asynchronous,
+                    TokenImpersonationLevel.Identification);
+                using var connectCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                connectCts.CancelAfter(1500);
+                await client.ConnectAsync(connectCts.Token).ConfigureAwait(false);
                 using var reader = new StreamReader(client);
 
                 if (!notifiedConnected)
@@ -73,7 +82,7 @@ public sealed class TouchpadStreamClient : IDisposable
 
                 while (!cancellationToken.IsCancellationRequested && client.IsConnected)
                 {
-                    var line = await reader.ReadLineAsync(cancellationToken);
+                    var line = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false);
                     if (string.IsNullOrWhiteSpace(line))
                     {
                         break;

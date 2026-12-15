@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
     <OutputPath>$(BaseIntermediateOutputPath)bin\</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
@@ -18,5 +19,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\MeowBox.Core\MeowBox.Core.csproj" />
+    <ProjectReference Include="..\..\src\MeowBox.Worker\MeowBox.Worker.csproj" />
   </ItemGroup>
 </Project>

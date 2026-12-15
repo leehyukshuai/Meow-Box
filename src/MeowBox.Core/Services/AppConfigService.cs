@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -9,6 +11,8 @@ public sealed class AppConfigService
 {
     private const int IoRetryCount = 8;
     private const int IoRetryDelayMs = 40;
+    private const int MutexWaitTimeoutMs = 5000;
+    private const string DefaultMutexName = @"Local\MeowBox.Config.Lock";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -16,8 +20,37 @@ public sealed class AppConfigService
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
-    public string ConfigDirectory { get; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MeowBox");
+    private readonly string _mutexName;
+    private readonly Action<string, string> _backupCorruptFileAction;
+
+    public AppConfigService()
+        : this(configDirectory: null, mutexName: null, backupCorruptFileAction: null)
+    {
+    }
+
+    internal AppConfigService(
+        string? configDirectory,
+        string? mutexName = null,
+        Action<string, string>? backupCorruptFileAction = null)
+    {
+        var defaultDirectory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "MeowBox");
+
+        ConfigDirectory = string.IsNullOrWhiteSpace(configDirectory)
+            ? defaultDirectory
+            : Path.GetFullPath(configDirectory);
+
+        _mutexName = !string.IsNullOrWhiteSpace(mutexName)
+            ? mutexName
+            : string.Equals(ConfigDirectory, Path.GetFullPath(defaultDirectory), StringComparison.OrdinalIgnoreCase)
+                ? DefaultMutexName
+                : BuildScopedMutexName(ConfigDirectory);
+
+        _backupCorruptFileAction = backupCorruptFileAction ?? DefaultBackupCorruptFile;
+    }
+
+    public string ConfigDirectory { get; }
 
     public string ConfigPath => Path.Combine(ConfigDirectory, "config.json");
 
@@ -58,13 +91,72 @@ public sealed class AppConfigService
 
     public AppConfiguration Load()
     {
+        return ExecuteWithMutex(() => LoadUnlocked(throwOnTransientIoError: false));
+    }
+
+    /// <summary>
+    /// Attempts to load the configuration under the cross-process lock.
+    /// On transient I/O errors, leaves the disk file untouched and returns false so callers can retain their last valid in-memory configuration.
+    /// </summary>
+    public bool TryLoad(out AppConfiguration? configuration, out Exception? error)
+    {
+        try
+        {
+            configuration = ExecuteWithMutex(() => LoadUnlocked(throwOnTransientIoError: true));
+            error = null;
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            configuration = null;
+            error = exception;
+            return false;
+        }
+    }
+
+    public void Save(AppConfiguration configuration)
+    {
+        ExecuteWithMutex(() =>
+        {
+            SaveUnlocked(configuration);
+            return true;
+        });
+    }
+
+    /// <summary>
+    /// Reads the latest configuration from disk under the cross-process lock, applies a scoped mutation,
+    /// and atomically writes the merged result back so concurrent processes never overwrite unrelated fields.
+    /// </summary>
+    public AppConfiguration Update(Action<AppConfiguration> mutate)
+    {
+        ArgumentNullException.ThrowIfNull(mutate);
+
+        return ExecuteWithMutex(() =>
+        {
+            var latest = LoadUnlocked(throwOnTransientIoError: true);
+            mutate(latest);
+            return SaveUnlocked(latest);
+        });
+    }
+
+    public AppConfiguration RestoreDefaultFile()
+    {
+        return ExecuteWithMutex(() =>
+        {
+            Directory.CreateDirectory(ConfigDirectory);
+            var created = CreateDefaultConfiguration();
+            return SaveUnlocked(created);
+        });
+    }
+
+    private AppConfiguration LoadUnlocked(bool throwOnTransientIoError)
+    {
         Directory.CreateDirectory(ConfigDirectory);
 
         if (!File.Exists(ConfigPath))
         {
             var created = CreateDefaultConfiguration();
-            Save(created);
-            return created;
+            return SaveUnlocked(created);
         }
 
         try
@@ -73,37 +165,207 @@ public sealed class AppConfigService
         }
         catch (Exception exception) when (exception is JsonException or InvalidOperationException)
         {
+            BackupCorruptFileBeforeReset(ConfigPath);
             var fallback = CreateDefaultConfiguration();
-            Save(fallback);
-            return fallback;
+            return SaveUnlocked(fallback);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
+            if (throwOnTransientIoError)
+            {
+                throw;
+            }
+
+            // Never overwrite disk file on transient read I/O failure.
             return CreateDefaultConfiguration();
         }
     }
 
-    public void Save(AppConfiguration configuration)
+    private AppConfiguration SaveUnlocked(AppConfiguration configuration)
     {
         Directory.CreateDirectory(ConfigDirectory);
         var normalized = NormalizeConfiguration(configuration, ConfigDirectory);
         var json = JsonSerializer.Serialize(normalized, JsonOptions);
         WriteConfiguration(ConfigPath, json + Environment.NewLine);
+        return normalized;
     }
 
-    public AppConfiguration RestoreDefaultFile()
+    private void BackupCorruptFileBeforeReset(string path)
     {
-        Directory.CreateDirectory(ConfigDirectory);
+        if (!File.Exists(path))
+        {
+            return;
+        }
 
+        var originalInfo = new FileInfo(path);
+        var originalLength = originalInfo.Length;
+        var backupPath = BuildUniqueCorruptBackupPath(ConfigDirectory, DateTime.Now);
+
+        // If backup fails for any reason, let the exception propagate so the corrupt original is NEVER overwritten.
+        _backupCorruptFileAction(path, backupPath);
+
+        if (!File.Exists(backupPath))
+        {
+            throw new IOException($"Failed to verify corrupt configuration backup at '{backupPath}'.");
+        }
+
+        if (originalLength > 0 && new FileInfo(backupPath).Length != originalLength)
+        {
+            throw new IOException($"Corrupt configuration backup at '{backupPath}' did not match original file length.");
+        }
+    }
+
+    private static string BuildUniqueCorruptBackupPath(string directory, DateTime timestamp)
+    {
+        var stamp = timestamp.ToString("yyyyMMdd-HHmmss");
+        var candidate = Path.Combine(directory, $"config.corrupt-{stamp}.json");
+        if (!File.Exists(candidate))
+        {
+            return candidate;
+        }
+
+        for (var suffix = 1; suffix < 1000; suffix++)
+        {
+            candidate = Path.Combine(directory, $"config.corrupt-{stamp}-{suffix}.json");
+            if (!File.Exists(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        return Path.Combine(directory, $"config.corrupt-{stamp}-{Guid.NewGuid():N}.json");
+    }
+
+    private static void DefaultBackupCorruptFile(string sourcePath, string backupPath)
+    {
         ExecuteWithRetries(() =>
         {
-            if (File.Exists(ConfigPath))
-            {
-                File.Delete(ConfigPath);
-            }
+            using var source = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var destination = new FileStream(backupPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough);
+            source.CopyTo(destination);
+            destination.Flush(flushToDisk: true);
         });
+    }
 
-        return Load();
+    private const uint SddlRevision1 = 1;
+    private const uint WaitObject0 = 0x00000000;
+    private const uint WaitAbandoned = 0x00000080;
+
+    private T ExecuteWithMutex<T>(Func<T> action)
+    {
+        var mutexHandle = CreateCrossProcessMutex(_mutexName);
+        if (mutexHandle == IntPtr.Zero)
+        {
+            throw new IOException($"Could not open or create configuration lock '{_mutexName}' (Win32 error {Marshal.GetLastWin32Error()}).");
+        }
+
+        var acquired = false;
+        try
+        {
+            var waitResult = WaitForSingleObject(mutexHandle, unchecked((uint)MutexWaitTimeoutMs));
+            if (waitResult is WaitObject0 or WaitAbandoned)
+            {
+                acquired = true;
+            }
+            else
+            {
+                throw new IOException($"Timed out waiting for configuration lock '{_mutexName}'.");
+            }
+
+            return action();
+        }
+        finally
+        {
+            if (acquired)
+            {
+                _ = ReleaseMutex(mutexHandle);
+            }
+
+            _ = CloseHandle(mutexHandle);
+        }
+    }
+
+    private const uint MutexSyncModifyAccess = 0x00100001;
+
+    private static IntPtr CreateCrossProcessMutex(string mutexName)
+    {
+        var interactiveUserSid = IpcPipeSecurity.ResolveInteractiveUserSid();
+        // Protected DACL granting SYNCHRONIZE | MUTEX_MODIFY_STATE (0x00100001) only to interactive user, Administrators, and SYSTEM.
+        var sddl = $"D:P(A;;0x00100001;;;{interactiveUserSid.Value})(A;;0x00100001;;;BA)(A;;0x00100001;;;SY)";
+
+        if (ConvertStringSecurityDescriptorToSecurityDescriptor(sddl, SddlRevision1, out var securityDescriptor, IntPtr.Zero))
+        {
+            try
+            {
+                var attributes = new SecurityAttributes
+                {
+                    Length = Marshal.SizeOf<SecurityAttributes>(),
+                    SecurityDescriptor = securityDescriptor,
+                    InheritHandle = false
+                };
+
+                var handle = CreateMutex(ref attributes, initialOwner: false, mutexName);
+                if (handle != IntPtr.Zero)
+                {
+                    return handle;
+                }
+            }
+            finally
+            {
+                _ = LocalFree(securityDescriptor);
+            }
+        }
+
+        var existing = OpenMutex(MutexSyncModifyAccess, inheritHandle: false, mutexName);
+        if (existing != IntPtr.Zero)
+        {
+            return existing;
+        }
+
+        return CreateMutexDefaultSecurity(IntPtr.Zero, initialOwner: false, mutexName);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SecurityAttributes
+    {
+        public int Length;
+        public IntPtr SecurityDescriptor;
+        [MarshalAs(UnmanagedType.Bool)]
+        public bool InheritHandle;
+    }
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool ConvertStringSecurityDescriptorToSecurityDescriptor(
+        string stringSecurityDescriptor,
+        uint stringSdRevision,
+        out IntPtr securityDescriptor,
+        IntPtr securityDescriptorSize);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr LocalFree(IntPtr hMem);
+
+    [DllImport("kernel32.dll", EntryPoint = "CreateMutexW", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr CreateMutex(ref SecurityAttributes mutexAttributes, bool initialOwner, string name);
+
+    [DllImport("kernel32.dll", EntryPoint = "CreateMutexW", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr CreateMutexDefaultSecurity(IntPtr mutexAttributes, bool initialOwner, string name);
+
+    [DllImport("kernel32.dll", EntryPoint = "OpenMutexW", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr OpenMutex(uint desiredAccess, bool inheritHandle, string name);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool ReleaseMutex(IntPtr handle);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool CloseHandle(IntPtr handle);
+
+    private static string BuildScopedMutexName(string fullDirectoryPath)
+    {
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(fullDirectoryPath.ToUpperInvariant()));
+        return DefaultMutexName + "." + Convert.ToHexString(hash.AsSpan(0, 8));
     }
 
     private static AppConfiguration ReadConfiguration(string path)

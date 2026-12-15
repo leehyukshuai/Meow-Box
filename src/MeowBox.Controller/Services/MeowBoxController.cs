@@ -569,13 +569,19 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         }
 
         var snapshot = CaptureConfigurationSnapshot();
-        await Task.Run(() =>
+        var merged = await Task.Run(() =>
         {
             lock (_configWriteSync)
             {
-                _configService.Save(snapshot);
+                return _configService.Update(disk => ApplyControllerSnapshotToDisk(
+                    disk,
+                    snapshot,
+                    includePerformanceModePreference: false,
+                    includeChargeLimitPreference: false));
             }
         });
+        _configuration.Preferences.PreferredPerformanceModeKey = merged.Preferences.PreferredPerformanceModeKey;
+        _configuration.Preferences.PreferredChargeLimitPercent = merged.Preferences.PreferredChargeLimitPercent;
 
         await ReloadWorkerAsync();
     }
@@ -811,7 +817,7 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
             }
 
             _configuration.Preferences.PreferredPerformanceModeKey = normalizedModeKey;
-            SaveConfiguration();
+            SaveConfiguration(includePerformanceModePreference: true);
             ApplyWorkerSnapshot(response.Status);
             BatteryControlStatusMessage = ResourceStringService.GetString("Battery.Status.PerformanceUpdated", "Performance mode updated.");
         }
@@ -866,7 +872,7 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         BatteryStateKnown = true;
         BatteryControlSupported = true;
         _configuration.Preferences.PreferredChargeLimitPercent = normalizedPercent;
-        SaveConfiguration();
+        SaveConfiguration(includeChargeLimitPreference: true);
 
         try
         {
@@ -887,7 +893,7 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         {
             CurrentChargeLimitPercent = previousPercent;
             _configuration.Preferences.PreferredChargeLimitPercent = previousPercent;
-            SaveConfiguration();
+            SaveConfiguration(includeChargeLimitPreference: true);
             return false;
         }
     }
@@ -897,6 +903,7 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         _configuration.Preferences.ResetChargeLimitToFullOnStartup = enabled;
         ResetChargeLimitToFullOnStartup = enabled;
         SaveConfiguration();
+        _ = ReloadWorkerAsync();
     }
 
     public async Task<bool> StartWorkerServiceAsync()
@@ -1387,7 +1394,6 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
     public void RestoreDefaults()
     {
         _configuration = _configService.RestoreDefaultFile();
-        _configService.Save(_configuration);
         App.ThemeService.ApplyPreference(_configuration.Theme);
         ReloadCollectionsFromConfiguration();
         OnPropertyChanged(nameof(ThemePreference));
@@ -1460,7 +1466,9 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         };
     }
 
-    private void SaveConfiguration()
+    private void SaveConfiguration(
+        bool includePerformanceModePreference = false,
+        bool includeChargeLimitPreference = false)
     {
         if (IsReloadingConfiguration)
         {
@@ -1469,10 +1477,50 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
 
         CancelPendingDebouncedSave();
         var snapshot = CaptureConfigurationSnapshot();
+        AppConfiguration merged;
         lock (_configWriteSync)
         {
-            _configService.Save(snapshot);
+            merged = _configService.Update(disk => ApplyControllerSnapshotToDisk(
+                disk,
+                snapshot,
+                includePerformanceModePreference,
+                includeChargeLimitPreference));
         }
+
+        _configuration.Preferences.PreferredPerformanceModeKey = merged.Preferences.PreferredPerformanceModeKey;
+        _configuration.Preferences.PreferredChargeLimitPercent = merged.Preferences.PreferredChargeLimitPercent;
+    }
+
+    private static void ApplyControllerSnapshotToDisk(
+        AppConfiguration disk,
+        AppConfiguration snapshot,
+        bool includePerformanceModePreference,
+        bool includeChargeLimitPreference)
+    {
+        disk.Theme = snapshot.Theme;
+        disk.Keys = [.. snapshot.Keys];
+        disk.Mappings = [.. snapshot.Mappings];
+        disk.Touchpad = snapshot.Touchpad;
+
+        var preservedPerformanceMode = disk.Preferences.PreferredPerformanceModeKey;
+        var preservedChargeLimit = disk.Preferences.PreferredChargeLimitPercent;
+
+        disk.Preferences.Language = snapshot.Preferences.Language;
+        disk.Preferences.IsListening = snapshot.Preferences.IsListening;
+        disk.Preferences.ShowTrayIcon = snapshot.Preferences.ShowTrayIcon;
+        disk.Preferences.EnableTrayQuickHub = snapshot.Preferences.EnableTrayQuickHub;
+        disk.Preferences.ShowEasterEggs = snapshot.Preferences.ShowEasterEggs;
+        disk.Preferences.PerformanceModeCycleKeys = [.. snapshot.Preferences.PerformanceModeCycleKeys];
+        disk.Preferences.SwitchToBatteryModeOnDcThresholdPercent = snapshot.Preferences.SwitchToBatteryModeOnDcThresholdPercent;
+        disk.Preferences.ResetChargeLimitToFullOnStartup = snapshot.Preferences.ResetChargeLimitToFullOnStartup;
+        disk.Preferences.Osd = snapshot.Preferences.Osd;
+
+        disk.Preferences.PreferredPerformanceModeKey = includePerformanceModePreference
+            ? snapshot.Preferences.PreferredPerformanceModeKey
+            : preservedPerformanceMode;
+        disk.Preferences.PreferredChargeLimitPercent = includeChargeLimitPreference
+            ? snapshot.Preferences.PreferredChargeLimitPercent
+            : preservedChargeLimit;
     }
 
     private async Task ReloadWorkerAsync()

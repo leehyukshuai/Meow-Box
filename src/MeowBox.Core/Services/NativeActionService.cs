@@ -10,6 +10,23 @@ namespace MeowBox.Core.Services;
 public sealed class NativeActionService
 {
     private static readonly object BrightnessDeviceSync = new();
+    private readonly Func<UnelevatedLaunchRequest, (bool Success, string ErrorMessage)> _unelevatedLauncher;
+
+    public NativeActionService()
+        : this(DefaultUnelevatedLaunch)
+    {
+    }
+
+    internal NativeActionService(Func<UnelevatedLaunchRequest, (bool Success, string ErrorMessage)> unelevatedLauncher)
+    {
+        _unelevatedLauncher = unelevatedLauncher ?? throw new ArgumentNullException(nameof(unelevatedLauncher));
+    }
+
+    private static (bool Success, string ErrorMessage) DefaultUnelevatedLaunch(UnelevatedLaunchRequest request)
+    {
+        var started = UnelevatedProcessLauncher.TryStart(request, out var errorMessage);
+        return (started, errorMessage);
+    }
 
     public void OpenSettings()
     {
@@ -277,40 +294,69 @@ public sealed class NativeActionService
             return;
         }
 
+        var request = BuildConfiguredLaunchRequest(target, arguments);
+        LaunchUnelevated(request);
+    }
+
+    internal static UnelevatedLaunchRequest BuildConfiguredLaunchRequest(string target, string? arguments)
+    {
         var normalizedTarget = target.Trim();
         if (normalizedTarget.StartsWith("shell:AppsFolder\\", StringComparison.OrdinalIgnoreCase))
         {
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = "explorer.exe",
-                Arguments = normalizedTarget,
-                UseShellExecute = true
-            });
+            return new UnelevatedLaunchRequest(
+                Target: "explorer.exe",
+                Arguments: normalizedTarget,
+                WorkingDirectory: null,
+                Verb: "open",
+                ShowCommand: 1);
+        }
+
+        return new UnelevatedLaunchRequest(
+            Target: normalizedTarget,
+            Arguments: string.IsNullOrEmpty(arguments) ? null : arguments,
+            WorkingDirectory: ResolveWorkingDirectory(normalizedTarget),
+            Verb: "open",
+            ShowCommand: 1);
+    }
+
+    private void Launch(string target)
+    {
+        if (string.IsNullOrWhiteSpace(target))
+        {
             return;
         }
 
-        Process.Start(new ProcessStartInfo
-        {
-            FileName = normalizedTarget,
-            Arguments = arguments ?? string.Empty,
-            UseShellExecute = true,
-            WorkingDirectory = ResolveWorkingDirectory(normalizedTarget)
-        });
+        var normalizedTarget = target.Trim();
+        LaunchUnelevated(new UnelevatedLaunchRequest(
+            Target: normalizedTarget,
+            Arguments: null,
+            WorkingDirectory: ResolveWorkingDirectory(normalizedTarget),
+            Verb: "open",
+            ShowCommand: 1));
     }
 
-    private static void Launch(string target)
+    private void LaunchUnelevated(UnelevatedLaunchRequest request)
     {
-        Process.Start(new ProcessStartInfo
+        var (success, errorMessage) = _unelevatedLauncher(request);
+        if (!success)
         {
-            FileName = target,
-            UseShellExecute = true
-        });
+            // Never fall back to elevated Process.Start for standard user applications or targets.
+            throw new InvalidOperationException(
+                string.IsNullOrWhiteSpace(errorMessage)
+                    ? $"Failed to launch '{request.Target}' as a standard user."
+                    : errorMessage);
+        }
     }
 
-    private static string ResolveWorkingDirectory(string target)
+    internal static string? ResolveWorkingDirectory(string target)
     {
         try
         {
+            if (!Path.IsPathRooted(target))
+            {
+                return null;
+            }
+
             var directory = Path.GetDirectoryName(target);
             if (!string.IsNullOrWhiteSpace(directory) && Directory.Exists(directory))
             {
@@ -321,7 +367,7 @@ public sealed class NativeActionService
         {
         }
 
-        return AppContext.BaseDirectory;
+        return null;
     }
 
     private static bool? TryGetTouchpadEnabled()
