@@ -1355,7 +1355,7 @@
   <data name="NfcBackupCardTitleText.Text" xml:space="preserve"><value>Backup and restore</value></data>
   <data name="NfcExportButton.Content" xml:space="preserve"><value>Export 2044B image</value></data>
   <data name="NfcImportButton.Content" xml:space="preserve"><value>Import &amp; restore</value></data>
-  <data name="NfcRestoreFactoryButton.Content" xml:space="preserve"><value>Restore original backup</value></data>
+  <data name="NfcRestoreFactoryButton.Content" xml:space="preserve"><value>Restore factory settings</value></data>
   <data name="NfcOpenBackupFolderButton.Content" xml:space="preserve"><value>Backup folder</value></data>
   <data name="Nfc.Summary.Empty" xml:space="preserve"><value>No NDEF records found</value></data>
   <data name="Nfc.Status.Detected" xml:space="preserve"><value>Detected</value></data>
@@ -1375,17 +1375,17 @@
   <data name="Nfc.Write.PlaceholderText" xml:space="preserve"><value>Enter text to store on the NFC tag</value></data>
   <data name="Nfc.Write.PlaceholderUri" xml:space="preserve"><value>https://example.com</value></data>
   <data name="Nfc.Write.ByteCountFormat" xml:space="preserve"><value>Estimated size: {0} / {1} B</value></data>
-  <data name="Nfc.Backup.StatusWithFactory" xml:space="preserve"><value>Original factory backup is safely preserved ({0} backup file(s) saved locally).</value></data>
-  <data name="Nfc.Backup.StatusNoFactory" xml:space="preserve"><value>No backup created yet. Your first write automatically preserves an original factory backup.</value></data>
+  <data name="Nfc.Backup.StatusWithFactory" xml:space="preserve"><value>Factory default backup is preserved ({0} backup file(s) saved locally).</value></data>
+  <data name="Nfc.Backup.StatusNoFactory" xml:space="preserve"><value>No backup created yet. Your first write automatically preserves factory default data.</value></data>
   <data name="Nfc.Confirm.Write.Title" xml:space="preserve"><value>Write to built-in NFC tag?</value></data>
   <data name="Nfc.Confirm.Write.Body" xml:space="preserve"><value>Meow Box will automatically back up the current 2044-byte tag image first (preserving an original factory backup), write only changed blocks in user EEPROM 0x0000-0x01FE, and verify the full read-back.</value></data>
   <data name="Nfc.Confirm.Write.Primary" xml:space="preserve"><value>Back up &amp; write</value></data>
   <data name="Nfc.Confirm.Restore.Title" xml:space="preserve"><value>Restore 2044-byte image to NFC tag?</value></data>
   <data name="Nfc.Confirm.Restore.Body" xml:space="preserve"><value>This will back up the current tag, write changed blocks from {0} (SHA-256: {1}), and verify read-back.</value></data>
   <data name="Nfc.Confirm.Restore.Primary" xml:space="preserve"><value>Restore image</value></data>
-  <data name="Nfc.Confirm.RestoreFactory.Title" xml:space="preserve"><value>Restore original factory backup?</value></data>
-  <data name="Nfc.Confirm.RestoreFactory.Body" xml:space="preserve"><value>This will restore the first saved original-factory.bin image back to user EEPROM 0x0000-0x01FE and verify read-back.</value></data>
-  <data name="Nfc.Confirm.RestoreFactory.Primary" xml:space="preserve"><value>Restore original</value></data>
+  <data name="Nfc.Confirm.RestoreFactory.Title" xml:space="preserve"><value>Restore factory settings?</value></data>
+  <data name="Nfc.Confirm.RestoreFactory.Body" xml:space="preserve"><value>This restores the original factory default data saved before your first custom write and verifies the tag.</value></data>
+  <data name="Nfc.Confirm.RestoreFactory.Primary" xml:space="preserve"><value>Restore factory settings</value></data>
   <data name="Nfc.Message.ReadSuccess.Title" xml:space="preserve"><value>Tag read complete</value></data>
   <data name="Nfc.Message.ReadSuccess.Body" xml:space="preserve"><value>Read {0} bytes ({1} used) from user EEPROM 0x0000-0x01FE.</value></data>
   <data name="Nfc.Message.WriteSuccess.Title" xml:space="preserve"><value>Tag updated and verified</value></data>
@@ -1408,4 +1408,108 @@
   <data name="Battery.Cycle.ClickToDisableTooltip" xml:space="preserve"><value>Click to exclude from cycle, or drag to reorder</value></data>
   <data name="Battery.Cycle.ClickToEnableTooltip" xml:space="preserve"><value>Click to include in cycle</value></data>
   <data name="Battery.Cycle.KeepOneTooltip" xml:space="preserve"><value>At least one mode must remain enabled</value></data>
+  <!-- Lane C -->
+  <data name="NfcCurrentEyebrowText.Text" xml:space="preserve"><value>CURRENT CONTENT</value></data>
+  <data name="NfcWriteSectionTitleText.Text" xml:space="preserve"><value>Write content</value></data>
+  <data name="NfcWriteSectionSubtitleText.Text" xml:space="preserve"><value>Choose a content type below, fill in the details, and write it to the touchpad NFC tag.</value></data>
+  <data name="NfcScenarioWifiTitleText.Text" xml:space="preserve"><value>Wi-Fi</value></data>
+  <data name="NfcScenarioWifiSubtitleText.Text" xml:space="preserve"><value>Tap to join Wi-Fi</value></data>
+  <data name="NfcScenarioUrlTitleText.Text" xml:space="preserve"><value>Website</value></data>
+  <data name="NfcScenarioUrlSubtitleText.Text" xml:space="preserve"><value>Tap to open a link</value></data>
+  <data name="NfcScenarioContactTitleText.Text" xml:space="preserve"><value>Contact</value></data>
+  <data name="NfcScenarioContactSubtitleText.Text" xml:space="preserve"><value>Card, phone, or email</value></data>
+  <data name="NfcScenarioNoteTitleText.Text" xml:space="preserve"><value>Text</value></data>
+  <data name="NfcScenarioNoteSubtitleText.Text" xml:space="preserve"><value>Show custom text</value></data>
+  <data name="NfcWifiSsidLabelText.Text" xml:space="preserve"><value>Network name (SSID)</value></data>
+  <data name="NfcWifiSsidTextBox.PlaceholderText" xml:space="preserve"><value>Home_5G</value></data>
+  <data name="NfcWifiAuthLabelText.Text" xml:space="preserve"><value>Security</value></data>
+  <data name="NfcWifiAuthWpa2Item.Content" xml:space="preserve"><value>WPA / WPA2 / WPA3</value></data>
+  <data name="NfcWifiAuthWpaItem.Content" xml:space="preserve"><value>WPA</value></data>
+  <data name="NfcWifiAuthWepItem.Content" xml:space="preserve"><value>WEP</value></data>
+  <data name="NfcWifiAuthOpenItem.Content" xml:space="preserve"><value>None (Open)</value></data>
+  <data name="NfcWifiPasswordLabelText.Text" xml:space="preserve"><value>Password</value></data>
+  <data name="NfcWifiPasswordBox.PlaceholderText" xml:space="preserve"><value>Enter Wi-Fi password</value></data>
+  <data name="NfcUrlPresetsLabelText.Text" xml:space="preserve"><value>Quick prefixes</value></data>
+  <data name="NfcUrlPresetSocialButton.Content" xml:space="preserve"><value>Bilibili</value></data>
+  <data name="NfcUrlPresetDocsButton.Content" xml:space="preserve"><value>Docs</value></data>
+  <data name="NfcUrlAddressLabelText.Text" xml:space="preserve"><value>Web address (https:// is added automatically)</value></data>
+  <data name="NfcUrlTextBox.PlaceholderText" xml:space="preserve"><value>example.com</value></data>
+  <data name="NfcContactModeVCardButton.Content" xml:space="preserve"><value>Contact card</value></data>
+  <data name="NfcContactModeTelButton.Content" xml:space="preserve"><value>Phone</value></data>
+  <data name="NfcContactModeMailButton.Content" xml:space="preserve"><value>Email</value></data>
+  <data name="NfcContactNameLabelText.Text" xml:space="preserve"><value>Name</value></data>
+  <data name="NfcContactNameTextBox.PlaceholderText" xml:space="preserve"><value>Your name</value></data>
+  <data name="NfcContactPhoneLabelText.Text" xml:space="preserve"><value>Phone</value></data>
+  <data name="NfcContactPhoneTextBox.PlaceholderText" xml:space="preserve"><value>+1 555 010 0000</value></data>
+  <data name="NfcContactEmailLabelText.Text" xml:space="preserve"><value>Email</value></data>
+  <data name="NfcContactEmailTextBox.PlaceholderText" xml:space="preserve"><value>name@example.com</value></data>
+  <data name="NfcContactWebsiteLabelText.Text" xml:space="preserve"><value>Website (optional)</value></data>
+  <data name="NfcContactWebsiteTextBox.PlaceholderText" xml:space="preserve"><value>example.com</value></data>
+  <data name="NfcNoteTemplateLostButton.Content" xml:space="preserve"><value>Lost &amp; found</value></data>
+  <data name="NfcNoteTemplateDeviceButton.Content" xml:space="preserve"><value>Device note</value></data>
+  <data name="NfcNoteContentLabelText.Text" xml:space="preserve"><value>Text content</value></data>
+  <data name="NfcNoteTextBox.PlaceholderText" xml:space="preserve"><value>Enter text to display when tapped</value></data>
+  <data name="NfcPreviewLabelText.Text" xml:space="preserve"><value>Tap preview</value></data>
+  <data name="NfcRestoreFactoryButtonText.Text" xml:space="preserve"><value>Restore factory settings</value></data>
+  <data name="NfcAdvancedHeaderTitleText.Text" xml:space="preserve"><value>Advanced options &amp; backups</value></data>
+  <data name="NfcAdvancedHeaderSubtitleText.Text" xml:space="preserve"><value>Hardware details, raw records, and 2044B image backups</value></data>
+  <data name="Nfc.Note.TemplateLost" xml:space="preserve"><value>If found, please contact: </value></data>
+  <data name="Nfc.Note.TemplateDevice" xml:space="preserve"><value>Device note: </value></data>
+  <data name="Nfc.Confirm.WriteScenario.Body" xml:space="preserve"><value>Content to write: {0}&#10;&#10;Meow Box backs up the current tag automatically before writing (preserving factory default data on your first write) and verifies the tag after writing.</value></data>
+  <data name="Nfc.Confirm.SummaryWifi" xml:space="preserve"><value>Wi-Fi ({0})</value></data>
+  <data name="Nfc.Confirm.SummaryContact" xml:space="preserve"><value>Contact card ({0})</value></data>
+  <data name="Nfc.RestoreFactory.AlreadyDefaultTitle" xml:space="preserve"><value>Restore factory settings</value></data>
+  <data name="Nfc.RestoreFactory.AlreadyDefaultBody" xml:space="preserve"><value>The tag already contains factory default data. After your first custom write, you can restore factory settings here.</value></data>
+  <data name="Nfc.RecordKind.Wifi" xml:space="preserve"><value>Wi-Fi</value></data>
+  <data name="Nfc.RecordKind.VCard" xml:space="preserve"><value>vCard</value></data>
+  <data name="Nfc.Assurance.HasBackup" xml:space="preserve"><value>Factory default backup is preserved and can be restored at any time.</value></data>
+  <data name="Nfc.Assurance.AutoBackup" xml:space="preserve"><value>Factory default data is backed up automatically before your first write and can be restored at any time.</value></data>
+  <data name="Nfc.Hero.ServiceStopped.Title" xml:space="preserve"><value>Background service not running</value></data>
+  <data name="Nfc.Hero.ServiceStopped.Body" xml:space="preserve"><value>Start the background service above to read or write the built-in NFC tag.</value></data>
+  <data name="Nfc.Hero.Unavailable.Title" xml:space="preserve"><value>Built-in NFC unavailable</value></data>
+  <data name="Nfc.Hero.Unavailable.Body" xml:space="preserve"><value>NTAG5 hardware or the OEM driver was not detected on this device.</value></data>
+  <data name="Nfc.Hero.Reading.Title" xml:space="preserve"><value>Reading tag...</value></data>
+  <data name="Nfc.Hero.Reading.Body" xml:space="preserve"><value>Reading current content from the touchpad NFC tag.</value></data>
+  <data name="Nfc.Hero.NotRead.Title" xml:space="preserve"><value>Built-in NFC tag</value></data>
+  <data name="Nfc.Hero.NotRead.Body" xml:space="preserve"><value>Select "Read tag" to inspect what is currently stored on the touchpad NFC tag.</value></data>
+  <data name="Nfc.Pill.FactoryDefault" xml:space="preserve"><value>Factory default</value></data>
+  <data name="Nfc.Pill.Custom" xml:space="preserve"><value>Custom</value></data>
+  <data name="Nfc.Hero.XiaomiShare.Title" xml:space="preserve"><value>Xiaomi Share</value></data>
+  <data name="Nfc.Hero.XiaomiShare.Body" xml:space="preserve"><value>Tap a Xiaomi phone on the touchpad to trigger Xiaomi Share.</value></data>
+  <data name="Nfc.Hero.Wifi.Title" xml:space="preserve"><value>Wi-Fi network</value></data>
+  <data name="Nfc.Hero.Wifi.Body" xml:space="preserve"><value>Tap a phone on the touchpad to prompt connecting to this Wi-Fi network.</value></data>
+  <data name="Nfc.Wifi.NoPassword" xml:space="preserve"><value>No password</value></data>
+  <data name="Nfc.Wifi.PasswordMasked" xml:space="preserve"><value>Password: ••••••••</value></data>
+  <data name="Nfc.Wifi.AuthOpen" xml:space="preserve"><value>Open</value></data>
+  <data name="Nfc.Hero.WebUrl.Title" xml:space="preserve"><value>Website</value></data>
+  <data name="Nfc.Hero.WebUrl.Body" xml:space="preserve"><value>Tap a phone on the touchpad to open this link in a browser.</value></data>
+  <data name="Nfc.Hero.ContactCard.Title" xml:space="preserve"><value>Contact card</value></data>
+  <data name="Nfc.Hero.ContactCard.Body" xml:space="preserve"><value>Tap a phone on the touchpad to save this contact.</value></data>
+  <data name="Nfc.Hero.Phone.Pill" xml:space="preserve"><value>Phone</value></data>
+  <data name="Nfc.Hero.Phone.Title" xml:space="preserve"><value>Phone number</value></data>
+  <data name="Nfc.Hero.Phone.Body" xml:space="preserve"><value>Tap a phone on the touchpad to dial this number.</value></data>
+  <data name="Nfc.Hero.Email.Pill" xml:space="preserve"><value>Email</value></data>
+  <data name="Nfc.Hero.Email.Title" xml:space="preserve"><value>Email address</value></data>
+  <data name="Nfc.Hero.Email.Body" xml:space="preserve"><value>Tap a phone on the touchpad to compose an email.</value></data>
+  <data name="Nfc.Hero.TextNote.Title" xml:space="preserve"><value>Text</value></data>
+  <data name="Nfc.Hero.TextNote.Body" xml:space="preserve"><value>Tap a phone on the touchpad to view this text.</value></data>
+  <data name="Nfc.Hero.Empty.Title" xml:space="preserve"><value>Empty tag</value></data>
+  <data name="Nfc.Hero.Empty.Body" xml:space="preserve"><value>No readable NDEF content was found on the tag.</value></data>
+  <data name="Nfc.Hero.Custom.Title" xml:space="preserve"><value>Custom data</value></data>
+  <data name="Nfc.Hero.Custom.Body" xml:space="preserve"><value>The tag contains vendor or non-standard data. Expand Advanced options below to inspect.</value></data>
+  <data name="Nfc.Preview.WifiEmpty" xml:space="preserve"><value>Enter a network name to preview the Wi-Fi prompt.</value></data>
+  <data name="Nfc.Preview.WifiFormat" xml:space="preserve"><value>Tapping a phone prompts to join "{0}".</value></data>
+  <data name="Nfc.Validation.WifiSsidTooLong" xml:space="preserve"><value>Wi-Fi network name cannot exceed 32 bytes.</value></data>
+  <data name="Nfc.Validation.WifiPasswordRequired" xml:space="preserve"><value>Enter a Wi-Fi password, or switch security to None (Open).</value></data>
+  <data name="Nfc.Validation.WifiPasswordTooLong" xml:space="preserve"><value>Wi-Fi password cannot exceed 64 bytes.</value></data>
+  <data name="Nfc.Preview.UrlEmpty" xml:space="preserve"><value>Enter a web address to preview the browser link.</value></data>
+  <data name="Nfc.Preview.UrlFormat" xml:space="preserve"><value>Tapping a phone opens {0} in the browser.</value></data>
+  <data name="Nfc.Preview.NoteEmpty" xml:space="preserve"><value>Enter text to preview what displays when tapped.</value></data>
+  <data name="Nfc.Preview.NoteFormat" xml:space="preserve"><value>Tapping a phone displays "{0}".</value></data>
+  <data name="Nfc.Preview.PhoneEmpty" xml:space="preserve"><value>Enter a phone number to preview the dial prompt.</value></data>
+  <data name="Nfc.Preview.PhoneFormat" xml:space="preserve"><value>Tapping a phone prompts to dial {0}.</value></data>
+  <data name="Nfc.Preview.EmailEmpty" xml:space="preserve"><value>Enter an email address to preview the mail action.</value></data>
+  <data name="Nfc.Preview.EmailFormat" xml:space="preserve"><value>Tapping a phone opens mail to {0}.</value></data>
+  <data name="Nfc.Preview.ContactEmpty" xml:space="preserve"><value>Enter at least one contact field to preview the contact card.</value></data>
+  <data name="Nfc.Preview.ContactFormat" xml:space="preserve"><value>Tapping a phone prompts to save contact "{0}".</value></data>
 </root>

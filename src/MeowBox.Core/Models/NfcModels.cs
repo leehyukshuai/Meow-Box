@@ -89,8 +89,51 @@ public static class NfcRecordKind
 {
     public const string Text = "Text";
     public const string Uri = "Uri";
+    public const string Wifi = "Wifi";
+    public const string VCard = "VCard";
     public const string Other = "Other";
 }
+
+public enum NfcWifiAuthType
+{
+    Wpa2Wpa3 = 0,
+    Wpa = 1,
+    Wep = 2,
+    Open = 3
+}
+
+public sealed record NfcWifiConfig(
+    string Ssid,
+    string Password = "",
+    NfcWifiAuthType AuthType = NfcWifiAuthType.Wpa2Wpa3);
+
+public sealed record NfcVCardContact(
+    string Name,
+    string Phone = "",
+    string Email = "",
+    string Website = "",
+    string Organization = "");
+
+public enum NfcTagScenarioKind
+{
+    Unknown = 0,
+    Empty = 1,
+    XiaomiShare = 2,
+    Wifi = 3,
+    WebUrl = 4,
+    ContactCard = 5,
+    PhoneCall = 6,
+    Email = 7,
+    TextNote = 8,
+    CustomData = 9
+}
+
+public sealed record NfcDetectedScenario(
+    NfcTagScenarioKind Kind,
+    string PrimaryDetail = "",
+    string SecondaryDetail = "",
+    NfcWifiConfig? WifiConfig = null,
+    NfcVCardContact? Contact = null);
 
 public sealed class NfcParsedRecord
 {
@@ -107,6 +150,10 @@ public sealed class NfcParsedRecord
     public int PayloadLength { get; set; }
 
     public string PreviewHex { get; set; } = string.Empty;
+
+    public NfcWifiAuthType? WifiAuthType { get; set; }
+
+    public bool WifiHasPassword { get; set; }
 }
 
 public sealed class NfcParsedImage
