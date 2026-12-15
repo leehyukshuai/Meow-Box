@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using MeowBox.Core.Models;
 using MeowBox.Core.Services;
 using Xunit;
@@ -610,6 +611,57 @@ public sealed class NfcTests
         var (hardwarePresent, driverRunning) = SpbNtag5Device.ProbeHardwareAndDriver();
         // On Xiaomi Book Pro 14 2026 both are true; on non-NTAG5 machines both cleanly return false without throwing.
         Assert.True(hardwarePresent || !driverRunning || driverRunning);
+    }
+
+    [Fact]
+    public void NfcInPlaceStatusAndBadgeLocalizationKeysExistInEnglishAndChinese()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Directory.Build.props")))
+        {
+            dir = dir.Parent;
+        }
+
+        Assert.NotNull(dir);
+        string[] requiredKeys =
+        [
+            "Nfc.Status.ServiceStoppedDescription",
+            "Nfc.Status.ReadingDescription",
+            "Nfc.Status.Writing",
+            "Nfc.Status.WritingDescription",
+            "Nfc.Status.Restoring",
+            "Nfc.Status.RestoringDescription",
+            "Nfc.Status.RetryHint",
+            "Nfc.Badge.Ready",
+            "Nfc.Badge.Reading",
+            "Nfc.Badge.Writing",
+            "Nfc.Badge.Restoring",
+            "Nfc.Badge.Unavailable",
+            "Nfc.Badge.AdminRequired",
+            "Nfc.Badge.Failed",
+            "Nfc.Badge.RestoreFailed",
+            "Nfc.Badge.ReadFailed",
+            "NfcWriteButton.Content",
+            "NfcChooseAction.Text"
+        ];
+
+        foreach (var culture in new[] { "en-US", "zh-CN" })
+        {
+            var reswPath = Path.Combine(dir!.FullName, "src", "MeowBox.Controller", "Strings", culture, "Resources.resw");
+            var entries = XDocument.Load(reswPath).Root!
+                .Elements("data")
+                .ToDictionary(
+                    e => e.Attribute("name")!.Value,
+                    e => e.Element("value")?.Value ?? string.Empty,
+                    StringComparer.Ordinal);
+
+            foreach (var key in requiredKeys)
+            {
+                Assert.True(entries.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value), $"Missing '{key}' for {culture}.");
+                Assert.DoesNotContain('\uFFFD', value);
+                Assert.DoesNotContain("??", value);
+            }
+        }
     }
 
     private sealed class CorruptReadBackDevice(byte[] initial, Func<bool> shouldCorrupt) : INtag5Device

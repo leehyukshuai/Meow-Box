@@ -3,7 +3,6 @@ using System.Runtime.InteropServices;
 using Microsoft.UI;
 using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Input;
-using Microsoft.UI.Text;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -270,6 +269,12 @@ public sealed partial class MainWindow : Window
         var activeBorder = new SolidColorBrush(isDark
             ? Color.FromArgb(46, 224, 242, 255)
             : Color.FromArgb(42, 35, 77, 124));
+        var activeFg = new SolidColorBrush(isDark
+            ? Color.FromArgb(255, 245, 248, 255)
+            : Color.FromArgb(255, 22, 35, 55));
+        var inactiveFg = new SolidColorBrush(isDark
+            ? Color.FromArgb(204, 194, 207, 225)
+            : Color.FromArgb(212, 70, 89, 114));
         var transparent = new SolidColorBrush(Colors.Transparent);
 
         foreach (var (key, item) in _navItems)
@@ -277,7 +282,7 @@ public sealed partial class MainWindow : Window
             var isSelected = string.Equals(key, activeKey, StringComparison.OrdinalIgnoreCase);
             item.Button.Background = isSelected ? activeBg : transparent;
             item.Button.BorderBrush = isSelected ? activeBorder : transparent;
-            item.Label.FontWeight = isSelected ? FontWeights.SemiBold : FontWeights.Normal;
+            item.Button.Foreground = isSelected ? activeFg : inactiveFg;
             item.Indicator.Visibility = isSelected ? Visibility.Visible : Visibility.Collapsed;
         }
     }

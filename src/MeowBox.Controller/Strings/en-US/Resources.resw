@@ -1408,6 +1408,22 @@
   <data name="Nfc.Error.ReadFailed" xml:space="preserve"><value>Could not read touchpad NFC. Reopen this page to try again.</value></data>
   <data name="Nfc.Error.WriteFailed" xml:space="preserve"><value>Could not update touchpad NFC.</value></data>
   <data name="Nfc.Error.RestoreFailed" xml:space="preserve"><value>Could not restore the original tap action.</value></data>
+  <data name="Nfc.Status.ServiceStoppedDescription" xml:space="preserve"><value>Start the background service to view or update touchpad NFC.</value></data>
+  <data name="Nfc.Status.ReadingDescription" xml:space="preserve"><value>Checking the current tap action.</value></data>
+  <data name="Nfc.Status.Writing" xml:space="preserve"><value>Writing to touchpad…</value></data>
+  <data name="Nfc.Status.WritingDescription" xml:space="preserve"><value>Will verify automatically once complete.</value></data>
+  <data name="Nfc.Status.Restoring" xml:space="preserve"><value>Restoring factory default…</value></data>
+  <data name="Nfc.Status.RestoringDescription" xml:space="preserve"><value>Will verify automatically once complete.</value></data>
+  <data name="Nfc.Status.RetryHint" xml:space="preserve"><value>Check that the service is running and try again.</value></data>
+  <data name="Nfc.Badge.Ready" xml:space="preserve"><value>Ready ✓</value></data>
+  <data name="Nfc.Badge.Reading" xml:space="preserve"><value>Reading…</value></data>
+  <data name="Nfc.Badge.Writing" xml:space="preserve"><value>Writing…</value></data>
+  <data name="Nfc.Badge.Restoring" xml:space="preserve"><value>Restoring…</value></data>
+  <data name="Nfc.Badge.Unavailable" xml:space="preserve"><value>Unavailable</value></data>
+  <data name="Nfc.Badge.AdminRequired" xml:space="preserve"><value>Admin required</value></data>
+  <data name="Nfc.Badge.Failed" xml:space="preserve"><value>Write failed</value></data>
+  <data name="Nfc.Badge.RestoreFailed" xml:space="preserve"><value>Restore failed</value></data>
+  <data name="Nfc.Badge.ReadFailed" xml:space="preserve"><value>Read failed</value></data>
   <!-- Lane A -->
   <data name="TrayQuickHubText.Text" xml:space="preserve"><value>Quick panel on tray click</value></data>
   <data name="TrayQuickHubDescription.Text" xml:space="preserve"><value>Click the tray icon to open quick controls. Turn this off to open the main window instead.</value></data>
