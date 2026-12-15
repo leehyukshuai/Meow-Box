@@ -39,6 +39,7 @@ public sealed partial class SettingsPage : Page
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        SettingsRowCat.IsActive = false;
         Controller.PropertyChanged -= OnControllerPropertyChanged;
         CancelPendingOsdPreview();
         Controller.FlushPendingSaves();
@@ -77,6 +78,11 @@ public sealed partial class SettingsPage : Page
             TrayQuickHubToggleSwitch.IsEnabled = Controller.TrayIconEnabled;
             TrayQuickHubToggleSwitch.IsOn = Controller.TrayQuickHubEnabled;
             ShowEasterEggsToggleSwitch.IsOn = Controller.ShowEasterEggs;
+            if (SettingsRowCat.IsActive != Controller.ShowEasterEggs)
+            {
+                SettingsRowCat.Visibility = Controller.ShowEasterEggs ? Visibility.Visible : Visibility.Collapsed;
+                SettingsRowCat.IsActive = Controller.ShowEasterEggs;
+            }
             OsdDurationSlider.Value = Controller.OsdDurationMs;
             OsdOpacitySlider.Value = Controller.OsdBackgroundOpacityPercent;
             OsdSizeSlider.Value = Controller.OsdSizePercent;
@@ -298,7 +304,9 @@ public sealed partial class SettingsPage : Page
             return;
         }
 
-        Controller.SetEasterEggsVisible(ShowEasterEggsToggleSwitch.IsOn);
+        var show = ShowEasterEggsToggleSwitch.IsOn;
+        SettingsRowCat.PlayToggleReveal(show);
+        Controller.SetEasterEggsVisible(show);
     }
 
     private async void OnOpenGitHubClick(object sender, RoutedEventArgs e)

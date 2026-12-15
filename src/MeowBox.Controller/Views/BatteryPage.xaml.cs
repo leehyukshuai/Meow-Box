@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using MeowBox.Controller.Controls;
 using MeowBox.Controller.Services;
 using MeowBox.Controller.ViewModels;
 using MeowBox.Core.Models;
@@ -16,10 +17,6 @@ namespace MeowBox.Controller.Views;
 
 public sealed partial class BatteryPage : Page
 {
-    private const string PerformanceCatLightFill = "#4F463E";
-    private const string PerformanceCatDarkFill = "#D8E0EA";
-    private const double PerformanceCatLightOpacity = 0.24;
-    private const double PerformanceCatDarkOpacity = 0.42;
     private const double CompactOverviewThresholdDip = 780d;
 
     private bool _isLoading;
@@ -50,7 +47,6 @@ public sealed partial class BatteryPage : Page
         ActualThemeChanged += OnActualThemeChanged;
         ApplyStaticLabels();
         UpdateOverviewLayout(ActualWidth);
-        UpdatePerformanceCatArtSources();
         SyncState();
         _ = InitializeBatteryControlsAsync(_pageLifetimeCts.Token);
     }
@@ -58,6 +54,7 @@ public sealed partial class BatteryPage : Page
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         _isActive = false;
+        BatteryModeCat.IsActive = false;
         Controller.PropertyChanged -= OnControllerPropertyChanged;
         Controller.PerformanceCycleModeItems.CollectionChanged -= OnPerformanceCycleItemsChanged;
         ActualThemeChanged -= OnActualThemeChanged;
@@ -143,7 +140,6 @@ public sealed partial class BatteryPage : Page
 
     private void OnActualThemeChanged(FrameworkElement sender, object args)
     {
-        UpdatePerformanceCatArtSources();
         SyncState();
     }
 
@@ -792,69 +788,24 @@ public sealed partial class BatteryPage : Page
 
     private void SetPerformanceCatArt(string? normalizedModeKey)
     {
-        PerformanceSilentCatCanvas.Visibility = Visibility.Collapsed;
-        PerformanceSmartCatCanvas.Visibility = Visibility.Collapsed;
-        PerformanceExtremeCatCanvas.Visibility = Visibility.Collapsed;
-        PerformanceBatteryCatCanvas.Visibility = Visibility.Collapsed;
-
-        if (!Controller.ShowEasterEggs)
+        if (!Controller.ShowEasterEggs || string.IsNullOrWhiteSpace(normalizedModeKey))
         {
+            BatteryModeCat.IsActive = false;
+            BatteryModeCat.Visibility = Visibility.Collapsed;
             return;
         }
 
-        if (string.Equals(normalizedModeKey, BatteryControlCatalog.Silent, StringComparison.OrdinalIgnoreCase))
+        var catMode = normalizedModeKey switch
         {
-            PerformanceSilentCatCanvas.Visibility = Visibility.Visible;
-            return;
-        }
+            var key when string.Equals(key, BatteryControlCatalog.Silent, StringComparison.OrdinalIgnoreCase) => CatDecorationMode.PerformanceSilent,
+            var key when string.Equals(key, BatteryControlCatalog.Extreme, StringComparison.OrdinalIgnoreCase) => CatDecorationMode.PerformanceExtreme,
+            var key when string.Equals(key, BatteryControlCatalog.Battery, StringComparison.OrdinalIgnoreCase) => CatDecorationMode.PerformanceBattery,
+            _ => CatDecorationMode.PerformanceSmart
+        };
 
-        if (string.Equals(normalizedModeKey, BatteryControlCatalog.Extreme, StringComparison.OrdinalIgnoreCase))
-        {
-            PerformanceExtremeCatCanvas.Visibility = Visibility.Visible;
-            return;
-        }
-
-        if (string.Equals(normalizedModeKey, BatteryControlCatalog.Battery, StringComparison.OrdinalIgnoreCase))
-        {
-            PerformanceBatteryCatCanvas.Visibility = Visibility.Visible;
-            return;
-        }
-
-        if (!string.IsNullOrWhiteSpace(normalizedModeKey))
-        {
-            PerformanceSmartCatCanvas.Visibility = Visibility.Visible;
-        }
-    }
-
-    private async void UpdatePerformanceCatArtSources()
-    {
-        var theme = ActualTheme;
-        var fillColor = theme == ElementTheme.Light
-            ? PerformanceCatLightFill
-            : PerformanceCatDarkFill;
-        var opacity = theme == ElementTheme.Light
-            ? PerformanceCatLightOpacity
-            : PerformanceCatDarkOpacity;
-
-        PerformanceSilentCatCanvas.Opacity = opacity;
-        PerformanceSmartCatCanvas.Opacity = opacity;
-        PerformanceExtremeCatCanvas.Opacity = opacity;
-        PerformanceBatteryCatCanvas.Opacity = opacity;
-
-        var silentSource = await SvgAssetTintService.CreateTintedImageSourceAsync("cat-stand.svg", fillColor);
-        var smartSource = await SvgAssetTintService.CreateTintedImageSourceAsync("cat-walk.svg", fillColor);
-        var extremeSource = await SvgAssetTintService.CreateTintedImageSourceAsync("cat-run.svg", fillColor);
-        var batterySource = await SvgAssetTintService.CreateTintedImageSourceAsync("cat-sleep.svg", fillColor);
-
-        if (!_isActive || ActualTheme != theme)
-        {
-            return;
-        }
-
-        PerformanceSilentCatImage.Source = silentSource;
-        PerformanceSmartCatImage.Source = smartSource;
-        PerformanceExtremeCatImage.Source = extremeSource;
-        PerformanceBatteryCatImage.Source = batterySource;
+        BatteryModeCat.Mode = catMode;
+        BatteryModeCat.Visibility = Visibility.Visible;
+        BatteryModeCat.IsActive = _isActive;
     }
 
     private void SetSelectedChargeLimit(int percent)

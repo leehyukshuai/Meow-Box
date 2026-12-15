@@ -1,0 +1,333 @@
+<UserControl
+    x:Class="MeowBox.Controller.Controls.InteractiveCatControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    IsTabStop="False">
+
+    <Grid
+        x:Name="RootHost"
+        Background="Transparent"
+        Tapped="OnCatTapped">
+
+        <!-- 1. MappingsPage: Peeking cat with eye tracking, blink, tilt & tap-to-pet -->
+        <Viewbox
+            x:Name="PeekScene"
+            Stretch="Uniform"
+            Visibility="Collapsed">
+            <Canvas Width="168" Height="76">
+                <!-- Subtle ledge line -->
+                <Path
+                    x:Name="PeekLedgeLine"
+                    Data="M 14,68 L 154,68"
+                    StrokeThickness="1.2"
+                    StrokeStartLineCap="Round"
+                    StrokeEndLineCap="Round" />
+
+                <!-- Head group (tilts gently on nudge / bounces on pet) -->
+                <Canvas x:Name="PeekHeadGroup" Width="168" Height="76">
+                    <Canvas.RenderTransform>
+                        <CompositeTransform x:Name="PeekHeadTransform" CenterX="84" CenterY="68" />
+                    </Canvas.RenderTransform>
+
+                    <!-- Rounded A6-inspired cat head silhouette -->
+                    <Path
+                        x:Name="PeekHeadPath"
+                        Data="M 47,68 C 46,52 50,39 54,28 L 57,17 C 58,13 62,13 66,17 L 75,26 C 81,25 87,25 93,26 L 102,17 C 106,13 110,13 111,17 L 114,28 C 118,39 122,52 121,68 Z"
+                        StrokeThickness="2"
+                        StrokeLineJoin="Round"
+                        StrokeStartLineCap="Round"
+                        StrokeEndLineCap="Round" />
+
+                    <!-- Soft cyan-teal inner ears (echoing A6 app icon) -->
+                    <Path x:Name="PeekLeftEarInner" Data="M 58.5,27.5 L 60.5,19.5 L 68,26 Z" />
+                    <Path x:Name="PeekRightEarInner" Data="M 109.5,27.5 L 107.5,19.5 L 100,26 Z" />
+
+                    <!-- Open eyes (scale Y for smooth blink) -->
+                    <Canvas x:Name="PeekOpenEyes" Width="168" Height="76">
+                        <Canvas.RenderTransform>
+                            <CompositeTransform x:Name="PeekEyesBlinkTransform" CenterX="84" CenterY="44" />
+                        </Canvas.RenderTransform>
+
+                        <!-- Left eye socket + tracking pupil -->
+                        <Ellipse x:Name="PeekLeftEyeSocket" Canvas.Left="63.5" Canvas.Top="38.5" Width="12" Height="12" StrokeThickness="1.6" />
+                        <Canvas Canvas.Left="66.5" Canvas.Top="41.5" Width="6" Height="6">
+                            <Canvas.RenderTransform>
+                                <TranslateTransform x:Name="PeekLeftPupilTransform" />
+                            </Canvas.RenderTransform>
+                            <Ellipse x:Name="PeekLeftPupil" Width="6" Height="6.5" />
+                            <Ellipse x:Name="PeekLeftSpark" Canvas.Left="3.4" Canvas.Top="1.0" Width="1.9" Height="1.9" />
+                        </Canvas>
+
+                        <!-- Right eye socket + tracking pupil -->
+                        <Ellipse x:Name="PeekRightEyeSocket" Canvas.Left="92.5" Canvas.Top="38.5" Width="12" Height="12" StrokeThickness="1.6" />
+                        <Canvas Canvas.Left="95.5" Canvas.Top="41.5" Width="6" Height="6">
+                            <Canvas.RenderTransform>
+                                <TranslateTransform x:Name="PeekRightPupilTransform" />
+                            </Canvas.RenderTransform>
+                            <Ellipse x:Name="PeekRightPupil" Width="6" Height="6.5" />
+                            <Ellipse x:Name="PeekRightSpark" Canvas.Left="3.4" Canvas.Top="1.0" Width="1.9" Height="1.9" />
+                        </Canvas>
+                    </Canvas>
+
+                    <!-- Happy squint eyes (^ ^) on pet -->
+                    <Canvas x:Name="PeekHappyEyes" Width="168" Height="76" Visibility="Collapsed">
+                        <Path x:Name="PeekHappyLeftEye" Data="M 64,46 Q 69.5,39 75,46" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                        <Path x:Name="PeekHappyRightEye" Data="M 93,46 Q 98.5,39 104,46" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                    </Canvas>
+
+                    <!-- Cute tiny nose + w mouth -->
+                    <Path x:Name="PeekNose" Data="M 82,49.5 L 86,49.5 L 84,51.8 Z" />
+                    <Path x:Name="PeekMouth" Data="M 78,53.5 Q 81,56.8 84,53.5 Q 87,56.8 90,53.5" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+
+                    <!-- Delicate whiskers -->
+                    <Path x:Name="PeekWhiskers" Data="M 38,48 L 49,49.5 M 40,54.5 L 49.5,53.5 M 130,48 L 119,49.5 M 128,54.5 L 118.5,53.5" StrokeThickness="1.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                </Canvas>
+
+                <!-- Two rounded paws resting on the ledge -->
+                <Path x:Name="PeekLeftPaw" Data="M 48,68 C 48,61 63,61 63,68 C 63,72 48,72 48,68 Z" StrokeThickness="1.8" StrokeLineJoin="Round" />
+                <Path x:Name="PeekLeftPawToes" Data="M 53,65 L 53,69 M 58,65 L 58,69" StrokeThickness="1.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                <Path x:Name="PeekRightPaw" Data="M 105,68 C 105,61 120,61 120,68 C 120,72 105,72 105,68 Z" StrokeThickness="1.8" StrokeLineJoin="Round" />
+                <Path x:Name="PeekRightPawToes" Data="M 110,65 L 110,69 M 115,65 L 115,69" StrokeThickness="1.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+
+                <!-- Subtle floating reaction bubble on pet -->
+                <TextBlock
+                    x:Name="PeekReactionGlyph"
+                    Canvas.Left="124"
+                    Canvas.Top="14"
+                    FontSize="14"
+                    FontWeight="SemiBold"
+                    IsHitTestVisible="False"
+                    Opacity="0"
+                    Text="♪">
+                    <TextBlock.RenderTransform>
+                        <TranslateTransform x:Name="PeekReactionTransform" />
+                    </TextBlock.RenderTransform>
+                </TextBlock>
+            </Canvas>
+        </Viewbox>
+
+        <!-- 2. BatteryPage: 4 Performance-mode reactive vector cats -->
+        <Viewbox
+            x:Name="BatteryScene"
+            Stretch="Uniform"
+            Visibility="Collapsed">
+            <Canvas Width="136" Height="80">
+                <!-- 2a. Silent: Curled sleeping cat + gentle breath + floating zZz -->
+                <Canvas x:Name="SilentCatGroup" Width="136" Height="80" Visibility="Collapsed">
+                    <Ellipse x:Name="SilentShadow" Canvas.Left="24" Canvas.Top="66" Width="92" Height="10" Opacity="0.16" />
+                    <Canvas x:Name="SilentBodyGroup" Width="136" Height="80">
+                        <Canvas.RenderTransform>
+                            <CompositeTransform x:Name="SilentBreathTransform" CenterX="70" CenterY="70" />
+                        </Canvas.RenderTransform>
+                        <!-- Curled back -->
+                        <Path
+                            x:Name="SilentBodyPath"
+                            Data="M 30,68 C 28,45 50,32 76,34 C 98,36 112,48 110,66 C 108,71 96,72 70,72 C 46,72 32,71 30,68 Z"
+                            StrokeThickness="2"
+                            StrokeLineJoin="Round" />
+                        <!-- Cozy resting head -->
+                        <Path
+                            x:Name="SilentHeadPath"
+                            Data="M 33,66 C 31,55 34,47 38,40 L 42,46 C 47,45 52,45 56,46 L 60,40 C 64,47 66,55 64,66 C 60,71 37,71 33,66 Z"
+                            StrokeThickness="2"
+                            StrokeLineJoin="Round" />
+                        <Path x:Name="SilentEarAccent" Data="M 38.5,45.5 L 39,42.5 L 42,45.5 Z M 59.5,45.5 L 59,42.5 L 56,45.5 Z" />
+                        <!-- Peaceful closed eyes -->
+                        <Path x:Name="SilentClosedEyes" Data="M 41,57 Q 44,60 47,57 M 51,57 Q 54,60 57,57" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                        <Path x:Name="SilentSmile" Data="M 46.5,62 Q 49,64 51.5,62" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                        <!-- Curled tail -->
+                        <Path x:Name="SilentTailPath" Data="M 108,63 C 116,66 106,74 82,72" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                    </Canvas>
+                    <TextBlock x:Name="SilentZ1" Canvas.Left="66" Canvas.Top="24" FontSize="11" FontWeight="SemiBold" Opacity="0" Text="z">
+                        <TextBlock.RenderTransform>
+                            <TranslateTransform x:Name="SilentZ1Transform" />
+                        </TextBlock.RenderTransform>
+                    </TextBlock>
+                    <TextBlock x:Name="SilentZ2" Canvas.Left="78" Canvas.Top="12" FontSize="13" FontWeight="SemiBold" Opacity="0" Text="Z">
+                        <TextBlock.RenderTransform>
+                            <TranslateTransform x:Name="SilentZ2Transform" />
+                        </TextBlock.RenderTransform>
+                    </TextBlock>
+                </Canvas>
+
+                <!-- 2b. Smart: Poised seated cat + softly swaying tail + occasional blink -->
+                <Canvas x:Name="SmartCatGroup" Width="136" Height="80" Visibility="Collapsed">
+                    <Ellipse x:Name="SmartShadow" Canvas.Left="44" Canvas.Top="67" Width="58" Height="9" Opacity="0.16" />
+                    <!-- Swaying curved tail -->
+                    <Path
+                        x:Name="SmartTailPath"
+                        Data="M 88,67 C 102,66 111,54 109,41 C 107,33 113,29 117,33"
+                        StrokeThickness="2.4"
+                        StrokeStartLineCap="Round"
+                        StrokeEndLineCap="Round">
+                        <Path.RenderTransform>
+                            <CompositeTransform x:Name="SmartTailTransform" CenterX="88" CenterY="67" />
+                        </Path.RenderTransform>
+                    </Path>
+                    <!-- Seated body -->
+                    <Path
+                        x:Name="SmartBodyPath"
+                        Data="M 52,71 C 52,53 59,42 71,41 C 83,41 90,53 90,71 Z"
+                        StrokeThickness="2"
+                        StrokeLineJoin="Round" />
+                    <Path x:Name="SmartPawsPath" Data="M 63,71 L 63,60 M 72,71 L 72,60" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                    <!-- Cute poised head -->
+                    <Path
+                        x:Name="SmartHeadPath"
+                        Data="M 54,37 C 53,29 55,22 57,16 C 58,13 61,13 63,16 L 67,21 C 70,20 74,20 77,21 L 81,16 C 83,13 86,13 87,16 C 89,22 91,29 90,37 C 89,43 81,45 72,45 C 63,45 55,43 54,37 Z"
+                        StrokeThickness="2"
+                        StrokeLineJoin="Round" />
+                    <Path x:Name="SmartEarAccent" Data="M 58.5,22.5 L 59.5,17.5 L 64.5,21.5 Z M 85.5,22.5 L 84.5,17.5 L 79.5,21.5 Z" />
+                    <Canvas x:Name="SmartOpenEyes" Width="136" Height="80">
+                        <Canvas.RenderTransform>
+                            <CompositeTransform x:Name="SmartBlinkTransform" CenterX="72" CenterY="32" />
+                        </Canvas.RenderTransform>
+                        <Ellipse x:Name="SmartLeftEye" Canvas.Left="62" Canvas.Top="29.5" Width="4.8" Height="5.4" />
+                        <Ellipse x:Name="SmartRightEye" Canvas.Left="77.2" Canvas.Top="29.5" Width="4.8" Height="5.4" />
+                    </Canvas>
+                    <Canvas x:Name="SmartHappyEyes" Width="136" Height="80" Visibility="Collapsed">
+                        <Path x:Name="SmartHappyLeft" Data="M 61,33 Q 64.5,28.5 68,33" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                        <Path x:Name="SmartHappyRight" Data="M 76,33 Q 79.5,28.5 83,33" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                    </Canvas>
+                    <Path x:Name="SmartMouth" Data="M 68.5,37.5 Q 70.2,39.8 72,37.5 Q 73.8,39.8 75.5,37.5" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                </Canvas>
+
+                <!-- 2c. Extreme: Low-crouch sprinting cat + sleek amber speed lines -->
+                <Canvas x:Name="ExtremeCatGroup" Width="136" Height="80" Visibility="Collapsed">
+                    <Path
+                        x:Name="ExtremeSpeedLines"
+                        Data="M 6,34 L 29,34 M 12,46 L 37,46 M 8,58 L 26,58"
+                        StrokeThickness="1.8"
+                        StrokeStartLineCap="Round"
+                        StrokeEndLineCap="Round" />
+                    <Canvas x:Name="ExtremeBodyGroup" Width="136" Height="80">
+                        <Canvas.RenderTransform>
+                            <CompositeTransform x:Name="ExtremeDashTransform" CenterX="78" CenterY="50" />
+                        </Canvas.RenderTransform>
+                        <!-- Streaming tail -->
+                        <Path x:Name="ExtremeTailPath" Data="M 42,45 C 29,43 22,36 18,28" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                        <!-- Outstretched leaping body + front/back legs -->
+                        <Path
+                            x:Name="ExtremeBodyPath"
+                            Data="M 41,45 C 54,35 76,34 92,40 L 105,34 C 109,32 112,35 110,39 L 104,45 C 110,48 117,50 123,49 C 127,48 128,53 123,55 L 102,55 C 88,52 74,52 61,55 L 49,67 C 46,70 42,67 44,63 L 51,53 C 46,51 42,49 41,45 Z"
+                            StrokeThickness="2"
+                            StrokeLineJoin="Round" />
+                        <!-- Swept-back dynamic head + ears -->
+                        <Path
+                            x:Name="ExtremeHeadPath"
+                            Data="M 88,37 L 85,27 C 84,24 87,23 90,25 L 96,30 C 102,29 109,31 113,36 C 116,40 113,46 105,47 C 96,47 89,43 88,37 Z"
+                            StrokeThickness="2"
+                            StrokeLineJoin="Round" />
+                        <Path x:Name="ExtremeEarAccent" Data="M 88,31 L 87,26.5 L 92.5,29.5 Z" />
+                        <Ellipse x:Name="ExtremeEye" Canvas.Left="103" Canvas.Top="36.5" Width="4.2" Height="4.2" />
+                    </Canvas>
+                </Canvas>
+
+                <!-- 2d. Battery Saver: Cozy energy-saving loaf cat + soft emerald breathing halo -->
+                <Canvas x:Name="BatterySaverCatGroup" Width="136" Height="80" Visibility="Collapsed">
+                    <Ellipse x:Name="BatteryHalo" Canvas.Left="24" Canvas.Top="56" Width="90" Height="20" Opacity="0.18" />
+                    <Canvas x:Name="BatteryLoafGroup" Width="136" Height="80">
+                        <Canvas.RenderTransform>
+                            <CompositeTransform x:Name="BatteryBreathTransform" CenterX="69" CenterY="68" />
+                        </Canvas.RenderTransform>
+                        <!-- Snug compact cat loaf -->
+                        <Path
+                            x:Name="BatteryBodyPath"
+                            Data="M 35,68 C 35,47 51,37 71,37 C 91,37 105,47 105,66 C 105,71 97,72 70,72 C 43,72 35,71 35,68 Z"
+                            StrokeThickness="2"
+                            StrokeLineJoin="Round" />
+                        <!-- Low cozy ears -->
+                        <Path x:Name="BatteryEarsPath" Data="M 41,45 L 40,34 C 40,31 43,31 46,34 L 51,39 M 65,38 L 69,33 C 71,31 74,31 74,34 L 73,42" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                        <Path x:Name="BatteryEarAccent" Data="M 42,40 L 42,35.5 L 47,39 Z M 71,39 L 71.5,35 L 67.5,38.5 Z" />
+                        <!-- Calm sleepy eyes + tiny smile -->
+                        <Path x:Name="BatteryEyesPath" Data="M 45,53 L 51,53 M 59,53 L 65,53" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                        <Path x:Name="BatteryMouthPath" Data="M 52.5,58 Q 55,60.5 57.5,58" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                        <!-- Wrapped cozy tail -->
+                        <Path x:Name="BatteryTailPath" Data="M 103,64 C 110,67 100,74 79,72" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                    </Canvas>
+                </Canvas>
+
+                <!-- Shared floating tap reaction glyph on BatteryPage -->
+                <TextBlock
+                    x:Name="BatteryReactionGlyph"
+                    Canvas.Left="96"
+                    Canvas.Top="10"
+                    FontSize="13"
+                    FontWeight="SemiBold"
+                    IsHitTestVisible="False"
+                    Opacity="0"
+                    Text="♪">
+                    <TextBlock.RenderTransform>
+                        <TranslateTransform x:Name="BatteryReactionTransform" />
+                    </TextBlock.RenderTransform>
+                </TextBlock>
+            </Canvas>
+        </Viewbox>
+
+        <!-- 3. SettingsPage: Toggle-linked lounging/stretching cat beside Cat decorations switch -->
+        <Viewbox
+            x:Name="SettingsScene"
+            Stretch="Uniform"
+            Visibility="Collapsed">
+            <Canvas Width="96" Height="38">
+                <Path
+                    x:Name="SettingsShelfLine"
+                    Data="M 6,34 L 90,34"
+                    StrokeThickness="1.1"
+                    StrokeStartLineCap="Round"
+                    StrokeEndLineCap="Round" />
+                <Canvas x:Name="SettingsCatGroup" Width="96" Height="38">
+                    <Canvas.RenderTransform>
+                        <CompositeTransform x:Name="SettingsCatTransform" CenterX="50" CenterY="34" />
+                    </Canvas.RenderTransform>
+
+                    <!-- Gently curling tail -->
+                    <Path
+                        x:Name="SettingsTailPath"
+                        Data="M 24,27 C 16,23 14,13 20,9"
+                        StrokeThickness="2.1"
+                        StrokeStartLineCap="Round"
+                        StrokeEndLineCap="Round">
+                        <Path.RenderTransform>
+                            <CompositeTransform x:Name="SettingsTailTransform" CenterX="24" CenterY="27" />
+                        </Path.RenderTransform>
+                    </Path>
+
+                    <!-- Stretching lounge body & outstretched front paws -->
+                    <Path
+                        x:Name="SettingsBodyPath"
+                        Data="M 23,33 C 22,22 29,14 40,16 C 49,18 55,24 64,24 L 78,31 C 82,32.5 81,34 76,34 L 55,34 C 44,34 31,34 23,33 Z"
+                        StrokeThickness="1.9"
+                        StrokeLineJoin="Round" />
+
+                    <!-- Cute head peeking toward the switch -->
+                    <Path
+                        x:Name="SettingsHeadPath"
+                        Data="M 55,22 L 56,14 C 56,12 58.5,12 60,14 L 63,17 C 66,16.5 69,17 71,19 L 73,14 C 74,12 76.5,12 76.5,14.5 L 75.5,22 C 74.5,27 69,29 64,29 C 58,29 55,26 55,22 Z"
+                        StrokeThickness="1.9"
+                        StrokeLineJoin="Round" />
+                    <Path x:Name="SettingsEarAccent" Data="M 57.5,17.5 L 58,14.5 L 60.5,17 Z M 74.5,18 L 74.8,14.8 L 72.2,17.5 Z" />
+                    <Ellipse x:Name="SettingsEyeDot" Canvas.Left="68.5" Canvas.Top="21" Width="3.2" Height="3.2" />
+                    <Path x:Name="SettingsHappyEye" Data="M 67,23 Q 69.5,19.8 72,23" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="Collapsed" />
+                </Canvas>
+
+                <TextBlock
+                    x:Name="SettingsReactionGlyph"
+                    Canvas.Left="76"
+                    Canvas.Top="2"
+                    FontSize="11"
+                    FontWeight="SemiBold"
+                    IsHitTestVisible="False"
+                    Opacity="0"
+                    Text="♪">
+                    <TextBlock.RenderTransform>
+                        <TranslateTransform x:Name="SettingsReactionTransform" />
+                    </TextBlock.RenderTransform>
+                </TextBlock>
+            </Canvas>
+        </Viewbox>
+    </Grid>
+</UserControl>

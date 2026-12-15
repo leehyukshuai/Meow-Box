@@ -2,6 +2,7 @@
     x:Class="MeowBox.Controller.Views.BatteryPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:MeowBox.Controller.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
@@ -185,57 +186,17 @@
                                             VerticalAlignment="Top" />
                                     </StackPanel>
 
-                                    <Canvas
-                                        x:Name="PerformanceSilentCatCanvas"
-                                        Width="118"
-                                        Height="76"
+                                    <controls:InteractiveCatControl
+                                        x:Name="BatteryModeCat"
+                                        Width="126"
+                                        Height="74"
+                                        Margin="0,0,0,-10"
                                         HorizontalAlignment="Right"
                                         VerticalAlignment="Bottom"
-                                        IsHitTestVisible="False"
-                                        Margin="0,0,0,-14"
-                                        Opacity="0.22"
-                                        Visibility="Collapsed">
-                                        <Image x:Name="PerformanceSilentCatImage" Width="118" Height="76" />
-                                    </Canvas>
-
-                                    <Canvas
-                                        x:Name="PerformanceSmartCatCanvas"
-                                        Width="118"
-                                        Height="76"
-                                        HorizontalAlignment="Right"
-                                        VerticalAlignment="Bottom"
-                                        IsHitTestVisible="False"
-                                        Margin="0,0,0,-14"
-                                        Opacity="0.22"
-                                        Visibility="Collapsed">
-                                        <Image x:Name="PerformanceSmartCatImage" Width="118" Height="76" />
-                                    </Canvas>
-
-                                    <Canvas
-                                        x:Name="PerformanceExtremeCatCanvas"
-                                        Width="118"
-                                        Height="76"
-                                        HorizontalAlignment="Right"
-                                        VerticalAlignment="Bottom"
-                                        IsHitTestVisible="False"
-                                        Margin="0,0,0,-14"
-                                        Opacity="0.22"
-                                        Visibility="Collapsed">
-                                        <Image x:Name="PerformanceExtremeCatImage" Width="118" Height="76" />
-                                    </Canvas>
-
-                                    <Canvas
-                                        x:Name="PerformanceBatteryCatCanvas"
-                                        Width="118"
-                                        Height="76"
-                                        HorizontalAlignment="Right"
-                                        VerticalAlignment="Bottom"
-                                        IsHitTestVisible="False"
-                                        Margin="0,0,0,-14"
-                                        Opacity="0.22"
-                                        Visibility="Collapsed">
-                                        <Image x:Name="PerformanceBatteryCatImage" Width="118" Height="76" />
-                                    </Canvas>
+                                        AutomationProperties.AutomationId="BatteryModeCat"
+                                        AutomationProperties.Name="Cat decoration"
+                                        Mode="PerformanceSmart"
+                                        Visibility="Collapsed" />
                                 </Grid>
                             </Border>
                         </Grid>

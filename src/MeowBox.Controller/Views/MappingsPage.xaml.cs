@@ -2,6 +2,7 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using MeowBox.Controller.Services;
 using MeowBox.Controller.ViewModels;
 using MeowBox.Core.Models;
@@ -11,10 +12,6 @@ namespace MeowBox.Controller.Views;
 
 public sealed partial class MappingsPage : Page
 {
-    private const string PeekCatLightFill = "#4F463E";
-    private const string PeekCatDarkFill = "#CBD4E0";
-    private const double PeekCatLightOpacity = 0.24;
-    private const double PeekCatDarkOpacity = 0.30;
     private const double CompactListThresholdDip = 880d;
     private const double CompactListWidthDip = 260d;
     private const double RegularListWidthDip = 300d;
@@ -22,6 +19,7 @@ public sealed partial class MappingsPage : Page
     private MappingDefinitionViewModel? _subscribedMapping;
     private ActionDefinitionViewModel? _subscribedAction;
     private bool _isSyncingSelection;
+    private bool _isPageLoaded;
     private string _baselineTarget = string.Empty;
     private string _baselineArguments = string.Empty;
 
@@ -40,21 +38,25 @@ public sealed partial class MappingsPage : Page
     {
         Controller.PropertyChanged += OnControllerPropertyChanged;
         Controller.MappingItems.CollectionChanged += OnMappingItemsCollectionChanged;
-        App.ThemeService.ResolvedThemeChanged += OnResolvedThemeChanged;
+        MappingsPageRoot.PointerMoved += OnPagePointerMoved;
+        MappingsPageRoot.PointerExited += OnPagePointerExited;
         HandleSelectedMappingChanged();
         UpdateResponsiveColumnWidth(ActualWidth);
-        UpdatePeekCatArtSource();
         UpdateEmptyStates();
+        _isPageLoaded = true;
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        _isPageLoaded = false;
+        MappingsPeekCat.IsActive = false;
         ShortcutRecorder.CancelRecording();
         FlushTextEditsIfChanged();
         Controller.FlushPendingSaves();
         Controller.PropertyChanged -= OnControllerPropertyChanged;
         Controller.MappingItems.CollectionChanged -= OnMappingItemsCollectionChanged;
-        App.ThemeService.ResolvedThemeChanged -= OnResolvedThemeChanged;
+        MappingsPageRoot.PointerMoved -= OnPagePointerMoved;
+        MappingsPageRoot.PointerExited -= OnPagePointerExited;
         UnsubscribeFromSelectedMapping();
     }
 
@@ -80,9 +82,20 @@ public sealed partial class MappingsPage : Page
         }
     }
 
-    private void OnResolvedThemeChanged(object? sender, ElementTheme e)
+    private void OnPagePointerMoved(object sender, PointerRoutedEventArgs e)
     {
-        UpdatePeekCatArtSource();
+        if (!Controller.ShowEasterEggs || MappingsPeekCat.Visibility != Visibility.Visible)
+        {
+            return;
+        }
+
+        var pt = e.GetCurrentPoint(MappingsPeekCat).Position;
+        MappingsPeekCat.LookAt(pt);
+    }
+
+    private void OnPagePointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        MappingsPeekCat.ResetGaze();
     }
 
     private void HandleSelectedMappingChanged()
@@ -92,6 +105,10 @@ public sealed partial class MappingsPage : Page
         SyncToggleFromSelectedMapping();
         CaptureTextBaselines();
         UpdateEmptyStates();
+        if (_isPageLoaded && Controller.ShowEasterEggs)
+        {
+            MappingsPeekCat.Nudge();
+        }
     }
 
     private void SubscribeToSelectedMapping()
@@ -327,29 +344,10 @@ public sealed partial class MappingsPage : Page
         UpdatePeekCatVisibility();
     }
 
-    private async void UpdatePeekCatArtSource()
-    {
-        UpdatePeekCatVisibility();
-        var theme = App.ThemeService.GetResolvedTheme();
-        var fill = theme == ElementTheme.Light
-            ? PeekCatLightFill
-            : PeekCatDarkFill;
-
-        MappingsPeekCatCanvas.Opacity = theme == ElementTheme.Light
-            ? PeekCatLightOpacity
-            : PeekCatDarkOpacity;
-
-        var source = await SvgAssetTintService.CreateTintedImageSourceAsync("cat-peek.svg", fill);
-        if (App.ThemeService.GetResolvedTheme() == theme)
-        {
-            MappingsPeekCatImage.Source = source;
-        }
-    }
-
     private void UpdatePeekCatVisibility()
     {
-        MappingsPeekCatCanvas.Visibility = Controller.ShowEasterEggs && Controller.MappingItems.Count > 0
-            ? Visibility.Visible
-            : Visibility.Collapsed;
+        var show = Controller.ShowEasterEggs && Controller.MappingItems.Count > 0;
+        MappingsPeekCat.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        MappingsPeekCat.IsActive = show;
     }
 }
