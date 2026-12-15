@@ -5,176 +5,264 @@ using static MeowBox.Core.Models.BatteryControlCatalog;
 
 namespace MeowBox.Worker.Services;
 
-// WorkerHost serializes selection, hardware writes and delayed firmware checks.
 internal sealed class BatterySaverCoordinator(
     Func<string, BatteryControlState> setHardware,
     Func<bool, bool> setWindowsSaver,
     Action<BuiltInOsdDefinition> showOsd,
-    Func<long>? tickCount = null)
+    Func<BatteryControlState>? readHardware = null,
+    Action<string>? reportError = null,
+    CancellationToken shutdown = default,
+    int verificationDelayMs = 300)
 {
-    internal sealed record AcRecovery(int Version, string RawMode, long StartedAt);
+    private sealed record DesiredMode(long Version, string Raw, bool Ac, bool WindowsSaver);
 
-    private readonly Func<long> _now = tickCount ?? (() => Environment.TickCount64);
-    private volatile AcRecovery? _recovery;
-    private int _recoveryVersion;
+    private readonly object _sync = new();
+    private readonly SemaphoreSlim _writer = new(1, 1);
+    private CancellationTokenSource? _pending;
+    private volatile DesiredMode? _desired;
+    private long _version = DateTime.UtcNow.Ticks;
     private int? _threshold;
-    private volatile string? _mode;
     private bool? _manualSaverOnDc;
-    private bool _windowsSaverRequested;
-    private bool _releasePending;
-    private int _syncVersion;
+    private volatile bool _windowsOwned;
 
-    internal Task WindowsSync { get; private set; } = Task.CompletedTask;
-    internal AcRecovery? Recovery => _recovery is { } recovery && _now() - recovery.StartedAt < 1500
-        ? recovery : null;
+    internal Task Synchronization { get; private set; } = Task.CompletedTask;
+    internal long Version => _desired?.Version ?? 0;
 
     public void OnAcConnected()
     {
-        _manualSaverOnDc = null;
-        ReleaseWindowsSaver();
-    }
-
-    public void ReleaseWindowsSaver() => SyncWindowsSaver(false);
-
-    private void SyncWindowsSaver(bool enabled)
-    {
-        // A timed-out ON may still take effect. Keep ownership until OFF is confirmed.
-        var retryRelease = !enabled && WindowsSync.IsCompleted && _releasePending;
-        if (_windowsSaverRequested == enabled && !retryRelease)
+        lock (_sync)
         {
-            return;
+            _manualSaverOnDc = null;
         }
-
-        _windowsSaverRequested = enabled;
-        var version = Interlocked.Increment(ref _syncVersion);
-        WindowsSync = WindowsSync.ContinueWith(_ =>
-        {
-            if (version == Volatile.Read(ref _syncVersion))
-            {
-                var confirmed = setWindowsSaver(enabled);
-                _releasePending = enabled || !confirmed;
-            }
-        }, TaskScheduler.Default);
     }
 
-    // Only project detached IPC/tray snapshots. Firmware checks must see the actual WMI mode.
+    // Only project detached copies. The WMI cache remains an independent hardware observation.
     internal BatteryControlState DescribeSnapshot(BatteryControlState state, AppPreferences preferences)
     {
-        if (state.Supported && state.IsAcPowered)
+        if (_desired is { } desired)
         {
-            // A WMI read can populate the cache before the first AC write completes.
-            var committed = _mode;
-            state.PerformanceModeKey = Recovery?.RawMode ??
-                (committed == Battery ? Battery : state.PerformanceModeKey);
+            state.PerformanceModeKey = desired.Raw;
+            state.PerformanceModeVersion = desired.Version;
         }
 
-        return Describe(state, preferences);
-    }
-
-    internal void RecheckAcRecovery(int version, BatteryControlState actual)
-    {
-        if (Recovery is not { } recovery || recovery.Version != version || !actual.Supported || !actual.IsAcPowered)
-        {
-            return;
-        }
-
-        ReleaseWindowsSaver();
-        if (actual.PerformanceModeKey != recovery.RawMode)
-        {
-            setHardware(recovery.RawMode);
-        }
-    }
-
-    private static BatteryControlState Describe(BatteryControlState state, AppPreferences preferences)
-    {
+        state.SelectedPerformanceModeKey = ResolveSelectedPerformanceModeKey(state.PerformanceModeKey);
         state.IsBatterySaverEnabled = state.PerformanceModeKey == Battery;
         state.EnergySaverThresholdPercent = preferences.SwitchToBatteryModeOnDcThresholdPercent;
-        state.SelectedPerformanceModeKey = ResolveSelectedPerformanceModeKey(state.PerformanceModeKey);
         return state;
     }
 
     public BatteryControlState Apply(BatteryControlState state, AppPreferences preferences, string? request = null)
     {
-        Describe(state, preferences);
-        var ac = state.IsAcPowered;
-        var threshold = state.EnergySaverThresholdPercent;
-        if (ac || _threshold != threshold)
+        lock (_sync)
         {
-            _manualSaverOnDc = null;
-            _threshold = threshold;
-        }
-
-        // Retain just the current session's logical mode across transient firmware readings.
-        var current = _mode ?? state.SelectedPerformanceModeKey;
-        var saving = current == Battery;
-        if (ac || !preferences.SyncWindowsEnergySaver)
-        {
-            ReleaseWindowsSaver();
-        }
-
-        var enter = request == WorkerCommandType.EnterBatterySaver;
-        var exit = request == WorkerCommandType.ExitBatterySaver;
-        if (enter && ac)
-        {
-            throw new InvalidOperationException(ResourceStringService.GetString(
-                "Battery.EnergySaver.RequiresBattery", "Power Saver is only available on battery."));
-        }
-
-        if (request == Battery || (exit && !saving) || (saving && request == HotkeyActionType.CyclePerformanceMode))
-        {
-            return state;
-        }
-
-        if (request is not null || !ac)
-        {
-            _recovery = null;
-        }
-        else if (Recovery is not null)
-        {
-            // AC, charge and Windows saver notifications can all describe the same plug-in.
-            return DescribeSnapshot(state, preferences);
-        }
-
-        var automatic = threshold == AutoSwitchAlwaysThreshold ||
-            (threshold > 0 && (state.BatteryLevelPercent < 0 ? saving : state.BatteryLevelPercent <= threshold));
-        var target = request switch
-        {
-            WorkerCommandType.EnterBatterySaver => Battery,
-            HotkeyActionType.CyclePerformanceMode => GetNextCyclePerformanceModeKey(current, preferences.PerformanceModeCycleKeys),
-            null when !ac && (_manualSaverOnDc ?? automatic) => Battery,
-            null or WorkerCommandType.ExitBatterySaver when saving => NormalizePerformanceModeCycleKeys(preferences.PerformanceModeCycleKeys)[0],
-            _ => request ?? current
-        };
-
-        var enteringSaver = target == Battery;
-        var raw = enteringSaver ? Battery : ResolveRawPerformanceModeKey(target, ac);
-        var changed = current != target;
-        var updated = state;
-        if (changed || raw != state.PerformanceModeKey)
-        {
-            updated = setHardware(raw);
-            if (ac && saving && request is null)
+            var ac = state.IsAcPowered;
+            var threshold = preferences.SwitchToBatteryModeOnDcThresholdPercent;
+            if (ac || _threshold != threshold)
             {
-                _recovery = new AcRecovery(++_recoveryVersion, raw, _now());
+                _manualSaverOnDc = null;
+                _threshold = threshold;
             }
 
-            if (changed)
+            var previous = _desired;
+            var current = ResolveSelectedPerformanceModeKey(previous?.Raw ?? state.PerformanceModeKey);
+            var saving = current == Battery;
+            if (request == WorkerCommandType.EnterBatterySaver && ac)
+            {
+                throw new InvalidOperationException(ResourceStringService.GetString(
+                    "Battery.EnergySaver.RequiresBattery", "Power Saver is only available on battery."));
+            }
+
+            if (request == Battery || (request == WorkerCommandType.ExitBatterySaver && !saving))
+            {
+                return DescribeSnapshot(state, preferences);
+            }
+
+            var automatic = threshold == AutoSwitchAlwaysThreshold ||
+                (threshold > 0 && (state.BatteryLevelPercent < 0 ? saving : state.BatteryLevelPercent <= threshold));
+            var target = request switch
+            {
+                WorkerCommandType.EnterBatterySaver => Battery,
+                HotkeyActionType.CyclePerformanceMode => GetNextCyclePerformanceModeKey(current, preferences, ac),
+                null when !ac && (_manualSaverOnDc ?? automatic) => Battery,
+                null or WorkerCommandType.ExitBatterySaver when saving => NormalizePerformanceModeCycleKeys(preferences.PerformanceModeCycleKeys)[0],
+                _ => request ?? current
+            };
+
+            if (!ac && request is not null && (saving || target == Battery))
+            {
+                _manualSaverOnDc = target == Battery;
+            }
+
+            var raw = target == Battery ? Battery : ResolveRawPerformanceModeKey(target, ac);
+            var windows = !ac && preferences.SyncWindowsEnergySaver && target == Battery;
+            var same = previous?.Raw == raw && previous.Ac == ac && previous.WindowsSaver == windows;
+            var write = state.PerformanceModeKey != raw || (previous is not null && previous.Raw != raw);
+            if (same && (!Synchronization.IsCompleted || (!write && (windows || !_windowsOwned))))
+            {
+                return DescribeSnapshot(state, preferences);
+            }
+
+            var desired = new DesiredMode(++_version, raw, ac, windows);
+            _pending?.Cancel();
+            _desired = desired;
+            if (current != target)
             {
                 showOsd(new BuiltInOsdDefinition(GetPerformanceModeLabel(raw), GetPerformanceModeOsdAssetKey(raw)));
             }
-        }
 
-        _mode = target;
-        if (!ac && (enter || (saving && request is not null)))
+            _pending?.Dispose();
+            _pending = CancellationTokenSource.CreateLinkedTokenSource(shutdown);
+            var token = _pending.Token;
+            var observed = state.PerformanceModeKey;
+            Synchronization = Task.Run(() => SynchronizeAsync(desired, observed, write, token));
+            return DescribeSnapshot(state, preferences);
+        }
+    }
+
+    private async Task SynchronizeAsync(DesiredMode desired, string observed, bool write, CancellationToken token)
+    {
+        try
         {
-            _manualSaverOnDc = enteringSaver;
-        }
+            await _writer.WaitAsync(token).ConfigureAwait(false);
+            try
+            {
+                token.ThrowIfCancellationRequested();
+                if (write && !WriteMode())
+                {
+                    return;
+                }
 
-        if (!ac && preferences.SyncWindowsEnergySaver)
+                token.ThrowIfCancellationRequested();
+                SyncWindowsSaver(desired.WindowsSaver);
+                if (readHardware is null)
+                {
+                    return;
+                }
+
+                // Require two matching reads. Retry drift silently, with no expiry on the UI selection.
+                var matches = 0;
+                for (var repairs = 0; matches < 2;)
+                {
+                    await Task.Delay(verificationDelayMs * (matches + 1), token).ConfigureAwait(false);
+                    token.ThrowIfCancellationRequested();
+                    var actual = readHardware();
+                    token.ThrowIfCancellationRequested();
+                    if (!actual.Supported || actual.IsAcPowered != desired.Ac)
+                    {
+                        return;
+                    }
+
+                    // An unconfirmed OFF may have raced the previous ON. Retry while still owned.
+                    if (!desired.WindowsSaver && _windowsOwned)
+                    {
+                        SyncWindowsSaver(false);
+                    }
+
+                    observed = actual.PerformanceModeKey;
+                    if (observed == desired.Raw)
+                    {
+                        matches++;
+                        continue;
+                    }
+
+                    if (++repairs > 3)
+                    {
+                        RollBack(ResourceStringService.GetString(
+                            "Battery.Status.CouldNotChangePerformance", "Could not change the performance mode."));
+                        return;
+                    }
+
+                    matches = 0;
+                    if (!WriteMode())
+                    {
+                        return;
+                    }
+                }
+            }
+            finally
+            {
+                _writer.Release();
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
-            SyncWindowsSaver(enteringSaver);
+        }
+        catch (Exception error)
+        {
+            // A failed verification read or Windows sync does not prove the WMI write failed.
+            lock (_sync)
+            {
+                if (!token.IsCancellationRequested && _desired == desired)
+                {
+                    reportError?.Invoke(error.Message);
+                }
+            }
         }
 
-        return Describe(updated, preferences);
+        bool WriteMode()
+        {
+            token.ThrowIfCancellationRequested();
+            try
+            {
+                setHardware(desired.Raw);
+                return true;
+            }
+            catch (Exception error)
+            {
+                token.ThrowIfCancellationRequested();
+                try
+                {
+                    if (readHardware?.Invoke() is { Supported: true } actual)
+                    {
+                        observed = actual.PerformanceModeKey;
+                        if (observed == desired.Raw)
+                        {
+                            return true;
+                        }
+                    }
+                }
+                catch
+                {
+                    // Retain the last confirmed reading if the device is unavailable.
+                }
+
+                RollBack(error.Message);
+                return false;
+            }
+        }
+
+        void RollBack(string error)
+        {
+            lock (_sync)
+            {
+                if (_desired != desired || token.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                _desired = new DesiredMode(++_version, observed, desired.Ac, false);
+                _manualSaverOnDc = null;
+                reportError?.Invoke(error);
+            }
+
+            if (!token.IsCancellationRequested && (desired.Ac || observed != Battery))
+            {
+                SyncWindowsSaver(false);
+            }
+        }
+    }
+
+    private void SyncWindowsSaver(bool enabled)
+    {
+        if (enabled && !_windowsOwned)
+        {
+            // An unconfirmed ON can still take effect, so a later OFF must be sent.
+            _windowsOwned = true;
+            setWindowsSaver(true);
+        }
+        else if (!enabled && _windowsOwned && setWindowsSaver(false))
+        {
+            _windowsOwned = false;
+        }
     }
 }

@@ -12,6 +12,8 @@ public sealed class BatteryControlState
 
     public string SelectedPerformanceModeKey { get; set; } = BatteryControlCatalog.DefaultSelectedPerformanceModeKey;
 
+    public long PerformanceModeVersion { get; set; }
+
     public bool IsBatterySaverEnabled { get; set; }
 
     public int EnergySaverThresholdPercent { get; set; }
@@ -97,9 +99,22 @@ public static class BatteryControlCatalog
         return GetSelectedPerformanceModeLabel(modeKey);
     }
 
-    public static string GetNextCyclePerformanceModeKey(string currentMode, IEnumerable<string> cycleModeKeys)
+    public static IEnumerable<string> GetPerformanceModeDisplayOrder(AppPreferences preferences)
     {
-        var order = NormalizePerformanceModeCycleKeys(cycleModeKeys);
+        // Older configurations only stored the checked regular modes, in order.
+        var regular = NormalizePerformanceModeCycleKeys(preferences.PerformanceModeCycleOrder is { Count: > 0 }
+            ? preferences.PerformanceModeCycleOrder : preferences.PerformanceModeCycleKeys);
+        return regular.Concat(PerformanceModeCycleOptionOrder).Distinct().Append(Battery);
+    }
+
+    public static string GetNextCyclePerformanceModeKey(string currentMode, AppPreferences preferences, bool isAcPowered)
+    {
+        var order = NormalizePerformanceModeCycleKeys(preferences.PerformanceModeCycleKeys);
+        if (!isAcPowered && preferences.IncludePowerSaverInCycle)
+        {
+            order.Add(Battery);
+        }
+
         return order[(order.IndexOf(currentMode) + 1) % order.Count];
     }
 

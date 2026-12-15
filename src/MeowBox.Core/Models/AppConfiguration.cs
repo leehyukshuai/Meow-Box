@@ -33,6 +33,10 @@ public sealed class AppPreferences
 
     public List<string> PerformanceModeCycleKeys { get; set; } = [.. BatteryControlCatalog.PerformanceModeCycleOptionOrder];
 
+    public List<string> PerformanceModeCycleOrder { get; set; } = [];
+
+    public bool IncludePowerSaverInCycle { get; set; } = true;
+
     public bool ResetChargeLimitToFullOnStartup { get; set; }
 
     public int PreferredChargeLimitPercent { get; set; } = BatteryControlCatalog.DefaultChargeLimitPercent;

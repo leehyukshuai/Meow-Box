@@ -21,6 +21,7 @@ internal sealed class TrayIconService : NativeWindow, IDisposable
         Action openController,
         Func<bool> isDarkTheme,
         Func<BatteryControlState> getCachedBattery,
+        Func<AppPreferences> getPreferences,
         Action refreshBattery,
         Action<string> selectPerformanceMode,
         Action<int> selectEnergySaverThreshold,
@@ -40,7 +41,7 @@ internal sealed class TrayIconService : NativeWindow, IDisposable
             {
                 var position = Cursor.Position;
                 ApplyMenuTheme(isDarkTheme());
-                using var menu = new TrayMenu(getCachedBattery(), openController, selectPerformanceMode,
+                using var menu = new TrayMenu(getCachedBattery(), getPreferences(), openController, selectPerformanceMode,
                     selectEnergySaverThreshold, selectChargeLimit, exitService);
                 refreshBattery();
                 SetForegroundWindow(Handle);
@@ -161,21 +162,25 @@ internal sealed class TrayMenu : IDisposable
 
     internal IntPtr Handle { get; } = CreatePopupMenu();
 
-    public TrayMenu(BatteryControlState state, Action openController, Action<string> selectMode,
+    public TrayMenu(BatteryControlState state, AppPreferences preferences, Action openController, Action<string> selectMode,
         Action<int> selectThreshold, Action<int> selectChargeLimit, Action exitService)
     {
         AddItem(Handle, GetString("Tray.Menu.Dashboard", "Dashboard"), openController);
         AppendMenuW(Handle, MfSeparator, IntPtr.Zero, null);
 
         var modes = AddSubmenu(GetString("Tray.Menu.Performance", "Performance Mode"));
-        AddItem(modes, GetPerformanceModeLabel(Battery), () => selectMode(WorkerCommandType.EnterBatterySaver),
-            state.SelectedPerformanceModeKey == Battery, CanSelectPerformanceMode(Battery, state.IsAcPowered));
-        AddItem(modes, GetString("Tray.Menu.Quiet", "Quiet Mode"), () => selectMode(Silent),
-            state.SelectedPerformanceModeKey == Silent);
-        AddItem(modes, GetString("Tray.Menu.Smart", "Smart Mode"), () => selectMode(Smart),
-            state.SelectedPerformanceModeKey == Smart);
-        AddItem(modes, GetString("Tray.Menu.Extreme", "Extreme Mode"), () => selectMode(Extreme),
-            state.SelectedPerformanceModeKey == Extreme);
+        foreach (var mode in GetPerformanceModeDisplayOrder(preferences))
+        {
+            var label = mode switch
+            {
+                Silent => GetString("Tray.Menu.Quiet", "Quiet Mode"),
+                Smart => GetString("Tray.Menu.Smart", "Smart Mode"),
+                Extreme => GetString("Tray.Menu.Extreme", "Extreme Mode"),
+                _ => GetPerformanceModeLabel(Battery)
+            };
+            AddItem(modes, label, () => selectMode(mode == Battery ? WorkerCommandType.EnterBatterySaver : mode),
+                state.SelectedPerformanceModeKey == mode, CanSelectPerformanceMode(mode, state.IsAcPowered));
+        }
 
         var thresholds = AddSubmenu(GetString("BatterySaverCardTitleText.Text", "Auto Power Saver"));
         foreach (var percent in BatteryModeOnDcThresholdOrder)

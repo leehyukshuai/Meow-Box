@@ -1183,12 +1183,12 @@
     <value>Cycle order</value>
   </data>
   <data name="PerformanceCycleDescriptionTextBlock.Text" xml:space="preserve">
-    <value>Cycle through checked modes from left to right. The first checked mode is the default.</value>
+    <value>Cycles checked modes from left to right. The first mode is default; Power Saver stays last and only cycles on battery.</value>
   </data>
   <data name="Battery.Cycle.DefaultBadge" xml:space="preserve"><value>Default</value></data>
   <data name="Battery.Cycle.MoveLeftTooltip" xml:space="preserve"><value>Move earlier</value></data>
   <data name="Battery.Cycle.MoveRightTooltip" xml:space="preserve"><value>Move later</value></data>
-  <data name="Battery.Cycle.KeepOneTooltip" xml:space="preserve"><value>At least one mode must remain enabled</value></data>
+  <data name="Battery.Cycle.KeepOneTooltip" xml:space="preserve"><value>Keep at least one regular performance mode checked</value></data>
   <data name="PerformanceExtremeInfoBar.Title" xml:space="preserve">
     <value>Extreme Mode</value>
   </data>

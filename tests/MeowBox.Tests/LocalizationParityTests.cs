@@ -96,12 +96,13 @@ public sealed class LocalizationParityTests
                 labels["PerformanceBatteryInfoBar.Message"]);
             if (chinese)
             {
-                Assert.Equal("切换性能模式时，会按从左到右的顺序切换被勾选的模式。首条模式会被设为默认的性能模式。",
+                Assert.Equal("切换性能模式时，按从左到右的顺序切换已勾选的模式；首项为默认模式，省电固定在末尾且仅离电时循环。",
                     labels["PerformanceCycleDescriptionTextBlock.Text"]);
             }
             else
             {
-                Assert.Contains("left to right", labels["PerformanceCycleDescriptionTextBlock.Text"]);
+                Assert.Equal("Cycles checked modes from left to right. The first mode is default; Power Saver stays last and only cycles on battery.",
+                    labels["PerformanceCycleDescriptionTextBlock.Text"]);
             }
 
             Assert.Equal(chinese ? "仪表盘" : "Dashboard", labels["Tray.Menu.Dashboard"]);

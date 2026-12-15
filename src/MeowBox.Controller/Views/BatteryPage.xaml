@@ -278,20 +278,22 @@
                             <TextBlock
                                 x:Uid="PerformanceCycleDescriptionTextBlock"
                                 Style="{StaticResource CaptionTextBlockStyle}"
-                                Text="Cycle through checked modes from left to right. The first checked mode is the default."
+                                Text="Cycles checked modes from left to right. The first mode is default; Power Saver stays last and only cycles on battery."
                                 TextWrapping="WrapWholeWords" />
 
                             <Grid
                                 x:Name="PerformanceCycleStripGrid"
                                 Margin="0,2,0,0"
                                 HorizontalAlignment="Stretch"
-                                ColumnSpacing="4">
+                                ColumnSpacing="2">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" MinWidth="96" />
                                 </Grid.ColumnDefinitions>
                             </Grid>
                         </StackPanel>

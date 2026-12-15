@@ -542,7 +542,7 @@ public sealed partial class BatteryPage : Page
 
     private void EnsureCycleCardsCreated(IReadOnlyList<PerformanceCycleModeItemViewModel> items)
     {
-        var count = Math.Min(items.Count, 3);
+        var count = items.Count;
         var needsBuild = _cycleCardSlots.Count != count;
         if (!needsBuild)
         {
@@ -595,7 +595,7 @@ public sealed partial class BatteryPage : Page
     private void SyncPerformanceCycleStripUi(bool animateChanges)
     {
         var items = Controller.PerformanceCycleModeItems;
-        var count = Math.Min(items.Count, 3);
+        var count = items.Count;
         if (count == 0)
         {
             return;
@@ -607,7 +607,7 @@ public sealed partial class BatteryPage : Page
         var firstIncludedIndex = -1;
         for (var i = 0; i < count; i++)
         {
-            if (items[i].IsIncluded)
+            if (items[i].Key != BatteryControlCatalog.Battery && items[i].IsIncluded)
             {
                 firstIncludedIndex = i;
                 break;
@@ -663,7 +663,7 @@ public sealed partial class BatteryPage : Page
         {
             Tag = item.Key,
             MinHeight = 42,
-            Padding = new Thickness(8, 5, 6, 5),
+            Padding = new Thickness(6, 5, 4, 5),
             CornerRadius = new CornerRadius(8),
             BorderThickness = new Thickness(1),
             Background = cardBgBrush,
@@ -676,7 +676,7 @@ public sealed partial class BatteryPage : Page
 
         var layout = new Grid
         {
-            ColumnSpacing = 6,
+            ColumnSpacing = 3,
             VerticalAlignment = VerticalAlignment.Center
         };
         layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -703,7 +703,7 @@ public sealed partial class BatteryPage : Page
         var centerContent = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 5,
+            Spacing = 3,
             VerticalAlignment = VerticalAlignment.Center,
             IsHitTestVisible = false
         };
@@ -741,7 +741,7 @@ public sealed partial class BatteryPage : Page
 
         var defaultBadge = new Border
         {
-            Padding = new Thickness(5, 1, 5, 1),
+            Padding = new Thickness(4, 1, 4, 1),
             CornerRadius = new CornerRadius(4),
             Background = badgeBgBrush,
             VerticalAlignment = VerticalAlignment.Center,
@@ -751,11 +751,13 @@ public sealed partial class BatteryPage : Page
         };
         centerContent.Children.Add(defaultBadge);
 
-        Grid.SetColumn(centerContent, 1);
-        layout.Children.Add(centerContent);
+        var center = new Viewbox { Child = centerContent, MaxHeight = 20, HorizontalAlignment = HorizontalAlignment.Left };
+        Grid.SetColumn(center, 1);
+        layout.Children.Add(center);
 
         var moveButtonsPanel = new StackPanel
         {
+            Visibility = item.Key == BatteryControlCatalog.Battery ? Visibility.Collapsed : Visibility.Visible,
             Orientation = Orientation.Horizontal,
             Spacing = 2,
             VerticalAlignment = VerticalAlignment.Center
@@ -1059,7 +1061,7 @@ public sealed partial class BatteryPage : Page
         var button = new Button
         {
             Tag = modeKey,
-            Width = 22,
+            Width = 20,
             Height = 24,
             Padding = new Thickness(0),
             CornerRadius = new CornerRadius(6),
@@ -1132,6 +1134,7 @@ public sealed partial class BatteryPage : Page
         var normalized = BatteryControlCatalog.NormalizeSelectedPerformanceModeKey(modeKey);
         return normalized switch
         {
+            BatteryControlCatalog.Battery => "\uE7E8",
             var key when string.Equals(key, BatteryControlCatalog.Silent, StringComparison.OrdinalIgnoreCase) => "\uE708",
             var key when string.Equals(key, BatteryControlCatalog.Extreme, StringComparison.OrdinalIgnoreCase) => "\uE945",
             _ => "\uF1BA"

@@ -447,6 +447,14 @@ public sealed class AppConfigService
         };
         configuration.Preferences.PerformanceModeCycleKeys = BatteryControlCatalog.NormalizePerformanceModeCycleKeys(
             configuration.Preferences.PerformanceModeCycleKeys);
+        if (configuration.Preferences.PerformanceModeCycleOrder is { Count: > 0 })
+        {
+            var preferences = configuration.Preferences;
+            preferences.PerformanceModeCycleOrder = BatteryControlCatalog.GetPerformanceModeDisplayOrder(preferences)
+                .Where(key => key != BatteryControlCatalog.Battery).ToList();
+            preferences.PerformanceModeCycleKeys = preferences.PerformanceModeCycleOrder
+                .Where(preferences.PerformanceModeCycleKeys.Contains).ToList();
+        }
         configuration.Preferences.PreferredChargeLimitPercent = BatteryControlCatalog.NormalizeChargeLimitPercent(
             configuration.Preferences.PreferredChargeLimitPercent);
         configuration.Preferences.SwitchToBatteryModeOnDcThresholdPercent = BatteryControlCatalog.NormalizeBatteryModeOnDcThresholdPercent(

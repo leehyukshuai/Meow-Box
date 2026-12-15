@@ -52,6 +52,9 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
     private int _currentBatteryLevelPercent = -1;
     private string _batteryControlStatusMessage = ResourceStringService.GetString("Battery.Status.DefaultMessage", "Start the background service to view or change the current power status.");
     private int _switchToBatteryModeOnDcThresholdPercent = BatteryControlCatalog.AutoSwitchNeverThreshold;
+    private readonly SemaphoreSlim _performanceCommands = new(1, 1);
+    private long _performanceRequest;
+    private long _lastPerformanceModeVersion;
     private string _currentPerformanceModeKey = BatteryControlCatalog.DefaultPerformanceModeKey;
     private string _currentPerformanceSelectionKey = BatteryControlCatalog.DefaultSelectedPerformanceModeKey;
     private bool _resetChargeLimitToFullOnStartup;
@@ -789,32 +792,37 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
     public async Task SetPerformanceModeAsync(string modeKey)
     {
         var normalizedModeKey = BatteryControlCatalog.NormalizeSelectedPerformanceModeKey(modeKey);
-        var previousSelectionKey = CurrentPerformanceSelectionKey;
-
+        var request = ++_performanceRequest;
         CurrentPerformanceSelectionKey = normalizedModeKey;
-        BatteryStateKnown = true;
-        BatteryControlSupported = true;
         BatteryControlStatusMessage = ResourceStringService.GetString("Battery.Status.UpdatingPerformance", "Updating performance mode...");
-        BatteryControlBusy = true;
+
+        // Keep rapid clicks in order across concurrent pipe slots, without disabling the selector.
+        await _performanceCommands.WaitAsync();
         try
         {
+            if (request != _performanceRequest)
+            {
+                return;
+            }
+
             var response = await _workerPipeClient.SendAsync(WorkerRequest.ForPerformanceMode(normalizedModeKey), 2500);
-            if (response?.Success != true)
+            if (response?.Success == true)
+            {
+                ApplyWorkerSnapshot(response.Status);
+                BatteryControlStatusMessage = ResourceStringService.GetString("Battery.Status.PerformanceUpdated", "Performance mode updated.");
+            }
+            else if (request == _performanceRequest)
             {
                 throw new InvalidOperationException(response?.Error ?? ResourceStringService.GetString("Battery.Status.CouldNotChangePerformance", "Could not change the performance mode."));
             }
-
-            ApplyWorkerSnapshot(response.Status);
-            BatteryControlStatusMessage = ResourceStringService.GetString("Battery.Status.PerformanceUpdated", "Performance mode updated.");
-        }
-        catch
-        {
-            CurrentPerformanceSelectionKey = previousSelectionKey;
-            throw;
         }
         finally
         {
-            BatteryControlBusy = false;
+            _performanceCommands.Release();
+            if (request == _performanceRequest)
+            {
+                CurrentPerformanceSelectionKey = BatteryControlCatalog.ResolveSelectedPerformanceModeKey(CurrentPerformanceModeKey);
+            }
         }
     }
 
@@ -842,7 +850,7 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
             return;
         }
 
-        if (!included && PerformanceCycleModeItems.Count(entry => entry.IsIncluded) <= 1 && item.IsIncluded)
+        if (!included && !item.CanChangeInclusion)
         {
             ReloadPerformanceCycleModeItems();
             return;
@@ -1848,6 +1856,7 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
 
     private void MarkWorkerState(WorkerServiceState state)
     {
+        _lastPerformanceModeVersion = 0;
         MarkBatteryStateUnknown(BuildBatteryRuntimeUnavailableMessage(serviceRunning: false, workerElevated: false));
         SetServiceState(state, false);
         ResetTouchpadLiveState();
@@ -1855,6 +1864,13 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
 
     private void ApplyBatteryState(BatteryControlState state)
     {
+        // A notification can beat the reply to an older command or status poll.
+        if (state.PerformanceModeVersion < _lastPerformanceModeVersion)
+        {
+            return;
+        }
+
+        _lastPerformanceModeVersion = state.PerformanceModeVersion;
         BatteryStateKnown = true;
         BatteryControlSupported = state.Supported;
         if (!string.IsNullOrWhiteSpace(state.PerformanceModeKey))
@@ -1862,7 +1878,11 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
             CurrentPerformanceModeKey = BatteryControlCatalog.NormalizePerformanceModeKey(state.PerformanceModeKey);
         }
 
-        CurrentPerformanceSelectionKey = BatteryControlCatalog.NormalizeSelectedPerformanceModeKey(state.SelectedPerformanceModeKey);
+        if (_performanceCommands.CurrentCount != 0)
+        {
+            CurrentPerformanceSelectionKey = BatteryControlCatalog.NormalizeSelectedPerformanceModeKey(state.SelectedPerformanceModeKey);
+        }
+
         _configuration.Preferences.SwitchToBatteryModeOnDcThresholdPercent = state.EnergySaverThresholdPercent;
         SwitchToBatteryModeOnDcThresholdPercent = state.EnergySaverThresholdPercent;
 
@@ -1876,16 +1896,15 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
     {
         var includedKeys = BatteryControlCatalog.NormalizePerformanceModeCycleKeys(_configuration.Preferences.PerformanceModeCycleKeys);
         var includedKeySet = includedKeys.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var orderedKeys = includedKeys
-            .Concat(BatteryControlCatalog.PerformanceModeCycleOptionOrder.Where(key => !includedKeySet.Contains(key)))
-            .ToList();
+        var orderedKeys = BatteryControlCatalog.GetPerformanceModeDisplayOrder(_configuration.Preferences);
 
         PerformanceCycleModeItems.Clear();
         foreach (var modeKey in orderedKeys)
         {
             PerformanceCycleModeItems.Add(new PerformanceCycleModeItemViewModel(modeKey)
             {
-                IsIncluded = includedKeySet.Contains(modeKey)
+                IsIncluded = modeKey == BatteryControlCatalog.Battery
+                    ? _configuration.Preferences.IncludePowerSaverInCycle : includedKeySet.Contains(modeKey)
             });
         }
 
@@ -1894,10 +1913,10 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
 
     private void PersistPerformanceCycleModePreferences()
     {
-        _configuration.Preferences.PerformanceModeCycleKeys = PerformanceCycleModeItems
-            .Where(item => item.IsIncluded)
-            .Select(item => item.Key)
-            .ToList();
+        var regular = PerformanceCycleModeItems.Where(item => item.Key != BatteryControlCatalog.Battery);
+        _configuration.Preferences.PerformanceModeCycleOrder = regular.Select(item => item.Key).ToList();
+        _configuration.Preferences.PerformanceModeCycleKeys = regular.Where(item => item.IsIncluded).Select(item => item.Key).ToList();
+        _configuration.Preferences.IncludePowerSaverInCycle = PerformanceCycleModeItems[^1].IsIncluded;
         SyncPerformanceCycleModeItemState();
         SaveConfiguration();
         _ = ReloadWorkerAsync();
@@ -1906,17 +1925,12 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
     public void MovePerformanceCycleModeUp(string modeKey)
     {
         var item = FindPerformanceCycleModeItem(modeKey);
-        if (item is null)
+        if (item is null || !item.CanMoveUp)
         {
             return;
         }
 
         var index = PerformanceCycleModeItems.IndexOf(item);
-        if (index <= 0)
-        {
-            return;
-        }
-
         PerformanceCycleModeItems.Move(index, index - 1);
         PersistPerformanceCycleModePreferences();
     }
@@ -1924,30 +1938,26 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
     public void MovePerformanceCycleModeDown(string modeKey)
     {
         var item = FindPerformanceCycleModeItem(modeKey);
-        if (item is null)
+        if (item is null || !item.CanMoveDown)
         {
             return;
         }
 
         var index = PerformanceCycleModeItems.IndexOf(item);
-        if (index < 0 || index >= PerformanceCycleModeItems.Count - 1)
-        {
-            return;
-        }
-
         PerformanceCycleModeItems.Move(index, index + 1);
         PersistPerformanceCycleModePreferences();
     }
 
     private void SyncPerformanceCycleModeItemState()
     {
-        var includedCount = PerformanceCycleModeItems.Count(item => item.IsIncluded);
+        var includedCount = PerformanceCycleModeItems.Count(item => item.IsIncluded && item.Key != BatteryControlCatalog.Battery);
         for (var index = 0; index < PerformanceCycleModeItems.Count; index++)
         {
             var item = PerformanceCycleModeItems[index];
-            item.CanChangeInclusion = !item.IsIncluded || includedCount > 1;
-            item.CanMoveUp = index > 0;
-            item.CanMoveDown = index < PerformanceCycleModeItems.Count - 1;
+            var regular = item.Key != BatteryControlCatalog.Battery;
+            item.CanChangeInclusion = !regular || !item.IsIncluded || includedCount > 1;
+            item.CanMoveUp = regular && index > 0;
+            item.CanMoveDown = regular && index < PerformanceCycleModeItems.Count - 2;
         }
     }
 
