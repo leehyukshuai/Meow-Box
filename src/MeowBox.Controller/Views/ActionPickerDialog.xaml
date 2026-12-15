@@ -8,7 +8,9 @@
     mc:Ignorable="d"
     PrimaryButtonText="Choose action"
     CloseButtonText="Cancel"
-    DefaultButton="Primary">
+    DefaultButton="Primary"
+    Background="{ThemeResource DialogFooterBrush}"
+    BorderBrush="{ThemeResource DialogBorderBrush}">
 
     <ContentDialog.Resources>
         <x:Double x:Key="ContentDialogMaxWidth">600</x:Double>

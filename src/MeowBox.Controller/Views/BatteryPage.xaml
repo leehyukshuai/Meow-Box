@@ -253,7 +253,7 @@
                             <TextBlock
                                 x:Uid="PerformanceCycleDescriptionTextBlock"
                                 Style="{StaticResource CaptionTextBlockStyle}"
-                                Text="Click a mode to include or exclude it, and drag or use arrows to reorder. The first enabled mode is the default."
+                                Text="Check modes to include in cycling and use arrows to reorder. The first enabled mode is the default."
                                 TextWrapping="WrapWholeWords" />
 
                             <Grid

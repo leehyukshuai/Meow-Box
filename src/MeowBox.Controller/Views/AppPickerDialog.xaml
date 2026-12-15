@@ -8,6 +8,8 @@
     PrimaryButtonText="Choose app"
     CloseButtonText="Cancel"
     DefaultButton="Primary"
+    Background="{ThemeResource DialogFooterBrush}"
+    BorderBrush="{ThemeResource DialogBorderBrush}"
     mc:Ignorable="d">
 
     <ContentDialog.Resources>
@@ -73,7 +75,7 @@
                 <DataTemplate>
                     <Border
                         Padding="12,10"
-                        Background="{ThemeResource ButtonBackground}"
+                        Background="{ThemeResource DialogItemSurfaceBrush}"
                         BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                         BorderThickness="1"
                         CornerRadius="10">

@@ -1192,7 +1192,7 @@
     <value>循环顺序</value>
   </data>
   <data name="PerformanceCycleDescriptionTextBlock.Text" xml:space="preserve">
-    <value>点击胶囊可启用或停用，拖拽或点击左右箭头可调整顺序；首个启用模式将作为默认性能模式。</value>
+    <value>勾选要参与循环的模式，点击箭头调整顺序；首个已启用模式为默认模式。</value>
   </data>
   <data name="PerformanceExtremeInfoBar.Title" xml:space="preserve">
     <value>极限模式</value>
@@ -1405,8 +1405,6 @@
   <data name="Battery.Cycle.DefaultBadge" xml:space="preserve"><value>默认</value></data>
   <data name="Battery.Cycle.MoveLeftTooltip" xml:space="preserve"><value>前移一位</value></data>
   <data name="Battery.Cycle.MoveRightTooltip" xml:space="preserve"><value>后移一位</value></data>
-  <data name="Battery.Cycle.ClickToDisableTooltip" xml:space="preserve"><value>点击移出循环，或拖拽调整顺序</value></data>
-  <data name="Battery.Cycle.ClickToEnableTooltip" xml:space="preserve"><value>点击加入循环</value></data>
   <data name="Battery.Cycle.KeepOneTooltip" xml:space="preserve"><value>至少保留一个参与循环的模式</value></data>
   <!-- Lane C -->
   <data name="NfcCurrentEyebrowText.Text" xml:space="preserve"><value>当前内容</value></data>

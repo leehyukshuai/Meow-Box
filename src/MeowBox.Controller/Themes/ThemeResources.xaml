@@ -31,6 +31,10 @@
             <Color x:Key="ListIconForegroundColor">#FFFFFFFF</Color>
             <Color x:Key="ShellAccentSoftColor">#1920A77A</Color>
             <Color x:Key="ShellInfoSoftColor">#171A75CE</Color>
+            <Color x:Key="DialogSurfaceColor">#FFF8FAFC</Color>
+            <Color x:Key="DialogFooterColor">#FFF1F5FA</Color>
+            <Color x:Key="DialogItemSurfaceColor">#FFFFFFFF</Color>
+            <Color x:Key="DialogBorderColor">#FFCFDCEB</Color>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
             <Color x:Key="AppBackgroundColor">#FF101722</Color>
@@ -59,6 +63,10 @@
             <Color x:Key="ListIconForegroundColor">#FFFFFFFF</Color>
             <Color x:Key="ShellAccentSoftColor">#244AE3B4</Color>
             <Color x:Key="ShellInfoSoftColor">#2568B7FF</Color>
+            <Color x:Key="DialogSurfaceColor">#FF1B222E</Color>
+            <Color x:Key="DialogFooterColor">#FF151B25</Color>
+            <Color x:Key="DialogItemSurfaceColor">#FF242E3F</Color>
+            <Color x:Key="DialogBorderColor">#FF324156</Color>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Default">
             <Color x:Key="AppBackgroundColor">#FF101722</Color>
@@ -87,6 +95,10 @@
             <Color x:Key="ListIconForegroundColor">#FFFFFFFF</Color>
             <Color x:Key="ShellAccentSoftColor">#244AE3B4</Color>
             <Color x:Key="ShellInfoSoftColor">#2568B7FF</Color>
+            <Color x:Key="DialogSurfaceColor">#FF1B222E</Color>
+            <Color x:Key="DialogFooterColor">#FF151B25</Color>
+            <Color x:Key="DialogItemSurfaceColor">#FF242E3F</Color>
+            <Color x:Key="DialogBorderColor">#FF324156</Color>
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
@@ -128,9 +140,14 @@
     <SolidColorBrush x:Key="ComboBoxForegroundFocused" Color="{ThemeResource AppTextPrimaryColor}" />
     <SolidColorBrush x:Key="ComboBoxForegroundFocusedPressed" Color="{ThemeResource AppTextPrimaryColor}" />
     <StaticResource x:Key="ComboBoxForegroundDisabled" ResourceKey="TextFillColorDisabledBrush" />
-    <SolidColorBrush x:Key="ContentDialogBackground" Color="{ThemeResource AppCardBackgroundColor}" />
-    <SolidColorBrush x:Key="ContentDialogBackgroundThemeBrush" Color="{ThemeResource AppCardBackgroundColor}" />
-    <SolidColorBrush x:Key="ContentDialogTopOverlay" Color="{ThemeResource AppSubtleBackgroundColor}" />
+    <SolidColorBrush x:Key="DialogSurfaceBrush" Color="{ThemeResource DialogSurfaceColor}" />
+    <SolidColorBrush x:Key="DialogFooterBrush" Color="{ThemeResource DialogFooterColor}" />
+    <SolidColorBrush x:Key="DialogItemSurfaceBrush" Color="{ThemeResource DialogItemSurfaceColor}" />
+    <SolidColorBrush x:Key="DialogBorderBrush" Color="{ThemeResource DialogBorderColor}" />
+    <SolidColorBrush x:Key="ContentDialogBackground" Color="{ThemeResource DialogFooterColor}" />
+    <SolidColorBrush x:Key="ContentDialogBackgroundThemeBrush" Color="{ThemeResource DialogFooterColor}" />
+    <SolidColorBrush x:Key="ContentDialogTopOverlay" Color="{ThemeResource DialogSurfaceColor}" />
+    <SolidColorBrush x:Key="ContentDialogBorderThemeBrush" Color="{ThemeResource DialogBorderColor}" />
     <SolidColorBrush x:Key="NavigationViewContentBackground" Color="{ThemeResource AppBackgroundColor}" />
     <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="{ThemeResource AppPaneBackgroundColor}" />
     <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="{ThemeResource AppPaneBackgroundColor}" />

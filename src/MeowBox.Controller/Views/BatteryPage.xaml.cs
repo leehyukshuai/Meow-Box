@@ -6,9 +6,7 @@ using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
-using Windows.ApplicationModel.DataTransfer;
 using MeowBox.Controller.Services;
 using MeowBox.Controller.ViewModels;
 using MeowBox.Core.Models;
@@ -24,21 +22,12 @@ public sealed partial class BatteryPage : Page
     private const double PerformanceCatDarkOpacity = 0.42;
     private const double CompactOverviewThresholdDip = 780d;
 
-    private readonly Dictionary<string, CyclePillVisual> _cyclePillVisuals = new(StringComparer.OrdinalIgnoreCase);
     private bool _isLoading;
     private bool _isActive;
     private bool _isApplyingChargeLimit;
     private bool _isMutatingCycleItems;
     private int? _requestedChargeLimitPercent;
-    private string? _draggingCycleModeKey;
-    private string? _dragOverCycleModeKey;
-    private string? _hoveredCycleModeKey;
     private CancellationTokenSource? _pageLifetimeCts;
-
-    private sealed record CyclePillVisual(
-        Border Container,
-        PerformanceCycleModeItemViewModel Item,
-        bool IsDefault);
 
     public MeowBoxController Controller => App.Controller;
 
@@ -72,10 +61,6 @@ public sealed partial class BatteryPage : Page
         Controller.PropertyChanged -= OnControllerPropertyChanged;
         Controller.PerformanceCycleModeItems.CollectionChanged -= OnPerformanceCycleItemsChanged;
         ActualThemeChanged -= OnActualThemeChanged;
-        _draggingCycleModeKey = null;
-        _dragOverCycleModeKey = null;
-        _hoveredCycleModeKey = null;
-        _cyclePillVisuals.Clear();
         _pageLifetimeCts?.Cancel();
         _pageLifetimeCts?.Dispose();
         _pageLifetimeCts = null;
@@ -411,7 +396,6 @@ public sealed partial class BatteryPage : Page
     private void SyncPerformanceCycleStripUi()
     {
         PerformanceCycleStripGrid.Children.Clear();
-        _cyclePillVisuals.Clear();
 
         var items = Controller.PerformanceCycleModeItems;
         var count = Math.Min(items.Count, 3);
@@ -420,7 +404,6 @@ public sealed partial class BatteryPage : Page
             return;
         }
 
-        var includedCount = items.Count(entry => entry.IsIncluded);
         var firstIncludedIndex = -1;
         for (var i = 0; i < count; i++)
         {
@@ -432,79 +415,40 @@ public sealed partial class BatteryPage : Page
         }
 
         var dark = ActualTheme == ElementTheme.Dark;
-        var dividerBrush = new SolidColorBrush(dark
-            ? ColorHelper.FromArgb(140, 120, 130, 146)
-            : ColorHelper.FromArgb(140, 168, 158, 144));
         var arrowBrush = new SolidColorBrush(dark
-            ? ColorHelper.FromArgb(190, 195, 202, 213)
-            : ColorHelper.FromArgb(190, 96, 104, 115));
+            ? ColorHelper.FromArgb(165, 195, 202, 213)
+            : ColorHelper.FromArgb(165, 96, 104, 115));
 
         for (var i = 0; i < count; i++)
         {
             var item = items[i];
             var isDefault = i == firstIncludedIndex;
-            var canMoveLeft = item.IsIncluded && i > 0;
-            var canMoveRight = item.IsIncluded && i < includedCount - 1;
-
-            var pill = CreateCycleModePill(item, isDefault, canMoveLeft, canMoveRight, dark);
-            Grid.SetColumn(pill, i * 2);
-            PerformanceCycleStripGrid.Children.Add(pill);
-
-            _cyclePillVisuals[item.Key] = new CyclePillVisual(pill, item, isDefault);
-            ApplyCyclePillSurfaceStyle(item.Key);
+            var card = CreateCycleModeCard(item, isDefault, dark);
+            Grid.SetColumn(card, i * 2);
+            PerformanceCycleStripGrid.Children.Add(card);
 
             if (i < count - 1)
             {
-                var nextItem = items[i + 1];
-                FrameworkElement connector;
-                if (item.IsIncluded && nextItem.IsIncluded)
+                var connector = new FontIcon
                 {
-                    connector = new FontIcon
-                    {
-                        FontFamily = new FontFamily("Segoe Fluent Icons"),
-                        Glyph = "\uE72A",
-                        FontSize = 12,
-                        Foreground = arrowBrush,
-                        HorizontalAlignment = HorizontalAlignment.Center,
-                        VerticalAlignment = VerticalAlignment.Center,
-                        Margin = new Thickness(2, 0, 2, 0),
-                        IsHitTestVisible = false
-                    };
-                }
-                else if (item.IsIncluded && !nextItem.IsIncluded)
-                {
-                    connector = new Border
-                    {
-                        Width = 1,
-                        Height = 18,
-                        Margin = new Thickness(4, 0, 4, 0),
-                        CornerRadius = new CornerRadius(1),
-                        Background = dividerBrush,
-                        HorizontalAlignment = HorizontalAlignment.Center,
-                        VerticalAlignment = VerticalAlignment.Center,
-                        IsHitTestVisible = false
-                    };
-                }
-                else
-                {
-                    connector = new Border
-                    {
-                        Width = 4,
-                        IsHitTestVisible = false
-                    };
-                }
-
+                    FontFamily = new FontFamily("Segoe Fluent Icons"),
+                    Glyph = "\uE72A",
+                    FontSize = 11,
+                    Foreground = arrowBrush,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(2, 0, 2, 0),
+                    IsHitTestVisible = false
+                };
                 Grid.SetColumn(connector, i * 2 + 1);
                 PerformanceCycleStripGrid.Children.Add(connector);
             }
         }
     }
 
-    private Border CreateCycleModePill(
+    private Border CreateCycleModeCard(
         PerformanceCycleModeItemViewModel item,
         bool isDefault,
-        bool canMoveLeft,
-        bool canMoveRight,
         bool dark)
     {
         var accentColor = GetPerformanceModeAccentColor(item.Key);
@@ -515,72 +459,78 @@ public sealed partial class BatteryPage : Page
             ? ColorHelper.FromArgb(185, 195, 202, 213)
             : ColorHelper.FromArgb(185, 96, 104, 115));
 
-        var pill = new Border
+        Brush backgroundBrush;
+        Brush borderBrush;
+        if (item.IsIncluded)
+        {
+            var bgAlpha = isDefault ? (dark ? (byte)38 : (byte)26) : (dark ? (byte)22 : (byte)16);
+            var borderAlpha = isDefault ? (dark ? (byte)165 : (byte)145) : (dark ? (byte)105 : (byte)95);
+            backgroundBrush = new SolidColorBrush(ColorHelper.FromArgb(bgAlpha, accentColor.R, accentColor.G, accentColor.B));
+            borderBrush = new SolidColorBrush(ColorHelper.FromArgb(borderAlpha, accentColor.R, accentColor.G, accentColor.B));
+        }
+        else
+        {
+            backgroundBrush = new SolidColorBrush(dark
+                ? ColorHelper.FromArgb(78, 32, 37, 45)
+                : ColorHelper.FromArgb(115, 232, 237, 244));
+            borderBrush = new SolidColorBrush(dark
+                ? ColorHelper.FromArgb(85, 92, 102, 118)
+                : ColorHelper.FromArgb(120, 178, 188, 202));
+        }
+
+        var card = new Border
         {
             Tag = item.Key,
-            MinHeight = 40,
-            Padding = new Thickness(4, 4, 4, 4),
-            CornerRadius = new CornerRadius(10),
+            MinHeight = 42,
+            Padding = new Thickness(8, 5, 6, 5),
+            CornerRadius = new CornerRadius(8),
             BorderThickness = new Thickness(1),
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            CanDrag = true,
-            AllowDrop = true
+            Background = backgroundBrush,
+            BorderBrush = borderBrush,
+            Opacity = item.IsIncluded ? 1.0 : 0.58,
+            HorizontalAlignment = HorizontalAlignment.Stretch
         };
-        pill.DragStarting += OnCyclePillDragStarting;
-        pill.DropCompleted += OnCyclePillDropCompleted;
-        pill.DragOver += OnCyclePillDragOver;
-        pill.DragLeave += OnCyclePillDragLeave;
-        pill.Drop += OnCyclePillDrop;
-        pill.PointerEntered += OnCyclePillPointerEntered;
-        pill.PointerExited += OnCyclePillPointerExited;
+        AutomationProperties.SetAutomationId(card, "PerformanceCycleCard_" + item.Key);
 
         var layout = new Grid
         {
-            ColumnSpacing = 2,
+            ColumnSpacing = 6,
             VerticalAlignment = VerticalAlignment.Center
         };
         layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        if (canMoveLeft)
-        {
-            var leftButton = CreateCycleMoveButton(
-                item.Key,
-                "\uE76B",
-                ResourceStringService.GetString("Battery.Cycle.MoveLeftTooltip", "Move earlier"),
-                "PerformanceCycleMoveLeft_" + item.Key,
-                OnCycleMoveLeftClick);
-            Grid.SetColumn(leftButton, 0);
-            layout.Children.Add(leftButton);
-        }
-
-        var centerSurface = new Border
+        var checkBox = new CheckBox
         {
             Tag = item.Key,
-            Background = new SolidColorBrush(Colors.Transparent),
-            CornerRadius = new CornerRadius(6),
-            Padding = new Thickness(6, 4, 6, 4),
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Stretch
+            IsChecked = item.IsIncluded,
+            IsEnabled = item.CanChangeInclusion,
+            MinWidth = 0,
+            MinHeight = 0,
+            Padding = new Thickness(0),
+            VerticalAlignment = VerticalAlignment.Center
         };
-        AutomationProperties.SetAutomationId(centerSurface, "PerformanceCyclePill_" + item.Key);
-        AutomationProperties.SetName(centerSurface, item.Label);
-        centerSurface.Tapped += OnCyclePillCenterTapped;
+        AutomationProperties.SetAutomationId(checkBox, "PerformanceCycleCheckBox_" + item.Key);
+        AutomationProperties.SetName(checkBox, item.Label);
+        if (!item.CanChangeInclusion)
+        {
+            ToolTipService.SetToolTip(
+                checkBox,
+                ResourceStringService.GetString("Battery.Cycle.KeepOneTooltip", "At least one mode must remain enabled"));
+        }
 
-        var tooltipText = !item.IsIncluded
-            ? ResourceStringService.GetString("Battery.Cycle.ClickToEnableTooltip", "Click to include in cycle")
-            : !item.CanChangeInclusion
-                ? ResourceStringService.GetString("Battery.Cycle.KeepOneTooltip", "At least one mode must remain enabled")
-                : ResourceStringService.GetString("Battery.Cycle.ClickToDisableTooltip", "Click to exclude from cycle, or drag to reorder");
-        ToolTipService.SetToolTip(centerSurface, tooltipText);
+        checkBox.Checked += OnCycleCheckBoxChanged;
+        checkBox.Unchecked += OnCycleCheckBoxChanged;
+        Grid.SetColumn(checkBox, 0);
+        layout.Children.Add(checkBox);
 
         var centerContent = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 6,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center
+            Spacing = 5,
+            VerticalAlignment = VerticalAlignment.Center,
+            IsHitTestVisible = false
         };
 
         centerContent.Children.Add(new FontIcon
@@ -610,7 +560,7 @@ public sealed partial class BatteryPage : Page
             var badgeForeground = new SolidColorBrush(dark
                 ? BlendColor(accentColor, Colors.White, 0.35)
                 : BlendColor(accentColor, Colors.Black, 0.28));
-            var defaultBadge = new Border
+            centerContent.Children.Add(new Border
             {
                 Padding = new Thickness(5, 1, 5, 1),
                 CornerRadius = new CornerRadius(4),
@@ -624,40 +574,40 @@ public sealed partial class BatteryPage : Page
                     Foreground = badgeForeground,
                     VerticalAlignment = VerticalAlignment.Center
                 }
-            };
-            centerContent.Children.Add(defaultBadge);
-        }
-        else if (!item.IsIncluded)
-        {
-            centerContent.Children.Add(new FontIcon
-            {
-                FontFamily = new FontFamily("Segoe Fluent Icons"),
-                Glyph = "\uE710",
-                FontSize = 10,
-                Foreground = mutedTextBrush,
-                Opacity = 0.8,
-                VerticalAlignment = VerticalAlignment.Center
             });
         }
 
-        centerSurface.Child = centerContent;
-        Grid.SetColumn(centerSurface, 1);
-        layout.Children.Add(centerSurface);
+        Grid.SetColumn(centerContent, 1);
+        layout.Children.Add(centerContent);
 
-        if (canMoveRight)
+        var moveButtonsPanel = new StackPanel
         {
-            var rightButton = CreateCycleMoveButton(
-                item.Key,
-                "\uE76C",
-                ResourceStringService.GetString("Battery.Cycle.MoveRightTooltip", "Move later"),
-                "PerformanceCycleMoveRight_" + item.Key,
-                OnCycleMoveRightClick);
-            Grid.SetColumn(rightButton, 2);
-            layout.Children.Add(rightButton);
-        }
+            Orientation = Orientation.Horizontal,
+            Spacing = 2,
+            VerticalAlignment = VerticalAlignment.Center
+        };
 
-        pill.Child = layout;
-        return pill;
+        moveButtonsPanel.Children.Add(CreateCycleMoveButton(
+            item.Key,
+            "\uE76B",
+            ResourceStringService.GetString("Battery.Cycle.MoveLeftTooltip", "Move earlier"),
+            "PerformanceCycleMoveLeft_" + item.Key,
+            item.CanMoveUp,
+            OnCycleMoveLeftClick));
+
+        moveButtonsPanel.Children.Add(CreateCycleMoveButton(
+            item.Key,
+            "\uE76C",
+            ResourceStringService.GetString("Battery.Cycle.MoveRightTooltip", "Move later"),
+            "PerformanceCycleMoveRight_" + item.Key,
+            item.CanMoveDown,
+            OnCycleMoveRightClick));
+
+        Grid.SetColumn(moveButtonsPanel, 2);
+        layout.Children.Add(moveButtonsPanel);
+
+        card.Child = layout;
+        return card;
     }
 
     private Button CreateCycleMoveButton(
@@ -665,6 +615,7 @@ public sealed partial class BatteryPage : Page
         string glyph,
         string tooltip,
         string automationId,
+        bool isEnabled,
         RoutedEventHandler clickHandler)
     {
         var dark = ActualTheme == ElementTheme.Dark;
@@ -678,8 +629,10 @@ public sealed partial class BatteryPage : Page
             BorderThickness = new Thickness(0),
             Background = new SolidColorBrush(Colors.Transparent),
             Foreground = new SolidColorBrush(dark
-                ? ColorHelper.FromArgb(200, 195, 202, 213)
-                : ColorHelper.FromArgb(200, 96, 104, 115)),
+                ? ColorHelper.FromArgb(210, 195, 202, 213)
+                : ColorHelper.FromArgb(210, 96, 104, 115)),
+            IsEnabled = isEnabled,
+            Opacity = isEnabled ? 1.0 : 0.28,
             VerticalAlignment = VerticalAlignment.Center,
             UseSystemFocusVisuals = false,
             Content = new FontIcon
@@ -696,235 +649,52 @@ public sealed partial class BatteryPage : Page
         return button;
     }
 
-    private void ApplyCyclePillSurfaceStyle(string modeKey)
+    private void OnCycleCheckBoxChanged(object sender, RoutedEventArgs e)
     {
-        if (!_cyclePillVisuals.TryGetValue(modeKey, out var visual))
+        if (_isLoading || _isMutatingCycleItems || Controller.BatteryControlBusy ||
+            sender is not CheckBox { Tag: string modeKey } checkBox)
         {
             return;
         }
 
-        var dark = ActualTheme == ElementTheme.Dark;
-        var accentColor = GetPerformanceModeAccentColor(modeKey);
-        var isDragging = string.Equals(_draggingCycleModeKey, modeKey, StringComparison.OrdinalIgnoreCase);
-        var isDragOver = string.Equals(_dragOverCycleModeKey, modeKey, StringComparison.OrdinalIgnoreCase);
-        var isHovered = string.Equals(_hoveredCycleModeKey, modeKey, StringComparison.OrdinalIgnoreCase);
-        var pill = visual.Container;
-
-        if (isDragOver)
+        _isMutatingCycleItems = true;
+        try
         {
-            pill.BorderBrush = new SolidColorBrush(accentColor);
-            pill.Background = new SolidColorBrush(ColorHelper.FromArgb(dark ? (byte)56 : (byte)42, accentColor.R, accentColor.G, accentColor.B));
-            pill.Opacity = 1.0;
-            return;
+            Controller.SetPerformanceCycleModeIncluded(modeKey, checkBox.IsChecked == true);
+        }
+        finally
+        {
+            _isMutatingCycleItems = false;
         }
 
-        if (visual.Item.IsIncluded)
-        {
-            byte bgAlpha;
-            byte borderAlpha;
-            if (visual.IsDefault)
-            {
-                bgAlpha = dark ? (isHovered ? (byte)54 : (byte)42) : (isHovered ? (byte)38 : (byte)28);
-                borderAlpha = dark ? (isHovered ? (byte)195 : (byte)165) : (isHovered ? (byte)175 : (byte)145);
-            }
-            else
-            {
-                bgAlpha = dark ? (isHovered ? (byte)38 : (byte)24) : (isHovered ? (byte)28 : (byte)18);
-                borderAlpha = dark ? (isHovered ? (byte)150 : (byte)108) : (isHovered ? (byte)138 : (byte)100);
-            }
-
-            pill.Background = new SolidColorBrush(ColorHelper.FromArgb(bgAlpha, accentColor.R, accentColor.G, accentColor.B));
-            pill.BorderBrush = new SolidColorBrush(ColorHelper.FromArgb(borderAlpha, accentColor.R, accentColor.G, accentColor.B));
-            pill.Opacity = isDragging ? 0.45 : 1.0;
-        }
-        else
-        {
-            pill.Background = new SolidColorBrush(dark
-                ? ColorHelper.FromArgb(isHovered ? (byte)115 : (byte)78, 32, 37, 45)
-                : ColorHelper.FromArgb(isHovered ? (byte)145 : (byte)105, 232, 224, 212));
-            pill.BorderBrush = new SolidColorBrush(dark
-                ? ColorHelper.FromArgb(isHovered ? (byte)125 : (byte)85, 92, 102, 118)
-                : ColorHelper.FromArgb(isHovered ? (byte)145 : (byte)105, 184, 174, 160));
-            pill.Opacity = isDragging ? 0.35 : (isHovered ? 0.78 : 0.56);
-        }
-    }
-
-    private void OnCyclePillPointerEntered(object sender, PointerRoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { Tag: string modeKey })
-        {
-            _hoveredCycleModeKey = modeKey;
-            ApplyCyclePillSurfaceStyle(modeKey);
-        }
-    }
-
-    private void OnCyclePillPointerExited(object sender, PointerRoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { Tag: string modeKey } &&
-            string.Equals(_hoveredCycleModeKey, modeKey, StringComparison.OrdinalIgnoreCase))
-        {
-            _hoveredCycleModeKey = null;
-            ApplyCyclePillSurfaceStyle(modeKey);
-        }
-    }
-
-    private void OnCyclePillCenterTapped(object sender, TappedRoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { Tag: string modeKey })
-        {
-            e.Handled = true;
-            ToggleCycleModeIncluded(modeKey);
-        }
+        SyncPerformanceCycleStripUi();
     }
 
     private void OnCycleMoveLeftClick(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: string modeKey })
+        if (_isLoading || _isMutatingCycleItems || Controller.BatteryControlBusy ||
+            sender is not FrameworkElement { Tag: string modeKey })
         {
-            MoveCycleMode(modeKey, -1);
+            return;
         }
+
+        _isMutatingCycleItems = true;
+        try
+        {
+            Controller.MovePerformanceCycleModeUp(modeKey);
+        }
+        finally
+        {
+            _isMutatingCycleItems = false;
+        }
+
+        SyncPerformanceCycleStripUi();
     }
 
     private void OnCycleMoveRightClick(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: string modeKey })
-        {
-            MoveCycleMode(modeKey, 1);
-        }
-    }
-
-    private void OnCyclePillDragStarting(UIElement sender, DragStartingEventArgs args)
-    {
-        if (_isLoading || Controller.BatteryControlBusy || sender is not FrameworkElement { Tag: string modeKey })
-        {
-            args.Cancel = true;
-            return;
-        }
-
-        _draggingCycleModeKey = modeKey;
-        args.Data.SetText(modeKey);
-        args.Data.RequestedOperation = DataPackageOperation.Move;
-        ApplyCyclePillSurfaceStyle(modeKey);
-    }
-
-    private void OnCyclePillDropCompleted(UIElement sender, DropCompletedEventArgs args)
-    {
-        var previousDragging = _draggingCycleModeKey;
-        var previousDragOver = _dragOverCycleModeKey;
-        _draggingCycleModeKey = null;
-        _dragOverCycleModeKey = null;
-
-        if (!string.IsNullOrWhiteSpace(previousDragging))
-        {
-            ApplyCyclePillSurfaceStyle(previousDragging);
-        }
-
-        if (!string.IsNullOrWhiteSpace(previousDragOver))
-        {
-            ApplyCyclePillSurfaceStyle(previousDragOver);
-        }
-    }
-
-    private void OnCyclePillDragOver(object sender, DragEventArgs args)
-    {
-        if (sender is not FrameworkElement { Tag: string targetKey } ||
-            string.IsNullOrWhiteSpace(_draggingCycleModeKey) ||
-            string.Equals(_draggingCycleModeKey, targetKey, StringComparison.OrdinalIgnoreCase))
-        {
-            args.AcceptedOperation = DataPackageOperation.None;
-            return;
-        }
-
-        args.AcceptedOperation = DataPackageOperation.Move;
-        args.DragUIOverride.IsCaptionVisible = false;
-        args.DragUIOverride.IsGlyphVisible = false;
-
-        if (!string.Equals(_dragOverCycleModeKey, targetKey, StringComparison.OrdinalIgnoreCase))
-        {
-            var previousTarget = _dragOverCycleModeKey;
-            _dragOverCycleModeKey = targetKey;
-            if (!string.IsNullOrWhiteSpace(previousTarget))
-            {
-                ApplyCyclePillSurfaceStyle(previousTarget);
-            }
-
-            ApplyCyclePillSurfaceStyle(targetKey);
-        }
-    }
-
-    private void OnCyclePillDragLeave(object sender, DragEventArgs args)
-    {
-        if (sender is FrameworkElement { Tag: string targetKey } &&
-            string.Equals(_dragOverCycleModeKey, targetKey, StringComparison.OrdinalIgnoreCase))
-        {
-            _dragOverCycleModeKey = null;
-            ApplyCyclePillSurfaceStyle(targetKey);
-        }
-    }
-
-    private async void OnCyclePillDrop(object sender, DragEventArgs args)
-    {
-        if (sender is not FrameworkElement { Tag: string targetKey })
-        {
-            return;
-        }
-
-        var sourceKey = _draggingCycleModeKey;
-        if (string.IsNullOrWhiteSpace(sourceKey) && args.DataView.Contains(StandardDataFormats.Text))
-        {
-            try
-            {
-                sourceKey = await args.DataView.GetTextAsync();
-            }
-            catch
-            {
-                sourceKey = null;
-            }
-        }
-
-        _draggingCycleModeKey = null;
-        _dragOverCycleModeKey = null;
-
-        if (!string.IsNullOrWhiteSpace(sourceKey))
-        {
-            ReorderCycleMode(sourceKey, targetKey);
-        }
-        else
-        {
-            SyncPerformanceCycleStripUi();
-        }
-    }
-
-    private int FindCycleModeIndex(string modeKey)
-    {
-        for (var i = 0; i < Controller.PerformanceCycleModeItems.Count; i++)
-        {
-            if (string.Equals(Controller.PerformanceCycleModeItems[i].Key, modeKey, StringComparison.OrdinalIgnoreCase))
-            {
-                return i;
-            }
-        }
-
-        return -1;
-    }
-
-    private void ToggleCycleModeIncluded(string modeKey)
-    {
-        if (_isLoading || Controller.BatteryControlBusy)
-        {
-            return;
-        }
-
-        var items = Controller.PerformanceCycleModeItems;
-        var index = FindCycleModeIndex(modeKey);
-        if (index < 0)
-        {
-            return;
-        }
-
-        var item = items[index];
-        var includedCount = items.Count(entry => entry.IsIncluded);
-        if (item.IsIncluded && includedCount <= 1)
+        if (_isLoading || _isMutatingCycleItems || Controller.BatteryControlBusy ||
+            sender is not FrameworkElement { Tag: string modeKey })
         {
             return;
         }
@@ -932,118 +702,7 @@ public sealed partial class BatteryPage : Page
         _isMutatingCycleItems = true;
         try
         {
-            if (item.IsIncluded)
-            {
-                item.IsIncluded = false;
-                var targetIndex = items.Count - 1;
-                if (index != targetIndex)
-                {
-                    items.Move(index, targetIndex);
-                }
-            }
-            else
-            {
-                item.IsIncluded = true;
-                var targetIndex = Math.Min(includedCount, items.Count - 1);
-                if (index != targetIndex)
-                {
-                    items.Move(index, targetIndex);
-                }
-            }
-
-            Controller.SavePerformanceCycleModeOrder();
-        }
-        finally
-        {
-            _isMutatingCycleItems = false;
-        }
-
-        SyncPerformanceCycleStripUi();
-    }
-
-    private void MoveCycleMode(string modeKey, int delta)
-    {
-        if (_isLoading || Controller.BatteryControlBusy || delta == 0)
-        {
-            return;
-        }
-
-        var items = Controller.PerformanceCycleModeItems;
-        var index = FindCycleModeIndex(modeKey);
-        if (index < 0 || !items[index].IsIncluded)
-        {
-            return;
-        }
-
-        var includedCount = items.Count(entry => entry.IsIncluded);
-        var targetIndex = index + delta;
-        if (targetIndex < 0 || targetIndex >= includedCount)
-        {
-            return;
-        }
-
-        _isMutatingCycleItems = true;
-        try
-        {
-            items.Move(index, targetIndex);
-            Controller.SavePerformanceCycleModeOrder();
-        }
-        finally
-        {
-            _isMutatingCycleItems = false;
-        }
-
-        SyncPerformanceCycleStripUi();
-    }
-
-    private void ReorderCycleMode(string sourceKey, string targetKey)
-    {
-        if (_isLoading || Controller.BatteryControlBusy ||
-            string.Equals(sourceKey, targetKey, StringComparison.OrdinalIgnoreCase))
-        {
-            return;
-        }
-
-        var items = Controller.PerformanceCycleModeItems;
-        var sourceIndex = FindCycleModeIndex(sourceKey);
-        var targetIndex = FindCycleModeIndex(targetKey);
-        if (sourceIndex < 0 || targetIndex < 0)
-        {
-            return;
-        }
-
-        var sourceItem = items[sourceIndex];
-        var targetItem = items[targetIndex];
-        var includedCount = items.Count(entry => entry.IsIncluded);
-
-        _isMutatingCycleItems = true;
-        try
-        {
-            if (!sourceItem.IsIncluded && targetItem.IsIncluded)
-            {
-                sourceItem.IsIncluded = true;
-                items.Move(sourceIndex, targetIndex);
-            }
-            else if (sourceItem.IsIncluded && targetItem.IsIncluded)
-            {
-                items.Move(sourceIndex, targetIndex);
-            }
-            else if (sourceItem.IsIncluded && !targetItem.IsIncluded)
-            {
-                var lastIncluded = Math.Max(0, includedCount - 1);
-                if (sourceIndex == lastIncluded)
-                {
-                    return;
-                }
-
-                items.Move(sourceIndex, lastIncluded);
-            }
-            else
-            {
-                return;
-            }
-
-            Controller.SavePerformanceCycleModeOrder();
+            Controller.MovePerformanceCycleModeDown(modeKey);
         }
         finally
         {

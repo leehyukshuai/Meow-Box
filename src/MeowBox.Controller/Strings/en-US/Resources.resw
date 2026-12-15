@@ -1192,7 +1192,7 @@
     <value>Cycle order</value>
   </data>
   <data name="PerformanceCycleDescriptionTextBlock.Text" xml:space="preserve">
-    <value>Click a mode to include or exclude it, and drag or use arrows to reorder. The first enabled mode is the default.</value>
+    <value>Check modes to include in cycling and use arrows to reorder. The first enabled mode is the default.</value>
   </data>
   <data name="PerformanceExtremeInfoBar.Title" xml:space="preserve">
     <value>Extreme mode</value>
@@ -1405,8 +1405,6 @@
   <data name="Battery.Cycle.DefaultBadge" xml:space="preserve"><value>Default</value></data>
   <data name="Battery.Cycle.MoveLeftTooltip" xml:space="preserve"><value>Move earlier</value></data>
   <data name="Battery.Cycle.MoveRightTooltip" xml:space="preserve"><value>Move later</value></data>
-  <data name="Battery.Cycle.ClickToDisableTooltip" xml:space="preserve"><value>Click to exclude from cycle, or drag to reorder</value></data>
-  <data name="Battery.Cycle.ClickToEnableTooltip" xml:space="preserve"><value>Click to include in cycle</value></data>
   <data name="Battery.Cycle.KeepOneTooltip" xml:space="preserve"><value>At least one mode must remain enabled</value></data>
   <!-- Lane C -->
   <data name="NfcCurrentEyebrowText.Text" xml:space="preserve"><value>CURRENT CONTENT</value></data>

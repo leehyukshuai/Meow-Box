@@ -1880,11 +1880,6 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         _ = ReloadWorkerAsync();
     }
 
-    public void SavePerformanceCycleModeOrder()
-    {
-        PersistPerformanceCycleModePreferences();
-    }
-
     public void MovePerformanceCycleModeUp(string modeKey)
     {
         var item = FindPerformanceCycleModeItem(modeKey);
