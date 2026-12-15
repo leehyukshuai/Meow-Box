@@ -39,6 +39,18 @@
             <Color x:Key="WarningBannerBorderColor">#66C98A1A</Color>
             <Color x:Key="WarningBannerIconColor">#FF9E6404</Color>
             <Color x:Key="WarningBannerForegroundColor">#FF4E3406</Color>
+            <Color x:Key="NfcStatusReadyBackgroundColor">#1C1B8E5A</Color>
+            <Color x:Key="NfcStatusReadyBorderColor">#451B8E5A</Color>
+            <Color x:Key="NfcStatusReadyForegroundColor">#FF136841</Color>
+            <Color x:Key="NfcStatusBusyBackgroundColor">#181A75CE</Color>
+            <Color x:Key="NfcStatusBusyBorderColor">#401A75CE</Color>
+            <Color x:Key="NfcStatusBusyForegroundColor">#FF165BA1</Color>
+            <Color x:Key="NfcStatusErrorBackgroundColor">#1ED13438</Color>
+            <Color x:Key="NfcStatusErrorBorderColor">#4CD13438</Color>
+            <Color x:Key="NfcStatusErrorForegroundColor">#FF9E212B</Color>
+            <Color x:Key="PrimaryAccentDisabledBackgroundColor">#18162337</Color>
+            <Color x:Key="PrimaryAccentDisabledBorderColor">#28162337</Color>
+            <Color x:Key="PrimaryAccentDisabledForegroundColor">#99364860</Color>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
             <Color x:Key="AppBackgroundColor">#FF101722</Color>
@@ -75,6 +87,18 @@
             <Color x:Key="WarningBannerBorderColor">#52F5B841</Color>
             <Color x:Key="WarningBannerIconColor">#FFF7C96A</Color>
             <Color x:Key="WarningBannerForegroundColor">#FFF4ECE0</Color>
+            <Color x:Key="NfcStatusReadyBackgroundColor">#223ED691</Color>
+            <Color x:Key="NfcStatusReadyBorderColor">#524CE29E</Color>
+            <Color x:Key="NfcStatusReadyForegroundColor">#FF8BEBBF</Color>
+            <Color x:Key="NfcStatusBusyBackgroundColor">#2468B7FF</Color>
+            <Color x:Key="NfcStatusBusyBorderColor">#507CC2FF</Color>
+            <Color x:Key="NfcStatusBusyForegroundColor">#FFA8D5FF</Color>
+            <Color x:Key="NfcStatusErrorBackgroundColor">#26FF7A85</Color>
+            <Color x:Key="NfcStatusErrorBorderColor">#55FF8E97</Color>
+            <Color x:Key="NfcStatusErrorForegroundColor">#FFFFB8BE</Color>
+            <Color x:Key="PrimaryAccentDisabledBackgroundColor">#1CEBF5FF</Color>
+            <Color x:Key="PrimaryAccentDisabledBorderColor">#2CEDF7FF</Color>
+            <Color x:Key="PrimaryAccentDisabledForegroundColor">#88C2CFE1</Color>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Default">
             <Color x:Key="AppBackgroundColor">#FF101722</Color>
@@ -111,6 +135,18 @@
             <Color x:Key="WarningBannerBorderColor">#52F5B841</Color>
             <Color x:Key="WarningBannerIconColor">#FFF7C96A</Color>
             <Color x:Key="WarningBannerForegroundColor">#FFF4ECE0</Color>
+            <Color x:Key="NfcStatusReadyBackgroundColor">#223ED691</Color>
+            <Color x:Key="NfcStatusReadyBorderColor">#524CE29E</Color>
+            <Color x:Key="NfcStatusReadyForegroundColor">#FF8BEBBF</Color>
+            <Color x:Key="NfcStatusBusyBackgroundColor">#2468B7FF</Color>
+            <Color x:Key="NfcStatusBusyBorderColor">#507CC2FF</Color>
+            <Color x:Key="NfcStatusBusyForegroundColor">#FFA8D5FF</Color>
+            <Color x:Key="NfcStatusErrorBackgroundColor">#26FF7A85</Color>
+            <Color x:Key="NfcStatusErrorBorderColor">#55FF8E97</Color>
+            <Color x:Key="NfcStatusErrorForegroundColor">#FFFFB8BE</Color>
+            <Color x:Key="PrimaryAccentDisabledBackgroundColor">#1CEBF5FF</Color>
+            <Color x:Key="PrimaryAccentDisabledBorderColor">#2CEDF7FF</Color>
+            <Color x:Key="PrimaryAccentDisabledForegroundColor">#88C2CFE1</Color>
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
@@ -177,6 +213,15 @@
     <SolidColorBrush x:Key="WarningBannerBorderBrush" Color="{ThemeResource WarningBannerBorderColor}" />
     <SolidColorBrush x:Key="WarningBannerIconBrush" Color="{ThemeResource WarningBannerIconColor}" />
     <SolidColorBrush x:Key="WarningBannerForegroundBrush" Color="{ThemeResource WarningBannerForegroundColor}" />
+    <SolidColorBrush x:Key="NfcStatusReadyBackgroundBrush" Color="{ThemeResource NfcStatusReadyBackgroundColor}" />
+    <SolidColorBrush x:Key="NfcStatusReadyBorderBrush" Color="{ThemeResource NfcStatusReadyBorderColor}" />
+    <SolidColorBrush x:Key="NfcStatusReadyForegroundBrush" Color="{ThemeResource NfcStatusReadyForegroundColor}" />
+    <SolidColorBrush x:Key="NfcStatusBusyBackgroundBrush" Color="{ThemeResource NfcStatusBusyBackgroundColor}" />
+    <SolidColorBrush x:Key="NfcStatusBusyBorderBrush" Color="{ThemeResource NfcStatusBusyBorderColor}" />
+    <SolidColorBrush x:Key="NfcStatusBusyForegroundBrush" Color="{ThemeResource NfcStatusBusyForegroundColor}" />
+    <SolidColorBrush x:Key="NfcStatusErrorBackgroundBrush" Color="{ThemeResource NfcStatusErrorBackgroundColor}" />
+    <SolidColorBrush x:Key="NfcStatusErrorBorderBrush" Color="{ThemeResource NfcStatusErrorBorderColor}" />
+    <SolidColorBrush x:Key="NfcStatusErrorForegroundBrush" Color="{ThemeResource NfcStatusErrorForegroundColor}" />
     <SolidColorBrush x:Key="ListIconBackgroundBrush" Color="#FF187764" />
     <SolidColorBrush x:Key="ListIconForegroundBrush" Color="{ThemeResource ListIconForegroundColor}" />
     <SolidColorBrush x:Key="AppPickerSelectedBackgroundBrush" Color="{ThemeResource SystemAccentColor}" Opacity="0.17" />
@@ -342,6 +387,13 @@
         <Setter Property="Background" Value="{ThemeResource ButtonBackground}" />
         <Setter Property="BorderBrush" Value="{ThemeResource ButtonBorderBrush}" />
         <Setter Property="Foreground" Value="{ThemeResource ButtonForeground}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <Style x:Key="PrimaryAccentButtonStyle" TargetType="Button" BasedOn="{StaticResource AccentTextButtonStyle}">
+        <Setter Property="Background" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+        <Setter Property="Foreground" Value="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
 

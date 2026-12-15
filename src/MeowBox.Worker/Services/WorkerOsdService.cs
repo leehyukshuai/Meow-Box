@@ -550,9 +550,7 @@ internal sealed class OsdForm : Form
                 var corner = DwmwcpRound;
                 _ = DwmSetWindowAttribute(Handle, DwmwaWindowCornerPreference, ref corner, sizeof(int));
 
-                var borderColor = ToColorRef(_darkTheme
-                    ? Color.FromArgb(62, 66, 76)
-                    : Color.FromArgb(206, 212, 222));
+                var borderColor = ToColorRef(ResolveBorderColor(_darkTheme));
                 _ = DwmSetWindowAttribute(Handle, DwmwaBorderColor, ref borderColor, sizeof(int));
             }
             catch
@@ -567,19 +565,13 @@ internal sealed class OsdForm : Form
     {
         try
         {
-            // Keep alpha >= 1 so DWM real-time Acrylic Gaussian blur remains active even at 0% tint,
-            // while honoring 10%..100% BackgroundOpacityPercent tint density cleanly.
-            var alpha = _backgroundOpacityPercent <= 0
-                ? 1
-                : Math.Clamp((int)Math.Round(255d * (_backgroundOpacityPercent / 100d)), 1, 255);
+            var tintColor = ResolveAcrylicTint(_darkTheme, _backgroundOpacityPercent);
 
             var accent = new AccentPolicy
             {
                 AccentState = AccentEnableAcrylicBlurBehind,
                 AccentFlags = 0,
-                GradientColor = ToAbgr(_darkTheme
-                    ? Color.FromArgb(alpha, 14, 15, 20)
-                    : Color.FromArgb(alpha, 245, 246, 250))
+                GradientColor = ToAbgr(tintColor)
             };
 
             var size = Marshal.SizeOf<AccentPolicy>();
@@ -807,11 +799,37 @@ internal sealed class OsdForm : Form
         }
     }
 
-    private static Color GetContentColor(bool darkTheme)
+    internal static Color ResolveAcrylicTint(bool darkTheme, int backgroundOpacityPercent)
+    {
+        var normalizedOpacity = OsdPreferences.NormalizeOpacity(backgroundOpacityPercent);
+        if (darkTheme)
+        {
+            // Keep alpha >= 1 so DWM real-time Acrylic Gaussian blur remains active even at 0% tint,
+            // while preserving dark mode's existing translucent density across 10%..100%.
+            var darkAlpha = normalizedOpacity <= 0
+                ? 1
+                : Math.Clamp((int)Math.Round(255d * (normalizedOpacity / 100d)), 1, 255);
+            return Color.FromArgb(darkAlpha, 14, 15, 20);
+        }
+
+        // Light mode Acrylic needs a bright milky tint floor (similar to Windows 11 system flyouts)
+        // so real-time Gaussian blur stays translucent yet crisp and legible even over pure black.
+        var lightAlpha = Math.Clamp((int)Math.Round(188d + (58d * (normalizedOpacity / 100d))), 188, 246);
+        return Color.FromArgb(lightAlpha, 249, 250, 253);
+    }
+
+    internal static Color ResolveBorderColor(bool darkTheme)
+    {
+        return darkTheme
+            ? Color.FromArgb(62, 66, 76)
+            : Color.FromArgb(182, 190, 204);
+    }
+
+    internal static Color GetContentColor(bool darkTheme)
     {
         return darkTheme
             ? Color.FromArgb(245, 248, 250)
-            : Color.FromArgb(44, 48, 56);
+            : Color.FromArgb(20, 24, 32);
     }
 
     private string ResolveEffectiveDisplayMode()

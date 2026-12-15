@@ -79,6 +79,7 @@
                                 x:Name="NavMappingsLabel"
                                 VerticalAlignment="Center"
                                 FontSize="13"
+                                FontWeight="Normal"
                                 Text="Keyboard" />
                         </StackPanel>
                         <Border
@@ -120,6 +121,7 @@
                                 x:Name="NavTouchpadLabel"
                                 VerticalAlignment="Center"
                                 FontSize="13"
+                                FontWeight="Normal"
                                 Text="Touch" />
                         </StackPanel>
                         <Border
@@ -161,6 +163,7 @@
                                 x:Name="NavBatteryLabel"
                                 VerticalAlignment="Center"
                                 FontSize="13"
+                                FontWeight="Normal"
                                 Text="Power" />
                         </StackPanel>
                         <Border
@@ -202,6 +205,7 @@
                                 x:Name="NavNfcLabel"
                                 VerticalAlignment="Center"
                                 FontSize="13"
+                                FontWeight="Normal"
                                 Text="NFC" />
                         </StackPanel>
                         <Border
@@ -243,6 +247,7 @@
                                 x:Name="NavSettingsLabel"
                                 VerticalAlignment="Center"
                                 FontSize="13"
+                                FontWeight="Normal"
                                 Text="Settings" />
                         </StackPanel>
                         <Border

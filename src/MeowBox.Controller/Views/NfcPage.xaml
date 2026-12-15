@@ -5,29 +5,81 @@
 
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <StackPanel Padding="20,12,20,16" Spacing="12">
-            <InfoBar x:Name="Notice" IsClosable="False" IsOpen="False" Visibility="Collapsed" />
-
-            <Border Padding="16,14" Style="{StaticResource PanelCardStyle}">
+            <Border x:Name="CurrentStatusCard" Padding="16,14" Style="{StaticResource PanelCardStyle}">
                 <StackPanel Spacing="10">
                     <TextBlock x:Uid="NfcCurrentTitle" Style="{StaticResource SectionEyebrowTextBlockStyle}" />
                     <Grid ColumnSpacing="12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <Border Width="36" Height="36" VerticalAlignment="Center" Background="{StaticResource ShellInfoSoftBrush}" CornerRadius="9">
-                            <FontIcon x:Name="CurrentIcon" FontFamily="Segoe Fluent Icons" FontSize="16" />
+                        <Border
+                            x:Name="CurrentIconContainer"
+                            Width="36"
+                            Height="36"
+                            VerticalAlignment="Center"
+                            Background="{ThemeResource ShellInfoSoftBrush}"
+                            CornerRadius="9">
+                            <Grid>
+                                <FontIcon
+                                    x:Name="CurrentIcon"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    FontFamily="Segoe Fluent Icons"
+                                    FontSize="16" />
+                                <ProgressRing
+                                    x:Name="CurrentProgressRing"
+                                    Width="18"
+                                    Height="18"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    IsActive="False"
+                                    Visibility="Collapsed" />
+                            </Grid>
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                            <TextBlock x:Name="CurrentTitle" Style="{StaticResource CardTitleTextBlockStyle}" TextWrapping="Wrap" />
-                            <TextBlock x:Name="CurrentDescription" Style="{StaticResource CardBodyTextBlockStyle}" TextWrapping="Wrap" />
+                            <TextBlock
+                                x:Name="CurrentTitle"
+                                AutomationProperties.AutomationId="NfcCurrentActionTitle"
+                                Style="{StaticResource CardTitleTextBlockStyle}"
+                                TextWrapping="Wrap" />
+                            <TextBlock
+                                x:Name="CurrentDescription"
+                                AutomationProperties.AutomationId="NfcCurrentActionDescription"
+                                Style="{StaticResource CardBodyTextBlockStyle}"
+                                TextWrapping="Wrap" />
                         </StackPanel>
+                        <Border
+                            x:Name="CurrentStatusBadge"
+                            Grid.Column="2"
+                            Padding="10,4"
+                            VerticalAlignment="Center"
+                            AutomationProperties.AutomationId="NfcCurrentStatusBadge"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            Visibility="Collapsed">
+                            <TextBlock
+                                x:Name="CurrentStatusBadgeText"
+                                VerticalAlignment="Center"
+                                FontSize="12"
+                                FontWeight="SemiBold" />
+                        </Border>
                     </Grid>
-                    <Border x:Name="DetailsInset" Padding="12,8" CornerRadius="8"
-                            Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
-                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" Visibility="Collapsed">
-                        <TextBlock x:Name="CurrentDetails" IsTextSelectionEnabled="True" TextWrapping="Wrap"
-                                   TextTrimming="CharacterEllipsis" MaxLines="4" />
+                    <Border
+                        x:Name="DetailsInset"
+                        Padding="12,8"
+                        CornerRadius="8"
+                        Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        Visibility="Collapsed">
+                        <TextBlock
+                            x:Name="CurrentDetails"
+                            IsTextSelectionEnabled="True"
+                            TextWrapping="Wrap"
+                            TextTrimming="CharacterEllipsis"
+                            MaxLines="4" />
                     </Border>
                 </StackPanel>
             </Border>
@@ -41,24 +93,66 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <Border Width="36" Height="36" VerticalAlignment="Center" Background="{StaticResource ShellInfoSoftBrush}" CornerRadius="9">
+                        <Border Width="36" Height="36" VerticalAlignment="Center" Background="{ThemeResource ShellInfoSoftBrush}" CornerRadius="9">
                             <FontIcon x:Name="ActionIcon" FontFamily="Segoe Fluent Icons" FontSize="16" />
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                             <TextBlock x:Name="ActionName" Style="{StaticResource CardTitleTextBlockStyle}" TextWrapping="Wrap" />
-                            <TextBlock x:Name="ActionDescription" Style="{StaticResource CardBodyTextBlockStyle}"
-                                       MaxLines="1" TextTrimming="CharacterEllipsis" />
+                            <TextBlock
+                                x:Name="ActionDescription"
+                                Style="{StaticResource CardBodyTextBlockStyle}"
+                                MaxLines="1"
+                                TextTrimming="CharacterEllipsis" />
                         </StackPanel>
-                        <Button x:Name="ChooseActionButton" Grid.Column="2" Click="OnChooseActionClick" Style="{StaticResource SubtleButtonStyle}">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <FontIcon FontFamily="Segoe Fluent Icons" FontSize="13" Glyph="&#xE71D;" />
-                                <TextBlock x:Uid="NfcChooseAction" />
-                            </StackPanel>
-                        </Button>
+                        <StackPanel
+                            Grid.Column="2"
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal"
+                            Spacing="8">
+                            <Button
+                                x:Name="ChooseActionButton"
+                                Height="36"
+                                Padding="12,0"
+                                VerticalContentAlignment="Center"
+                                AutomationProperties.AutomationId="ChooseNfcActionButton"
+                                Click="OnChooseActionClick"
+                                Style="{StaticResource SubtleButtonStyle}">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon FontFamily="Segoe Fluent Icons" FontSize="13" Glyph="&#xE71D;" />
+                                    <TextBlock x:Uid="NfcChooseAction" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <Button
+                                x:Name="WriteNfcButton"
+                                x:Uid="NfcWriteButton"
+                                Height="36"
+                                Padding="14,0"
+                                VerticalContentAlignment="Center"
+                                AutomationProperties.AutomationId="WriteNfcButton"
+                                Click="OnWriteClick"
+                                IsEnabled="False"
+                                Style="{StaticResource PrimaryAccentButtonStyle}">
+                                <Button.Resources>
+                                    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="{ThemeResource SystemAccentColorLight1}" />
+                                    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="{ThemeResource SystemAccentColorDark1}" />
+                                    <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="{ThemeResource PrimaryAccentDisabledBackgroundColor}" />
+                                    <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="{ThemeResource SystemAccentColorLight1}" />
+                                    <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="{ThemeResource SystemAccentColorDark1}" />
+                                    <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="{ThemeResource PrimaryAccentDisabledBorderColor}" />
+                                    <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#FFFFFFFF" />
+                                    <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#E6FFFFFF" />
+                                    <SolidColorBrush x:Key="ButtonForegroundDisabled" Color="{ThemeResource PrimaryAccentDisabledForegroundColor}" />
+                                </Button.Resources>
+                            </Button>
+                        </StackPanel>
                     </Grid>
 
-                    <ContentControl x:Name="Fields" HorizontalContentAlignment="Stretch" Padding="0,12,0,0"
-                                    BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
+                    <ContentControl
+                        x:Name="Fields"
+                        HorizontalContentAlignment="Stretch"
+                        Padding="0,12,0,0"
+                        BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                        BorderThickness="0,1,0,0">
                         <StackPanel Spacing="10">
                             <TextBox x:Name="Website" x:Uid="NfcWebsite" IsSpellCheckEnabled="False" />
                             <StackPanel x:Name="WifiFields" Spacing="10" Visibility="Collapsed">
@@ -77,12 +171,22 @@
                                 </Grid>
                                 <PasswordBox x:Name="Password" x:Uid="NfcPassword" />
                             </StackPanel>
-                            <TextBlock x:Name="BlankHint" x:Uid="NfcBlankHint" Style="{StaticResource CardBodyTextBlockStyle}"
-                                       TextWrapping="Wrap" Visibility="Collapsed" />
+                            <TextBlock
+                                x:Name="BlankHint"
+                                x:Uid="NfcBlankHint"
+                                Style="{StaticResource CardBodyTextBlockStyle}"
+                                TextWrapping="Wrap"
+                                Visibility="Collapsed" />
                             <TextBox x:Name="Phone" x:Uid="NfcPhone" Visibility="Collapsed" />
                             <TextBox x:Name="Email" x:Uid="NfcEmail" IsSpellCheckEnabled="False" Visibility="Collapsed" />
-                            <TextBox x:Name="SmsBody" x:Uid="NfcSmsBody" AcceptsReturn="True" TextWrapping="Wrap"
-                                     MinHeight="72" MaxHeight="144" Visibility="Collapsed" />
+                            <TextBox
+                                x:Name="SmsBody"
+                                x:Uid="NfcSmsBody"
+                                AcceptsReturn="True"
+                                TextWrapping="Wrap"
+                                MinHeight="72"
+                                MaxHeight="144"
+                                Visibility="Collapsed" />
                             <Grid x:Name="ContactFields" ColumnSpacing="12" RowSpacing="10" Visibility="Collapsed">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -97,23 +201,23 @@
                                 <TextBox x:Name="ContactEmail" x:Uid="NfcEmail" Grid.Row="1" IsSpellCheckEnabled="False" />
                                 <TextBox x:Name="ContactWebsite" x:Uid="NfcContactWebsite" Grid.Row="1" Grid.Column="1" IsSpellCheckEnabled="False" />
                             </Grid>
-                            <TextBox x:Name="Note" x:Uid="NfcNote" AcceptsReturn="True" TextWrapping="Wrap"
-                                     MinHeight="104" MaxHeight="200" Visibility="Collapsed" />
+                            <TextBox
+                                x:Name="Note"
+                                x:Uid="NfcNote"
+                                AcceptsReturn="True"
+                                TextWrapping="Wrap"
+                                MinHeight="104"
+                                MaxHeight="200"
+                                Visibility="Collapsed" />
                             <TextBox x:Name="CustomLink" x:Uid="NfcCustomLink" IsSpellCheckEnabled="False" Visibility="Collapsed" />
                             <TextBox x:Name="PackageName" x:Uid="NfcPackageName" IsSpellCheckEnabled="False" Visibility="Collapsed" />
+                            <TextBlock
+                                x:Name="Validation"
+                                TextWrapping="Wrap"
+                                Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                Visibility="Collapsed" />
                         </StackPanel>
                     </ContentControl>
-
-                    <Grid ColumnSpacing="12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Button x:Name="WriteNfcButton" x:Uid="NfcWriteButton" Click="OnWriteClick"
-                                IsEnabled="False" Style="{StaticResource AccentButtonStyle}" />
-                        <TextBlock x:Name="Validation" Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap"
-                                   Foreground="{ThemeResource SystemFillColorCriticalBrush}" Visibility="Collapsed" />
-                    </Grid>
 
                     <InfoBar
                         x:Uid="NfcCompatibilityInfoBar"

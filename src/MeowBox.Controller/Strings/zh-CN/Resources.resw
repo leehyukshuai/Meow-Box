@@ -1408,6 +1408,22 @@
   <data name="Nfc.Error.ReadFailed" xml:space="preserve"><value>无法读取触控板 NFC，请重新打开此页面再试。</value></data>
   <data name="Nfc.Error.WriteFailed" xml:space="preserve"><value>未能更新触控板 NFC 标签。</value></data>
   <data name="Nfc.Error.RestoreFailed" xml:space="preserve"><value>未能恢复触控板 NFC 的原始内容。</value></data>
+  <data name="Nfc.Status.ServiceStoppedDescription" xml:space="preserve"><value>启动后台服务后可查看或写入轻碰功能。</value></data>
+  <data name="Nfc.Status.ReadingDescription" xml:space="preserve"><value>正在读取当前轻碰功能。</value></data>
+  <data name="Nfc.Status.Writing" xml:space="preserve"><value>正在写入触控板…</value></data>
+  <data name="Nfc.Status.WritingDescription" xml:space="preserve"><value>写入完成后将自动校验。</value></data>
+  <data name="Nfc.Status.Restoring" xml:space="preserve"><value>正在恢复出厂设置…</value></data>
+  <data name="Nfc.Status.RestoringDescription" xml:space="preserve"><value>完成后将自动校验。</value></data>
+  <data name="Nfc.Status.RetryHint" xml:space="preserve"><value>请确认后台服务正常运行后重试。</value></data>
+  <data name="Nfc.Badge.Ready" xml:space="preserve"><value>已就绪 ✓</value></data>
+  <data name="Nfc.Badge.Reading" xml:space="preserve"><value>读取中…</value></data>
+  <data name="Nfc.Badge.Writing" xml:space="preserve"><value>写入中…</value></data>
+  <data name="Nfc.Badge.Restoring" xml:space="preserve"><value>恢复中…</value></data>
+  <data name="Nfc.Badge.Unavailable" xml:space="preserve"><value>不可用</value></data>
+  <data name="Nfc.Badge.AdminRequired" xml:space="preserve"><value>需要管理员</value></data>
+  <data name="Nfc.Badge.Failed" xml:space="preserve"><value>写入失败</value></data>
+  <data name="Nfc.Badge.RestoreFailed" xml:space="preserve"><value>恢复失败</value></data>
+  <data name="Nfc.Badge.ReadFailed" xml:space="preserve"><value>读取失败</value></data>
   <!-- Lane A -->
   <data name="TrayQuickHubText.Text" xml:space="preserve"><value>托盘单击快捷面板</value></data>
   <data name="TrayQuickHubDescription.Text" xml:space="preserve"><value>开启后单击托盘图标弹出快捷控制面板，关闭则直接打开主窗口。</value></data>

@@ -6,6 +6,7 @@ using MeowBox.Core.Models;
 using MeowBox.Core.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using static MeowBox.Core.Services.ResourceStringService;
 using ActionItem = MeowBox.Controller.Views.NfcActionPickerDialog.ActionItem;
 using Kind = MeowBox.Core.Models.NfcTagScenarioKind;
@@ -14,11 +15,21 @@ namespace MeowBox.Controller.Views;
 
 public sealed partial class NfcPage : Page
 {
-    private readonly DispatcherTimer _noticeTimer = new() { Interval = TimeSpan.FromSeconds(5) };
+    private enum StatusTone
+    {
+        Neutral,
+        Ready,
+        Busy,
+        Warning,
+        Error
+    }
+
     private readonly TextBox[] _textFields;
     private CancellationTokenSource? _reading;
     private byte[]? _image;
     private Kind _selected = Kind.WebUrl;
+    private StatusTone _currentTone = StatusTone.Neutral;
+    private string _currentBadgeText = string.Empty;
     private bool _dirty;
     private bool _prefilling;
     private bool _writing;
@@ -39,7 +50,7 @@ public sealed partial class NfcPage : Page
 
         Security.SelectionChanged += (_, _) => OnEdited();
         Password.PasswordChanged += (_, _) => OnEdited();
-        _noticeTimer.Tick += (_, _) => HideNotice();
+        ActualThemeChanged += (_, _) => ApplyStatusTone(_currentTone, _currentBadgeText);
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
     }
@@ -54,7 +65,6 @@ public sealed partial class NfcPage : Page
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         Controller.PropertyChanged -= OnControllerPropertyChanged;
-        _noticeTimer.Stop();
         _reading?.Cancel();
     }
 
@@ -85,22 +95,38 @@ public sealed partial class NfcPage : Page
         _image = null;
         _canRestore = false;
         UpdateEditor();
-        HideNotice();
         if (ready)
         {
-            ShowStatus("\uE8EC", GetString("Nfc.Reading", "Reading touchpad NFC…"));
+            ShowStatus(
+                "\uE8EC",
+                GetString("Nfc.Reading", "Reading touchpad NFC…"),
+                GetString("Nfc.Status.ReadingDescription", "Checking the current tap action."),
+                tone: StatusTone.Busy,
+                badgeText: GetString("Nfc.Badge.Reading", "Reading…"),
+                busy: true);
             _ = ReadAsync();
             return;
         }
 
-        ShowStatus("\uE8EC", GetString("Nfc.Unknown", "Tap action unavailable"));
         // Service-stopped notice is handled uniformly by MainWindow.ServiceStoppedBanner.
         if (Controller.ServiceRunning &&
             !Controller.WorkerElevated &&
             Controller.ServiceState is not (WorkerServiceState.Starting or WorkerServiceState.Stopping))
         {
-            ShowNotice(GetString("Nfc.Restart", "Start the service with administrator permission to use NFC."), InfoBarSeverity.Warning);
+            ShowStatus(
+                "\uE7BA",
+                GetString("Nfc.Unknown", "Tap action unavailable"),
+                GetString("Nfc.Restart", "Start the service with administrator permission to use NFC."),
+                tone: StatusTone.Warning,
+                badgeText: GetString("Nfc.Badge.AdminRequired", "Admin required"));
+            return;
         }
+
+        ShowStatus(
+            "\uE8EC",
+            GetString("Nfc.Unknown", "Tap action unavailable"),
+            GetString("Nfc.Status.ServiceStoppedDescription", "Start the background service to view or update touchpad NFC."),
+            tone: StatusTone.Neutral);
     }
 
     private async Task ReadAsync()
@@ -113,8 +139,12 @@ public sealed partial class NfcPage : Page
             request.Token.ThrowIfCancellationRequested();
             if (!status.HardwarePresent || !status.DriverRunning || !status.DeviceAccessible)
             {
-                ShowStatus("\uE8EC", GetString("Nfc.Unknown", "Tap action unavailable"));
-                ShowNotice(GetString("Nfc.Unavailable", "Touchpad NFC or its driver is unavailable."), InfoBarSeverity.Warning);
+                ShowStatus(
+                    "\uE7BA",
+                    GetString("Nfc.Unknown", "Tap action unavailable"),
+                    GetString("Nfc.Unavailable", "Touchpad NFC or its driver is unavailable."),
+                    tone: StatusTone.Warning,
+                    badgeText: GetString("Nfc.Badge.Unavailable", "Unavailable"));
                 return;
             }
 
@@ -126,8 +156,12 @@ public sealed partial class NfcPage : Page
         {
             if (!request.IsCancellationRequested)
             {
-                ShowStatus("\uE8EC", GetString("Nfc.Unknown", "Tap action unavailable"));
-                ShowNotice(GetString("Nfc.Error.ReadFailed", "Could not read touchpad NFC."), InfoBarSeverity.Error, transient: true);
+                ShowStatus(
+                    "\uE783",
+                    GetString("Nfc.Unknown", "Tap action unavailable"),
+                    GetString("Nfc.Error.ReadFailed", "Could not read touchpad NFC. Reopen this page to try again."),
+                    tone: StatusTone.Error,
+                    badgeText: GetString("Nfc.Badge.ReadFailed", "Read failed"));
             }
         }
         finally
@@ -144,21 +178,36 @@ public sealed partial class NfcPage : Page
         _image = Convert.FromBase64String(result.ImageBase64);
         var scenario = NdefCodec.DetectScenario(result.Records);
         var action = ActionItem.All.FirstOrDefault(item => item.Kind == scenario.Kind);
+        var readyBadge = GetString("Nfc.Badge.Ready", "Ready ✓");
         if (scenario.Kind == Kind.XiaomiShare)
         {
-            ShowStatus("\uE72D", GetString("Nfc.Factory", "Xiaomi Share"),
-                GetString("Nfc.FactoryDescription", "Tap a compatible phone to share with this PC."));
+            ShowStatus(
+                "\uE72D",
+                GetString("Nfc.Factory", "Xiaomi Share"),
+                GetString("Nfc.FactoryDescription", "Tap a compatible phone to share with this PC."),
+                tone: StatusTone.Ready,
+                badgeText: readyBadge);
         }
         else if (action is not null)
         {
             var details = scenario.Kind == Kind.Wifi ? scenario.PrimaryDetail
                 : string.Join("\n", new[] { scenario.PrimaryDetail, scenario.SecondaryDetail }.Where(s => !string.IsNullOrWhiteSpace(s)));
-            ShowStatus(action.IconGlyph, action.Label, action.Description, details);
+            ShowStatus(
+                action.IconGlyph,
+                action.Label,
+                action.Description,
+                details,
+                tone: StatusTone.Ready,
+                badgeText: readyBadge);
         }
         else
         {
-            ShowStatus("\uE8EC", GetString("Nfc.Other", "Other content"),
-                GetString("Nfc.OtherDescription", "Meow Box can’t display this tap action."));
+            ShowStatus(
+                "\uE8EC",
+                GetString("Nfc.Other", "Other content"),
+                GetString("Nfc.OtherDescription", "Meow Box can’t display this tap action."),
+                tone: StatusTone.Ready,
+                badgeText: readyBadge);
         }
 
         _canRestore = result.HasFactoryBackup && !result.MatchesFactoryBackup;
@@ -170,15 +219,82 @@ public sealed partial class NfcPage : Page
         UpdateEditor();
     }
 
-    private void ShowStatus(string glyph, string title, string description = "", string details = "")
+    private void ShowStatus(
+        string glyph,
+        string title,
+        string description = "",
+        string details = "",
+        StatusTone tone = StatusTone.Neutral,
+        string badgeText = "",
+        bool busy = false,
+        bool preserveDetails = false)
     {
         CurrentIcon.Glyph = glyph;
+        CurrentIcon.Visibility = VisibleWhen(!busy);
+        CurrentProgressRing.IsActive = busy;
+        CurrentProgressRing.Visibility = VisibleWhen(busy);
         CurrentTitle.Text = title;
         CurrentDescription.Text = description;
         CurrentDescription.Visibility = VisibleWhen(description.Length > 0);
-        CurrentDetails.Text = details;
-        DetailsInset.Visibility = VisibleWhen(details.Length > 0);
+        if (preserveDetails)
+        {
+            DetailsInset.Opacity = busy ? 0.55 : 0.72;
+        }
+        else
+        {
+            DetailsInset.Opacity = 1.0;
+            CurrentDetails.Text = details;
+            DetailsInset.Visibility = VisibleWhen(details.Length > 0);
+        }
+
+        ApplyStatusTone(tone, badgeText);
     }
+
+    private void ApplyStatusTone(StatusTone tone, string badgeText)
+    {
+        _currentTone = tone;
+        _currentBadgeText = badgeText;
+
+        var iconContainerKey = tone switch
+        {
+            StatusTone.Warning => "WarningBannerBackgroundBrush",
+            StatusTone.Error => "NfcStatusErrorBackgroundBrush",
+            _ => "ShellInfoSoftBrush"
+        };
+        var iconForegroundKey = tone switch
+        {
+            StatusTone.Warning => "WarningBannerIconBrush",
+            StatusTone.Error => "NfcStatusErrorForegroundBrush",
+            _ => "TextFillColorPrimaryBrush"
+        };
+
+        CurrentIconContainer.Background = ResolveThemeBrush(iconContainerKey);
+        CurrentIcon.Foreground = ResolveThemeBrush(iconForegroundKey);
+
+        if (string.IsNullOrWhiteSpace(badgeText))
+        {
+            CurrentStatusBadge.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var (bgKey, borderKey, fgKey) = tone switch
+        {
+            StatusTone.Ready => ("NfcStatusReadyBackgroundBrush", "NfcStatusReadyBorderBrush", "NfcStatusReadyForegroundBrush"),
+            StatusTone.Busy => ("NfcStatusBusyBackgroundBrush", "NfcStatusBusyBorderBrush", "NfcStatusBusyForegroundBrush"),
+            StatusTone.Warning => ("WarningBannerBackgroundBrush", "WarningBannerBorderBrush", "WarningBannerForegroundBrush"),
+            StatusTone.Error => ("NfcStatusErrorBackgroundBrush", "NfcStatusErrorBorderBrush", "NfcStatusErrorForegroundBrush"),
+            _ => ("LayerFillColorAltBrush", "DividerStrokeColorDefaultBrush", "TextFillColorSecondaryBrush")
+        };
+
+        CurrentStatusBadge.Background = ResolveThemeBrush(bgKey);
+        CurrentStatusBadge.BorderBrush = ResolveThemeBrush(borderKey);
+        CurrentStatusBadgeText.Foreground = ResolveThemeBrush(fgKey);
+        CurrentStatusBadgeText.Text = badgeText;
+        CurrentStatusBadge.Visibility = Visibility.Visible;
+    }
+
+    private static Brush? ResolveThemeBrush(string key) =>
+        Application.Current.Resources.TryGetValue(key, out var value) ? value as Brush : null;
 
     private void Prefill(NfcDetectedScenario scenario, Kind kind)
     {
@@ -392,7 +508,9 @@ public sealed partial class NfcPage : Page
             Content = restore ? GetString("Nfc.Confirm.RestoreBody", "The saved original will replace the current action.")
                 : _selected == Kind.Wifi ? GetString("Nfc.Confirm.WifiBody", "Anyone who scans the tag can read these network details.")
                 : GetString("Nfc.Confirm.WriteBody", "This will replace the current tap action."),
-            PrimaryButtonText = restore ? GetString("Nfc.Confirm.RestorePrimary", "Restore factory") : WriteNfcButton.Content.ToString(),
+            PrimaryButtonText = restore
+                ? GetString("Nfc.Confirm.RestorePrimary", "Restore factory")
+                : GetString("NfcWriteButton.Content", "Write to touchpad"),
             CloseButtonText = GetString("Dialog.Cancel", "Cancel"),
             DefaultButton = ContentDialogButton.Close
         };
@@ -403,7 +521,20 @@ public sealed partial class NfcPage : Page
 
         _writing = true;
         UpdateEditor();
-        HideNotice();
+        ShowStatus(
+            "\uE8EC",
+            restore
+                ? GetString("Nfc.Status.Restoring", "Restoring factory default…")
+                : GetString("Nfc.Status.Writing", "Writing to touchpad…"),
+            restore
+                ? GetString("Nfc.Status.RestoringDescription", "Will verify automatically once complete.")
+                : GetString("Nfc.Status.WritingDescription", "Will verify automatically once complete."),
+            tone: StatusTone.Busy,
+            badgeText: restore
+                ? GetString("Nfc.Badge.Restoring", "Restoring…")
+                : GetString("Nfc.Badge.Writing", "Writing…"),
+            busy: true,
+            preserveDetails: true);
         try
         {
             var result = restore ? await Controller.RestoreNfcFactoryBackupAsync()
@@ -417,19 +548,27 @@ public sealed partial class NfcPage : Page
             {
                 _dirty = false;
                 ApplyRead(readBack);
-                ShowNotice(restore ? GetString("Nfc.Restored", "Factory default restored")
-                    : GetString("Nfc.Written", "Touchpad NFC updated"), InfoBarSeverity.Success, transient: true);
             }
         }
         catch (Exception)
         {
             if (IsLoaded && source == _image)
             {
-                // A partial write may have changed the tag. Keep the draft while refreshing its actual state.
+                // Keep the user's draft intact and surface the error in-place without layout shift,
+                // while silently refreshing the tag snapshot so a retry writes against fresh EEPROM bytes.
                 _dirty = true;
-                RefreshServiceState(force: true);
-                ShowNotice(restore ? GetString("Nfc.Error.RestoreFailed", "Could not restore the original tap action.")
-                    : GetString("Nfc.Error.WriteFailed", "Could not update touchpad NFC."), InfoBarSeverity.Error, transient: true);
+                ShowStatus(
+                    "\uE783",
+                    restore
+                        ? GetString("Nfc.Error.RestoreFailed", "Could not restore the original tap action.")
+                        : GetString("Nfc.Error.WriteFailed", "Could not update touchpad NFC."),
+                    GetString("Nfc.Status.RetryHint", "Check that the service is running and try again."),
+                    tone: StatusTone.Error,
+                    badgeText: restore
+                        ? GetString("Nfc.Badge.RestoreFailed", "Restore failed")
+                        : GetString("Nfc.Badge.Failed", "Write failed"),
+                    preserveDetails: true);
+                _ = RefreshImageSilentlyAsync();
             }
         }
         finally
@@ -439,24 +578,31 @@ public sealed partial class NfcPage : Page
         }
     }
 
-    private void ShowNotice(string title, InfoBarSeverity severity, bool transient = false)
+    private async Task RefreshImageSilentlyAsync()
     {
-        _noticeTimer.Stop();
-        Notice.Title = title;
-        Notice.Severity = severity;
-        Notice.Visibility = Visibility.Visible;
-        Notice.IsOpen = true;
-        if (transient)
+        using var request = new CancellationTokenSource();
+        _reading?.Cancel();
+        _reading = request;
+        try
         {
-            _noticeTimer.Start();
+            var result = await Controller.ReadNfcTagAsync(request.Token);
+            if (!request.IsCancellationRequested && IsLoaded)
+            {
+                _image = Convert.FromBase64String(result.ImageBase64);
+                _canRestore = result.HasFactoryBackup && !result.MatchesFactoryBackup;
+                UpdateEditor();
+            }
         }
-    }
-
-    private void HideNotice()
-    {
-        _noticeTimer.Stop();
-        Notice.IsOpen = false;
-        Notice.Visibility = Visibility.Collapsed;
+        catch (Exception)
+        {
+        }
+        finally
+        {
+            if (_reading == request)
+            {
+                _reading = null;
+            }
+        }
     }
 
     private static Visibility VisibleWhen(bool condition) => condition ? Visibility.Visible : Visibility.Collapsed;
