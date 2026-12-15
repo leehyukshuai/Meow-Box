@@ -326,26 +326,29 @@ internal sealed class OsdForm : Form
 
     protected override void OnPaintBackground(PaintEventArgs e)
     {
-        // Background is cleared to ARGB(0,0,0,0) inside OnPaint so DWM Acrylic shows through.
+        // OnPaint owns both the glass buffer and the solid fallback.
     }
 
     protected override void OnPaint(PaintEventArgs e)
     {
         // Paint directly into the DIB so WinForms never copies an RGB-only buffer over glass.
-        var dc = e.Graphics.GetHdc();
-        try
+        if (_acrylicEnabled)
         {
-            if (TryPaintGlass(dc))
+            var dc = e.Graphics.GetHdc();
+            try
             {
-                return;
+                if (TryPaintGlass(dc))
+                {
+                    return;
+                }
+            }
+            finally
+            {
+                e.Graphics.ReleaseHdc(dc);
             }
         }
-        finally
-        {
-            e.Graphics.ReleaseHdc(dc);
-        }
 
-        e.Graphics.Clear(Color.FromArgb(0, 0, 0, 0));
+        e.Graphics.Clear(Color.FromArgb(255, ResolveAcrylicTint(_darkTheme)));
         DrawContent(e.Graphics);
     }
 
@@ -387,6 +390,21 @@ internal sealed class OsdForm : Form
         graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
         graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
         graphics.CompositingQuality = CompositingQuality.HighQuality;
+
+        var diameter = Math.Min(CornerDiameter, Math.Min(ClientSize.Width, ClientSize.Height) - 1);
+        if (diameter > 0)
+        {
+            var right = ClientSize.Width - diameter - 0.5f;
+            var bottom = ClientSize.Height - diameter - 0.5f;
+            using var outline = new GraphicsPath();
+            outline.AddArc(0.5f, 0.5f, diameter, diameter, 180, 90);
+            outline.AddArc(right, 0.5f, diameter, diameter, 270, 90);
+            outline.AddArc(right, bottom, diameter, diameter, 0, 90);
+            outline.AddArc(0.5f, bottom, diameter, diameter, 90, 90);
+            outline.CloseFigure();
+            using var pen = new Pen(_darkTheme ? Color.FromArgb(23, Color.White) : Color.FromArgb(20, 16, 23, 34));
+            graphics.DrawPath(pen, outline);
+        }
 
         if (ShouldShowIcon() && _currentIconBitmap is not null && !_iconBounds.IsEmpty)
         {
@@ -581,11 +599,14 @@ internal sealed class OsdForm : Form
             return;
         }
 
-        if (!force && _appliedMaterialDark == _darkTheme)
+        if (!force && _acrylicEnabled && _appliedMaterialDark == _darkTheme)
         {
             return;
         }
 
+        // A faded fallback leaves a transparent layered HWND, incompatible with DWM glass.
+        Opacity = 1d;
+        AllowTransparency = false;
         _appliedMaterialDark = _darkTheme;
         _acrylicEnabled = false;
 
@@ -656,6 +677,10 @@ internal sealed class OsdForm : Form
         }
     }
 
+    private int CornerDiameter => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000)
+        ? LogicalToDeviceUnits(16)
+        : ScaleValue(FallbackCornerRadiusPx * 2, Math.Max(Width / (float)BaseBothWidthPx, Height / (float)BaseBothHeightPx));
+
     private void ApplyFallbackRoundedRegionIfNeeded()
     {
         // On Windows 11 (>= 22000), native DWMWA_WINDOW_CORNER_PREFERENCE provides hardware anti-aliased
@@ -665,8 +690,7 @@ internal sealed class OsdForm : Form
             return;
         }
 
-        var scaleFactor = Math.Max(Width / (float)BaseBothWidthPx, Height / (float)BaseBothHeightPx);
-        var cornerDiameter = ScaleValue(FallbackCornerRadiusPx * 2, scaleFactor);
+        var cornerDiameter = CornerDiameter;
         var regionHandle = CreateRoundRectRgn(0, 0, Width + 1, Height + 1, cornerDiameter, cornerDiameter);
         Region?.Dispose();
         Region = Region.FromHrgn(regionHandle);
@@ -863,7 +887,7 @@ internal sealed class OsdForm : Form
 
     internal static Color ResolveAcrylicTint(bool darkTheme)
     {
-        return darkTheme ? Color.FromArgb(135, 16, 23, 34) : Color.FromArgb(155, 249, 246, 238);
+        return darkTheme ? Color.FromArgb(155, 16, 23, 34) : Color.FromArgb(155, 249, 246, 238);
     }
 
     internal static Color GetContentColor(bool darkTheme)

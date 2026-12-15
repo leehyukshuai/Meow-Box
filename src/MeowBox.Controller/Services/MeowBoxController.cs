@@ -22,7 +22,6 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
     private readonly WindowsPowerModeService _windowsPowerModeService = new();
     private readonly SemaphoreSlim _serviceOperationGate = new(1, 1);
     private readonly ControllerConfigWriter _configWriter;
-    private Task? _pendingConfigWrite;
     private readonly object _debouncedSaveSync = new();
     private CancellationTokenSource? _debouncedSaveCts;
     private bool _hasPendingDebouncedSave;
@@ -481,7 +480,6 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
             return;
         }
 
-        CancelPendingDebouncedSave();
         RefreshMappingReferences();
         SaveConfiguration();
         _ = ReloadWorkerAsync();
@@ -515,23 +513,12 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
 
     public void FlushPendingSaves()
     {
-        var shouldFlush = false;
         lock (_debouncedSaveSync)
         {
-            if (_hasPendingDebouncedSave)
+            if (!_hasPendingDebouncedSave || IsReloadingConfiguration)
             {
-                shouldFlush = true;
-                _hasPendingDebouncedSave = false;
+                return;
             }
-
-            _debouncedSaveCts?.Cancel();
-            _debouncedSaveCts?.Dispose();
-            _debouncedSaveCts = null;
-        }
-
-        if ((!shouldFlush && _pendingConfigWrite is not { IsCompleted: false }) || IsReloadingConfiguration)
-        {
-            return;
         }
 
         RefreshMappingReferences();
@@ -543,10 +530,21 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
     {
         lock (_debouncedSaveSync)
         {
-            _hasPendingDebouncedSave = false;
             _debouncedSaveCts?.Cancel();
             _debouncedSaveCts?.Dispose();
             _debouncedSaveCts = null;
+        }
+    }
+
+    private void MarkConfigurationSaved(CancellationToken token = default)
+    {
+        lock (_debouncedSaveSync)
+        {
+            // A completed write must not clear an edit scheduled after its snapshot.
+            if (token == (_debouncedSaveCts?.Token ?? default))
+            {
+                _hasPendingDebouncedSave = false;
+            }
         }
     }
 
@@ -555,31 +553,30 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         try
         {
             await Task.Delay(delayMs, cancellationToken);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        if (cancellationToken.IsCancellationRequested || IsReloadingConfiguration)
-        {
-            return;
-        }
-
-        lock (_debouncedSaveSync)
-        {
-            if (cancellationToken.IsCancellationRequested || !_hasPendingDebouncedSave)
+            if (cancellationToken.IsCancellationRequested || IsReloadingConfiguration)
             {
                 return;
             }
 
-            _hasPendingDebouncedSave = false;
+            var save = _configWriter.Capture(CaptureConfigurationSnapshot());
+            if (!await Task.Run(save, cancellationToken))
+            {
+                return;
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception error)
+        {
+            // Keep the edit dirty so a later edit or window close can retry the write.
+            Trace.TraceError("Could not save configuration: {0}", error);
+            return;
         }
 
-        var save = _configWriter.Capture(CaptureConfigurationSnapshot());
-        var pending = Task.Run(save);
-        _pendingConfigWrite = pending;
-        if (await pending)
+        MarkConfigurationSaved(cancellationToken);
+        if (!cancellationToken.IsCancellationRequested)
         {
             await ReloadWorkerAsync();
         }
@@ -592,7 +589,6 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
             return;
         }
 
-        CancelPendingDebouncedSave();
         SaveConfiguration();
         _ = ReloadWorkerAsync();
     }
@@ -1387,6 +1383,7 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
     {
         CancelPendingDebouncedSave();
         _configuration = _configWriter.RestoreDefaults();
+        MarkConfigurationSaved();
         App.ThemeService.ApplyPreference(_configuration.Theme);
         ReloadCollectionsFromConfiguration();
         _configWriter.SetBaseline(CaptureConfigurationSnapshot());
@@ -1468,7 +1465,10 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
 
         CancelPendingDebouncedSave();
         var save = _configWriter.Capture(CaptureConfigurationSnapshot());
-        save();
+        if (save())
+        {
+            MarkConfigurationSaved();
+        }
     }
 
     private async Task ReloadWorkerAsync()

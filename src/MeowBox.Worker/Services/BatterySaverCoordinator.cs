@@ -23,6 +23,7 @@ internal sealed class BatterySaverCoordinator(
     private long _version = DateTime.UtcNow.Ticks;
     private int? _threshold;
     private bool? _manualSaverOnDc;
+    private bool _saverEntryFailed;
     private bool _acConnected;
     private volatile bool _windowsOwned;
     private bool _windowsConfirmed;
@@ -66,6 +67,7 @@ internal sealed class BatterySaverCoordinator(
             if (changedSource || _threshold != threshold)
             {
                 _manualSaverOnDc = null;
+                _saverEntryFailed = false;
                 _threshold = threshold;
             }
 
@@ -78,6 +80,12 @@ internal sealed class BatterySaverCoordinator(
 
             var automatic = threshold == AutoSwitchAlwaysThreshold ||
                 (threshold > 0 && (state.BatteryLevelPercent < 0 ? saving && !changedSource : state.BatteryLevelPercent <= threshold));
+            // Retry a failed automatic entry silently until a new threshold crossing or explicit choice.
+            if (request is not null || (state.BatteryLevelPercent >= 0 && !automatic))
+            {
+                _saverEntryFailed = false;
+            }
+
             var target = request switch
             {
                 WorkerCommandType.EnterBatterySaver => Battery,
@@ -107,7 +115,7 @@ internal sealed class BatterySaverCoordinator(
             var desired = new DesiredMode(++_version, raw, ac, windows);
             _pending?.Cancel();
             _desired = desired;
-            if (current != target)
+            if (current != target && !(target == Battery && _saverEntryFailed))
             {
                 showOsd(new BuiltInOsdDefinition(GetPerformanceModeLabel(raw), GetPerformanceModeOsdAssetKey(raw)));
             }
@@ -150,9 +158,11 @@ internal sealed class BatterySaverCoordinator(
 
                 // Require two matching reads. Retry drift silently, with no expiry on the UI selection.
                 var matches = 0;
+                var confirmingDrift = false;
                 for (var repairs = 0; matches < 2;)
                 {
-                    await Task.Delay(verificationDelayMs * (matches + 1), token).ConfigureAwait(false);
+                    var delay = matches > 0 || confirmingDrift ? verificationDelayMs * 2 : verificationDelayMs;
+                    await Task.Delay(delay, token).ConfigureAwait(false);
                     token.ThrowIfCancellationRequested();
                     var actual = readHardware();
                     token.ThrowIfCancellationRequested();
@@ -170,10 +180,19 @@ internal sealed class BatterySaverCoordinator(
                     observed = actual.PerformanceModeKey;
                     if (observed == desired.Raw)
                     {
+                        confirmingDrift = false;
                         matches++;
                         continue;
                     }
 
+                    // Saver can still be settling on the first read. Require two consecutive misses.
+                    if (desired.Raw == Battery && !confirmingDrift)
+                    {
+                        confirmingDrift = true;
+                        continue;
+                    }
+
+                    confirmingDrift = false;
                     if (++repairs > 3)
                     {
                         RollBack(ResourceStringService.GetString(
@@ -251,6 +270,7 @@ internal sealed class BatterySaverCoordinator(
 
                 _desired = new DesiredMode(++_version, observed, desired.Ac, false);
                 _manualSaverOnDc = null;
+                _saverEntryFailed = desired.Raw == Battery;
                 reportError?.Invoke(error);
             }
 
