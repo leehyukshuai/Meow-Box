@@ -140,5 +140,6 @@ public sealed class CoreAndProtocolTests
         using var subscription = service.SubscribePowerStatusChanges(() => signaled.Set());
         // Windows delivers initial GUID_ACDC_POWER_SOURCE / GUID_BATTERY_PERCENTAGE_REMAINING callback on registration.
         Assert.True(signaled.Wait(TimeSpan.FromSeconds(2)));
+        Assert.True(SpinWait.SpinUntil(() => service.EnergySaverEnabled.HasValue, 2000));
     }
 }

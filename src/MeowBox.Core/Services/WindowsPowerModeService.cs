@@ -20,6 +20,15 @@ public sealed class WindowsPowerModeService
         ? new("550e8400-e29b-41d4-a716-446655440000")
         : new("e00958c0-c213-4ace-ac77-fecced2eeea5");
 
+    private int _energySaverStatus = -1;
+
+    internal bool? EnergySaverEnabled => Volatile.Read(ref _energySaverStatus) switch
+    {
+        0 => false,
+        1 or 2 => true,
+        _ => null
+    };
+
     public bool TryGetPowerStatus(out bool isAcPowered, out int batteryLevelPercent)
     {
         isAcPowered = false;
@@ -46,7 +55,17 @@ public sealed class WindowsPowerModeService
     public IDisposable SubscribePowerStatusChanges(Action onChanged)
     {
         ArgumentNullException.ThrowIfNull(onChanged);
-        return new PowerSettingSubscription(onChanged);
+        return new PowerSettingSubscription(setting =>
+        {
+            // POWERBROADCAST_SETTING contains a GUID, the byte count, then the DWORD status.
+            if (setting != IntPtr.Zero && Marshal.PtrToStructure<Guid>(setting) == EnergySaverStatusGuid &&
+                Marshal.ReadInt32(setting, 16) == sizeof(uint))
+            {
+                Volatile.Write(ref _energySaverStatus, Marshal.ReadInt32(setting, 20));
+            }
+
+            onChanged();
+        });
     }
 
     public bool IsAcPowered()
@@ -143,7 +162,8 @@ public sealed class WindowsPowerModeService
 
     public void SetEnergySaverEnabled(bool enabled)
     {
-        bool Matches() => TryGetSystemPowerStatus(out var status) && (status.SystemStatusFlag == 1) == enabled;
+        // SystemStatusFlag misses standard Energy Saver on Windows 11 24H2 and later.
+        bool Matches() => EnergySaverEnabled == enabled;
         if (Matches())
         {
             return;
@@ -261,14 +281,14 @@ public sealed class WindowsPowerModeService
     private sealed class PowerSettingSubscription : IDisposable
     {
         private const uint DeviceNotifyCallback = 2;
-        private readonly Action _onChanged;
+        private readonly Action<IntPtr> _onChanged;
         private readonly DeviceNotifyCallbackRoutine _callbackDelegate;
         private IntPtr _acDcHandle;
         private IntPtr _batteryPercentHandle;
         private IntPtr _energySaverHandle;
         private int _disposed;
 
-        public PowerSettingSubscription(Action onChanged)
+        public PowerSettingSubscription(Action<IntPtr> onChanged)
         {
             _onChanged = onChanged;
             _callbackDelegate = OnPowerSettingCallback;
@@ -298,7 +318,7 @@ public sealed class WindowsPowerModeService
             {
                 try
                 {
-                    _onChanged();
+                    _onChanged(setting);
                 }
                 catch
                 {

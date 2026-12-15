@@ -7,7 +7,8 @@ namespace MeowBox.Worker.Services;
 // Called under WorkerHost's performance lock, including the hardware snapshot and preference write.
 internal sealed class BatterySaverCoordinator(
     Func<string, BatteryControlState> setHardware,
-    Action<bool> setWindowsSaver)
+    Action<bool> setWindowsSaver,
+    Action<BuiltInOsdDefinition> showOsd)
 {
     private int? _threshold;
     private bool _paused;
@@ -83,8 +84,15 @@ internal sealed class BatterySaverCoordinator(
 
         // Keep the original selection across firmware resets and retries. A delayed
         // Windows acknowledgement must not reverse a successful Xiaomi command.
-        _restoreMode = raw == Battery ? selected : null;
+        _restoreMode = raw == Battery
+            ? _restoreMode ?? NormalizeSelectedPerformanceModeKey(preferences.PreferredPerformanceModeKey)
+            : null;
         _paused = paused;
+        if (raw != state.PerformanceModeKey && (request is not null || raw == Battery || state.IsBatterySaverEnabled))
+        {
+            showOsd(new BuiltInOsdDefinition(GetPerformanceModeLabel(raw), GetPerformanceModeOsdAssetKey(raw)));
+        }
+
         setWindowsSaver(raw == Battery);
         return Describe(updated, preferences);
     }

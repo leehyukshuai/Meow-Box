@@ -72,7 +72,7 @@ public sealed class BatteryControlService
         _ = Invoke(target, CreateBuffer(fun1: 0xFB00, fun2: 0x0800, fun3: rawCode, fun4: 0));
         Thread.Sleep(SettleDelayMs);
         var state = QueryState();
-        if (!string.Equals(state.PerformanceModeKey, modeKey, StringComparison.OrdinalIgnoreCase))
+        if (!state.Supported || !string.Equals(state.PerformanceModeKey, modeKey, StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException("Performance mode verification did not match the requested value.");
         }
@@ -96,46 +96,6 @@ public sealed class BatteryControlService
 
             state = CloneState(_cachedState);
             return true;
-        }
-    }
-
-    public BatteryControlState SetPerformanceModeFast(string modeKey)
-    {
-        lock (_commandSync)
-        {
-            var target = ResolveTarget(required: true)!;
-            var normalizedModeKey = BatteryControlCatalog.NormalizePerformanceModeKey(modeKey);
-            var rawCode = BatteryControlCatalog.GetPerformanceRawCode(normalizedModeKey);
-            _ = Invoke(target, CreateBuffer(fun1: 0xFB00, fun2: 0x0800, fun3: rawCode, fun4: 0));
-
-            BatteryControlState nextState;
-            lock (_stateSync)
-            {
-                nextState = _cachedState is null
-                    ? new BatteryControlState
-                    {
-                        Supported = true,
-                        InstanceName = target.InstanceName,
-                        PerformanceModeKey = normalizedModeKey,
-                        SelectedPerformanceModeKey = normalizedModeKey,
-                        IsAcPowered = _windowsPowerModeService.IsAcPowered(),
-                        BatteryLevelPercent = _windowsPowerModeService.GetBatteryLevelPercent(),
-                        IsBatterySaverEnabled = string.Equals(normalizedModeKey, BatteryControlCatalog.Battery, StringComparison.OrdinalIgnoreCase),
-                        ChargeLimitPercent = BatteryControlCatalog.DefaultChargeLimitPercent
-                    }
-                    : CloneState(_cachedState);
-
-                nextState.Supported = true;
-                nextState.InstanceName = string.IsNullOrWhiteSpace(nextState.InstanceName) ? target.InstanceName : nextState.InstanceName;
-                nextState.PerformanceModeKey = normalizedModeKey;
-                nextState.SelectedPerformanceModeKey = normalizedModeKey;
-                nextState.IsAcPowered = _windowsPowerModeService.IsAcPowered();
-                nextState.BatteryLevelPercent = _windowsPowerModeService.GetBatteryLevelPercent();
-                nextState.IsBatterySaverEnabled = string.Equals(normalizedModeKey, BatteryControlCatalog.Battery, StringComparison.OrdinalIgnoreCase);
-                _cachedState = CloneState(nextState);
-            }
-
-            return CloneState(nextState);
         }
     }
 

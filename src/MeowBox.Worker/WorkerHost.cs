@@ -75,7 +75,11 @@ internal sealed class WorkerHost : IDisposable
         }
 
         _batterySaver = new BatterySaverCoordinator(
-            _batteryControlService.SetPerformanceModeFast, _windowsPowerModeService.SetEnergySaverEnabled);
+            _batteryControlService.SetPerformanceMode, SyncWindowsEnergySaver, osd =>
+            {
+                _stateMessage = osd.Title;
+                ShowOsd(osd.Title, new IconConfiguration { Mode = IconSourceMode.CustomFile, Path = osd.AssetKey });
+            });
         _batteryResumeCoordinator = new BatteryStartupResumeCoordinator(
             queryHardwareChargeLimit: QueryCurrentHardwareChargeLimitPercent,
             applyHardwareChargeLimit: percent => _batteryControlService.SetChargeLimitPercentFast(percent),
@@ -379,12 +383,7 @@ internal sealed class WorkerHost : IDisposable
             };
         }
 
-        var (batteryState, actionOsd) = ApplyPowerState(mode);
-
-        if (actionOsd is not null)
-        {
-            ShowActionOsd(actionOsd);
-        }
+        var batteryState = ApplyPowerState(mode);
 
         return new WorkerResponse
         {
@@ -674,6 +673,19 @@ internal sealed class WorkerHost : IDisposable
             ResolveEdgeSlideTarget(TouchpadEdgeSlideSide.Right) != TouchpadEdgeSlideService.TouchpadEdgeSlideTarget.None);
     }
 
+    private void SyncWindowsEnergySaver(bool enabled)
+    {
+        try
+        {
+            _windowsPowerModeService.SetEnergySaverEnabled(enabled);
+        }
+        catch (InvalidOperationException exception)
+        {
+            // A Windows sync failure must not discard the confirmed firmware state.
+            _stateMessage = exception.Message;
+        }
+    }
+
     private void SyncWindowsBatterySaverThresholdPreference()
     {
         var batteryModeOnDcThresholdPercent = BatteryControlCatalog.NormalizeBatteryModeOnDcThresholdPercent(
@@ -930,12 +942,7 @@ internal sealed class WorkerHost : IDisposable
 
         try
         {
-            var (_, osd) = ApplyPowerState(null, trayThreshold: trayThreshold);
-            if (osd is not null)
-            {
-                ShowActionOsd(osd);
-                return;
-            }
+            ApplyPowerState(null, trayThreshold: trayThreshold);
         }
         catch (Exception exception)
         {
@@ -1067,7 +1074,8 @@ internal sealed class WorkerHost : IDisposable
             case HotkeyActionType.None:
                 return null;
             case HotkeyActionType.CyclePerformanceMode:
-                return ExecuteCyclePerformanceModeAction();
+                ApplyPowerState(HotkeyActionType.CyclePerformanceMode);
+                return null;
             case HotkeyActionType.ShowFnLockOsd:
             case HotkeyActionType.ShowKeyboardBacklightOsd:
                 return ResolveBuiltInActionOsd(action.Type, inputEvent?.ReportHex);
@@ -1136,12 +1144,6 @@ internal sealed class WorkerHost : IDisposable
             default:
                 return null;
         }
-    }
-
-    private ActionExecutionOsd? ExecuteCyclePerformanceModeAction()
-    {
-        var (_, actionOsd) = ApplyPowerState(HotkeyActionType.CyclePerformanceMode);
-        return actionOsd;
     }
 
     private ActionExecutionOsd ExecuteToggleTouchpadAction()
@@ -1398,7 +1400,7 @@ internal sealed class WorkerHost : IDisposable
         };
     }
 
-    private (BatteryControlState State, ActionExecutionOsd? Osd) ApplyPowerState(
+    private BatteryControlState ApplyPowerState(
         string? request, string? startupMode = null, int? trayThreshold = null)
     {
         lock (_performanceModeSync)
@@ -1414,13 +1416,12 @@ internal sealed class WorkerHost : IDisposable
                 _batterySaver.OnAcConnected();
             }
 
-            // A fast WMI write only updates the optimistic cache. Decide against the actual mode.
             var state = DecorateBatteryState(_batteryControlService.QueryState());
             if (!state.Supported)
             {
                 if (request is null)
                 {
-                    return (state, null);
+                    return state;
                 }
 
                 throw new InvalidOperationException(ResourceStringService.GetString("Worker.DeviceNotSupported", "The device does not expose the performance mode controls."));
@@ -1440,7 +1441,7 @@ internal sealed class WorkerHost : IDisposable
 
             if (updatedState.PerformanceModeKey == state.PerformanceModeKey)
             {
-                return (updatedState, null);
+                return updatedState;
             }
 
             if (request is not null && !updatedState.IsBatterySaverEnabled)
@@ -1449,24 +1450,7 @@ internal sealed class WorkerHost : IDisposable
             }
 
             NotifyControllerAboutBatteryMutation();
-            if (request is null && state.IsBatterySaverEnabled == updatedState.IsBatterySaverEnabled)
-            {
-                return (updatedState, null);
-            }
-
-            var title = BatteryControlCatalog.GetPerformanceModeLabel(updatedState.PerformanceModeKey);
-            var assetKey = BatteryControlCatalog.GetPerformanceModeOsdAssetKey(updatedState.PerformanceModeKey);
-            _stateMessage = title;
-
-            return (
-                updatedState,
-                new ActionExecutionOsd(
-                    title,
-                    new IconConfiguration
-                    {
-                        Mode = string.IsNullOrWhiteSpace(assetKey) ? IconSourceMode.None : IconSourceMode.CustomFile,
-                        Path = assetKey
-                    }));
+            return updatedState;
         }
     }
 
@@ -1699,11 +1683,7 @@ internal sealed class WorkerHost : IDisposable
         {
             try
             {
-                var (_, actionOsd) = ApplyPowerState(request);
-                if (actionOsd is not null)
-                {
-                    ShowActionOsd(actionOsd);
-                }
+                ApplyPowerState(request);
             }
             catch (Exception exception)
             {

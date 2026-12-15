@@ -14,6 +14,7 @@ public sealed class BatterySaverTests
     private readonly AppPreferences _preferences = new() { SwitchToBatteryModeOnDcThresholdPercent = 60 };
     private readonly BatterySaverCoordinator _coordinator;
     private readonly List<string> _writes = [];
+    private readonly List<BuiltInOsdDefinition> _osds = [];
     private BatteryControlState _state = new() { Supported = true, BatteryLevelPercent = 61 };
     private bool _windowsSaver;
     private bool _failWindows;
@@ -40,12 +41,17 @@ public sealed class BatterySaverTests
             }
 
             _windowsSaver = enabled;
-        });
+        }, _osds.Add);
     }
 
     private void Apply(string? request = null)
     {
         _state = _coordinator.Apply(_state, _preferences, request);
+        if (request is not null)
+        {
+            _preferences.PreferredPerformanceModeKey = _state.SelectedPerformanceModeKey;
+        }
+
         Assert.Equal(_state.PerformanceModeKey == Battery, _windowsSaver);
         Assert.Equal(_windowsSaver, _state.IsBatterySaverEnabled);
         Assert.Contains(_state.SelectedPerformanceModeKey, PerformanceModeCycleOptionOrder);
@@ -106,18 +112,42 @@ public sealed class BatterySaverTests
         _state.BatteryLevelPercent = 90;
         Apply(selected);
         _writes.Clear();
+        _osds.Clear();
         _preferences.SwitchToBatteryModeOnDcThresholdPercent = AutoSwitchAlwaysThreshold;
         Apply();
         Assert.Equal([Battery], _writes);
         Assert.Equal(0x000A, GetPerformanceRawCode(_writes.Single()));
+        Apply();
+        Assert.Equal(new BuiltInOsdDefinition(GetPerformanceModeLabel(Battery), BuiltInOsdAsset.PerformanceBattery),
+            Assert.Single(_osds));
         Assert.True(_windowsSaver);
 
         _preferences.SwitchToBatteryModeOnDcThresholdPercent = 60;
         Apply();
+        Apply();
         Assert.Equal([Battery, raw], _writes);
+        Assert.Equal(2, _osds.Count);
+        Assert.Equal(new BuiltInOsdDefinition(GetPerformanceModeLabel(raw), GetPerformanceModeOsdAssetKey(raw)), _osds[1]);
         Assert.Equal(selected, _state.SelectedPerformanceModeKey);
         Assert.False(_windowsSaver);
         Assert.False(_state.IsBatterySaverPaused);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PlugInOrTemporaryExitRestoresConfiguredSelectionAndShowsOneOsd(bool plugIn)
+    {
+        _preferences.PreferredPerformanceModeKey = Silent;
+        _preferences.SwitchToBatteryModeOnDcThresholdPercent = AutoSwitchAlwaysThreshold;
+        Apply();
+        Assert.Equal(Silent, _state.SelectedPerformanceModeKey);
+        _state.IsAcPowered = plugIn;
+        Apply(plugIn ? null : WorkerCommandType.ExitBatterySaver);
+        Apply();
+        Assert.Equal([Battery, Silent], _writes);
+        Assert.Equal([BuiltInOsdAsset.PerformanceBattery, BuiltInOsdAsset.PerformanceSilent],
+            _osds.Select(osd => osd.AssetKey));
     }
 
     [Fact]
@@ -227,6 +257,8 @@ public sealed class BatterySaverTests
         Assert.True(_state.IsBatterySaverPaused);
         Assert.False(_windowsSaver);
         Assert.Equal([Battery, Silent], _writes);
+        Assert.Equal([BuiltInOsdAsset.PerformanceBattery, BuiltInOsdAsset.PerformanceSilent],
+            _osds.Select(osd => osd.AssetKey));
     }
 
     [Fact]
@@ -282,8 +314,9 @@ public sealed class BatterySaverTests
         _state.BatteryLevelPercent = 20;
         _windowsSaver = true;
         var coordinator = new BatterySaverCoordinator(
-            _ => throw new InvalidOperationException(), enabled => _windowsSaver = enabled);
+            _ => throw new InvalidOperationException(), enabled => _windowsSaver = enabled, _osds.Add);
         Assert.Throws<InvalidOperationException>(() => coordinator.Apply(_state, _preferences));
+        Assert.Empty(_osds);
         Assert.False(_windowsSaver);
     }
 
