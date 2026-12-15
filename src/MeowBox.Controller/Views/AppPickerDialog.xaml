@@ -5,15 +5,16 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    PrimaryButtonText="Choose app"
     CloseButtonText="Cancel"
-    DefaultButton="Primary"
+    CornerRadius="12"
+    DefaultButton="None"
     Background="{ThemeResource DialogFooterBrush}"
     BorderBrush="{ThemeResource DialogBorderBrush}"
     mc:Ignorable="d">
 
     <ContentDialog.Resources>
         <x:Double x:Key="ContentDialogMaxWidth">600</x:Double>
+        <CornerRadius x:Key="OverlayCornerRadius">12</CornerRadius>
 
         <Style x:Key="AppPickerCardItemContainerStyle" TargetType="ListViewItem">
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -21,8 +22,53 @@
             <Setter Property="Padding" Value="0" />
             <Setter Property="Margin" Value="0,0,0,6" />
             <Setter Property="MinHeight" Value="0" />
-            <Setter Property="CornerRadius" Value="10" />
-            <Setter Property="UseSystemFocusVisuals" Value="False" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="UseSystemFocusVisuals" Value="True" />
+            <Setter Property="FocusVisualPrimaryThickness" Value="2" />
+            <Setter Property="FocusVisualSecondaryThickness" Value="0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListViewItem">
+                        <Grid x:Name="ItemRoot" Background="Transparent">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver">
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="HoverOverlay" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.08" />
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="PressedOverlay" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.04" />
+                                        </Storyboard>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <ContentPresenter
+                                HorizontalAlignment="Stretch"
+                                VerticalAlignment="Stretch" />
+                            <Border
+                                x:Name="HoverOverlay"
+                                Background="{StaticResource ActionPickerSelectedBackgroundBrush}"
+                                BorderBrush="{StaticResource ActionPickerSelectedBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                IsHitTestVisible="False"
+                                Opacity="0" />
+                            <Border
+                                x:Name="PressedOverlay"
+                                Background="{StaticResource ActionPickerPressedOverlayBrush}"
+                                BorderBrush="{StaticResource ActionPickerSelectedBorderPointerOverBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                IsHitTestVisible="False"
+                                Opacity="0" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
     </ContentDialog.Resources>
 
@@ -47,8 +93,11 @@
                 Padding="34,7,10,7"
                 CornerRadius="8"
                 IsSpellCheckEnabled="False"
+                KeyDown="OnSearchKeyDown"
                 PlaceholderText="Type part of the app name"
-                TextChanged="OnSearchTextChanged" />
+                TextChanged="OnSearchTextChanged"
+                TextCompositionEnded="OnSearchTextCompositionEnded"
+                TextCompositionStarted="OnSearchTextCompositionStarted" />
             <FontIcon
                 Margin="12,0,0,9"
                 HorizontalAlignment="Left"
@@ -66,10 +115,11 @@
             x:Name="AppsListView"
             Grid.Row="3"
             Height="360"
-            DoubleTapped="OnAppsListDoubleTapped"
+            IsItemClickEnabled="True"
+            ItemClick="OnAppItemClick"
             ItemContainerStyle="{StaticResource AppPickerCardItemContainerStyle}"
-            SelectionChanged="OnSelectionChanged"
-            SelectionMode="Single"
+            SelectionMode="None"
+            SingleSelectionFollowsFocus="False"
             Style="{StaticResource ListHostStyle}">
             <ListView.ItemTemplate>
                 <DataTemplate>
@@ -78,7 +128,7 @@
                         Background="{ThemeResource DialogItemSurfaceBrush}"
                         BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                         BorderThickness="1"
-                        CornerRadius="10">
+                        CornerRadius="8">
                         <Grid ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />

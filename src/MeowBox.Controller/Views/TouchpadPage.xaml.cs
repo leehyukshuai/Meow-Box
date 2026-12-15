@@ -22,10 +22,6 @@ public sealed partial class TouchpadPage : Page
     private const double RedPressureThreshold = 800d;
     private const double PreviewStrokeThickness = 1.15d;
     private const double CompactLayoutThresholdDip = 860d;
-    private const double RegularPreviewWidthDip = 460d;
-    private const double RegularPreviewHeightDip = 298d;
-    private const double CompactPreviewWidthDip = 388d;
-    private const double CompactPreviewHeightDip = 251d;
     private const double RegularListWidthDip = 300d;
     private const double CompactListWidthDip = 252d;
     private const string TouchpadPawLightFill = "#C8B8A4";
@@ -95,17 +91,7 @@ public sealed partial class TouchpadPage : Page
             return;
         }
 
-        var compact = width < CompactLayoutThresholdDip;
-        var targetPreviewWidth = compact ? CompactPreviewWidthDip : RegularPreviewWidthDip;
-        var targetPreviewHeight = compact ? CompactPreviewHeightDip : RegularPreviewHeightDip;
-        var targetListWidth = compact ? CompactListWidthDip : RegularListWidthDip;
-
-        if (Math.Abs(TouchpadPreviewHost.Width - targetPreviewWidth) > 0.5d)
-        {
-            TouchpadPreviewHost.Width = targetPreviewWidth;
-            TouchpadPreviewHost.Height = targetPreviewHeight;
-        }
-
+        var targetListWidth = width < CompactLayoutThresholdDip ? CompactListWidthDip : RegularListWidthDip;
         if (Math.Abs(TouchpadActionListColumn.Width.Value - targetListWidth) > 0.5d)
         {
             TouchpadActionListColumn.Width = new GridLength(targetListWidth);
@@ -251,11 +237,6 @@ public sealed partial class TouchpadPage : Page
             editor.Action.Target = path;
             TrySaveTouchpadConfigurationAsync();
         }
-    }
-
-    private void OnTouchpadCanvasSizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        RequestRender();
     }
 
     private void OnTouchpadLongPressSelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -598,16 +579,9 @@ public sealed partial class TouchpadPage : Page
 
     private void OnTouchpadPreviewPointerPressed(object sender, PointerRoutedEventArgs e)
     {
-        var layoutWidth = TouchpadPreviewHost.ActualWidth;
-        var layoutHeight = TouchpadPreviewHost.ActualHeight;
-        if (layoutWidth <= 0 || layoutHeight <= 0)
-        {
-            return;
-        }
-
         var preview = TouchpadPreviewCoordinateSpace.Create(
-            layoutWidth,
-            layoutHeight,
+            TouchpadPreviewCoordinateSpace.FixedStageWidthDip,
+            TouchpadPreviewCoordinateSpace.FixedStageHeightDip,
             Controller.Touchpad.SurfaceWidth,
             Controller.Touchpad.SurfaceHeight);
         if (preview is null)
@@ -626,13 +600,13 @@ public sealed partial class TouchpadPage : Page
         var surfaceY = (point.Y - preview.PadTop) / preview.PadHeight * Controller.Touchpad.SurfaceHeight;
 
         TouchpadTriggerActionEditorViewModel targetEditor;
-        if (IsPointInCorner(surfaceX, surfaceY, Controller.Touchpad.LeftTopCorner.Bounds))
+        if (TouchpadCornerRegionMath.ContainsPoint(Controller.Touchpad.LeftTopCorner.RegionId, Controller.Touchpad.LeftTopCorner.Bounds, surfaceX, surfaceY))
         {
             targetEditor = ReferenceEquals(Controller.Touchpad.SelectedActionEditor, Controller.Touchpad.LeftTopCorner.DeepPress)
                 ? Controller.Touchpad.LeftTopCorner.LongPress
                 : Controller.Touchpad.LeftTopCorner.DeepPress;
         }
-        else if (IsPointInCorner(surfaceX, surfaceY, Controller.Touchpad.RightTopCorner.Bounds))
+        else if (TouchpadCornerRegionMath.ContainsPoint(Controller.Touchpad.RightTopCorner.RegionId, Controller.Touchpad.RightTopCorner.Bounds, surfaceX, surfaceY))
         {
             targetEditor = ReferenceEquals(Controller.Touchpad.SelectedActionEditor, Controller.Touchpad.RightTopCorner.DeepPress)
                 ? Controller.Touchpad.RightTopCorner.LongPress
@@ -654,46 +628,13 @@ public sealed partial class TouchpadPage : Page
         Controller.Touchpad.SelectedActionEditor = targetEditor;
     }
 
-    private static bool IsPointInCorner(double x, double y, TouchpadRegionBoundsConfiguration bounds)
-    {
-        return x >= bounds.Left && x <= bounds.Right && y >= bounds.Top && y <= bounds.Bottom;
-    }
-
     private void RenderTouchpadVisualization()
     {
         _renderPending = false;
 
-        var layoutWidth = TouchpadPreviewHost.ActualWidth;
-        var layoutHeight = TouchpadPreviewHost.ActualHeight;
-        if (layoutWidth <= 0 || layoutHeight <= 0)
-        {
-            return;
-        }
-
-        var state = Controller.TouchpadLive;
-        TouchpadCanvasEmptyStatePanel.Visibility = state.IsVisualizerEmpty ? Visibility.Visible : Visibility.Collapsed;
-        if (state.IsVisualizerEmpty)
-        {
-            if (_renderedStaticLayer is not null)
-            {
-                TouchpadSurfaceCanvas.Children.Clear();
-                TouchpadGuideCanvas.Children.Clear();
-                _renderedStaticLayer = null;
-            }
-
-            HideAllPooledContacts();
-            TouchpadPawImage.Visibility = Visibility.Collapsed;
-            _displayPressure = 0;
-            _lastDisplayPressureAt = default;
-            _pressureDescriptionValue = 0;
-            _lastPressureDescriptionAt = default;
-            UpdatePressureDescriptionText(0);
-            return;
-        }
-
         var preview = TouchpadPreviewCoordinateSpace.Create(
-            layoutWidth,
-            layoutHeight,
+            TouchpadPreviewCoordinateSpace.FixedStageWidthDip,
+            TouchpadPreviewCoordinateSpace.FixedStageHeightDip,
             Controller.Touchpad.SurfaceWidth,
             Controller.Touchpad.SurfaceHeight);
         if (preview is null)
@@ -701,21 +642,12 @@ public sealed partial class TouchpadPage : Page
             return;
         }
 
-        TouchpadSurfaceCanvas.Width = layoutWidth;
-        TouchpadSurfaceCanvas.Height = layoutHeight;
-        TouchpadGuideCanvas.Width = layoutWidth;
-        TouchpadGuideCanvas.Height = layoutHeight;
-        TouchpadPawCanvas.Width = layoutWidth;
-        TouchpadPawCanvas.Height = layoutHeight;
-        TouchpadCanvas.Width = layoutWidth;
-        TouchpadCanvas.Height = layoutHeight;
+        TouchpadCanvasEmptyStatePanel.Visibility = Visibility.Collapsed;
 
         var isLight = App.ThemeService.GetResolvedTheme() == ElementTheme.Light;
         var palette = GetTouchpadPalette();
         var selectedZone = ResolveSelectedZoneKey();
         var signature = new StaticLayerSignature(
-            Math.Round(layoutWidth, 1),
-            Math.Round(layoutHeight, 1),
             Controller.Touchpad.SurfaceWidth,
             Controller.Touchpad.SurfaceHeight,
             isLight,
@@ -727,25 +659,16 @@ public sealed partial class TouchpadPage : Page
             TouchpadSurfaceCanvas.Children.Clear();
             TouchpadGuideCanvas.Children.Clear();
 
+            // Layer 0 (Bottom): Opaque pad surface + subtle inner grid lines
             var padShape = new ShapePath
             {
                 Data = preview.CreatePadClipGeometry(),
                 Fill = CreateBrush(palette.PadFill)
             };
             TouchpadSurfaceCanvas.Children.Add(padShape);
-
-            AddEdgeSlideOverlays(preview, palette, selectedZone);
-            AddCornerOverlays(preview, palette, selectedZone);
-
-            var padOutline = new ShapePath
-            {
-                Data = preview.CreatePadClipGeometry(),
-                Stroke = CreateBrush(palette.OverlayStroke),
-                StrokeThickness = PreviewStrokeThickness
-            };
-            TouchpadGuideCanvas.Children.Add(padOutline);
-
             AddGridLines(preview, palette);
+
+            // Layer 1 (Independent watermark layer): Centered cat paw
             if (Controller.ShowEasterEggs)
             {
                 AddPawTexture(preview);
@@ -755,7 +678,41 @@ public sealed partial class TouchpadPage : Page
                 TouchpadPawImage.Visibility = Visibility.Collapsed;
             }
 
+            // Layer 2 (Middle -> Top): L/R edges strictly below LT/RT arcs, then 100% opaque LT/RT corners on top
+            AddEdgeSlideOverlays(preview, palette, selectedZone);
+            AddCornerOverlays(preview, palette, selectedZone);
+
+            // Outer pad perimeter stroke
+            var isMainSelected = string.Equals(selectedZone, "MAIN", StringComparison.Ordinal);
+            var padOutline = new ShapePath
+            {
+                Data = preview.CreatePadClipGeometry(),
+                Stroke = CreateBrush(isMainSelected ? palette.SelectedOverlayStroke : palette.OverlayStroke),
+                StrokeThickness = isMainSelected ? 1.6d : PreviewStrokeThickness
+            };
+            TouchpadGuideCanvas.Children.Add(padOutline);
+
             _renderedStaticLayer = signature;
+        }
+
+        var state = Controller.TouchpadLive;
+        if (state.IsVisualizerEmpty)
+        {
+            HideAllPooledContacts();
+            _displayPressure = 0;
+            _lastDisplayPressureAt = default;
+            _pressureDescriptionValue = 0;
+            _lastPressureDescriptionAt = default;
+            if (state.ServiceAvailable)
+            {
+                UpdatePressureDescriptionText(0);
+            }
+            else
+            {
+                TouchpadPressureTextBlock.Text = state.StatusText;
+            }
+
+            return;
         }
 
         var displayPressure = GetDisplayedPressure(state);
@@ -791,6 +748,11 @@ public sealed partial class TouchpadPage : Page
         if (ReferenceEquals(selected, Controller.Touchpad.RightEdgeSlide))
         {
             return "R";
+        }
+
+        if (ReferenceEquals(selected, Controller.Touchpad.MainRegionDeepPress))
+        {
+            return "MAIN";
         }
 
         return string.Empty;
@@ -917,7 +879,7 @@ public sealed partial class TouchpadPage : Page
 
     private void AddGridLines(TouchpadPreviewCoordinateSpace preview, TouchpadVisualizerPalette palette)
     {
-        var horizontalInset = Math.Max(14d, preview.EdgeOverlayWidth + 10d);
+        var horizontalInset = Math.Max(14d, preview.EdgeOverlayWidth + 8d);
         for (var index = 1; index < 4; index++)
         {
             var vertical = new Line
@@ -929,7 +891,7 @@ public sealed partial class TouchpadPage : Page
                 Stroke = CreateBrush(palette.Grid),
                 StrokeThickness = 1
             };
-            TouchpadGuideCanvas.Children.Add(vertical);
+            TouchpadSurfaceCanvas.Children.Add(vertical);
 
             var horizontal = new Line
             {
@@ -940,7 +902,7 @@ public sealed partial class TouchpadPage : Page
                 Stroke = CreateBrush(palette.Grid),
                 StrokeThickness = 1
             };
-            TouchpadGuideCanvas.Children.Add(horizontal);
+            TouchpadSurfaceCanvas.Children.Add(horizontal);
         }
     }
 
@@ -1166,11 +1128,11 @@ public sealed partial class TouchpadPage : Page
                 PadFill: ColorHelper.FromArgb(255, 232, 224, 211),
                 OverlayFill: ColorHelper.FromArgb(255, 215, 202, 185),
                 OverlayStroke: ColorHelper.FromArgb(255, 178, 162, 143),
-                SelectedOverlayFill: ColorHelper.FromArgb(62, 0, 120, 212),
-                SelectedOverlayStroke: ColorHelper.FromArgb(215, 0, 103, 192),
-                SelectedOverlayLabel: ColorHelper.FromArgb(255, 0, 90, 168),
-                Grid: ColorHelper.FromArgb(255, 199, 185, 168),
-                OverlayLabel: ColorHelper.FromArgb(220, 74, 67, 58),
+                SelectedOverlayFill: ColorHelper.FromArgb(255, 197, 222, 243),
+                SelectedOverlayStroke: ColorHelper.FromArgb(255, 0, 103, 192),
+                SelectedOverlayLabel: ColorHelper.FromArgb(255, 0, 82, 155),
+                Grid: ColorHelper.FromArgb(255, 206, 194, 178),
+                OverlayLabel: ColorHelper.FromArgb(255, 74, 67, 58),
                 ContactInactive: ColorHelper.FromArgb(255, 118, 128, 142),
                 ContactStroke: ColorHelper.FromArgb(255, 255, 252, 247),
                 ContactLabel: Colors.White,
@@ -1180,13 +1142,13 @@ public sealed partial class TouchpadPage : Page
                 ContactHaloAlpha: 42)
             : new TouchpadVisualizerPalette(
                 PadFill: ColorHelper.FromArgb(255, 34, 39, 48),
-                OverlayFill: ColorHelper.FromArgb(255, 46, 54, 66),
+                OverlayFill: ColorHelper.FromArgb(255, 45, 53, 66),
                 OverlayStroke: ColorHelper.FromArgb(255, 88, 98, 116),
-                SelectedOverlayFill: ColorHelper.FromArgb(56, 96, 184, 255),
-                SelectedOverlayStroke: ColorHelper.FromArgb(210, 96, 184, 255),
-                SelectedOverlayLabel: ColorHelper.FromArgb(255, 178, 224, 255),
-                Grid: ColorHelper.FromArgb(255, 54, 61, 74),
-                OverlayLabel: ColorHelper.FromArgb(168, 255, 255, 255),
+                SelectedOverlayFill: ColorHelper.FromArgb(255, 36, 67, 97),
+                SelectedOverlayStroke: ColorHelper.FromArgb(255, 96, 184, 255),
+                SelectedOverlayLabel: ColorHelper.FromArgb(255, 200, 232, 255),
+                Grid: ColorHelper.FromArgb(255, 48, 55, 67),
+                OverlayLabel: ColorHelper.FromArgb(255, 192, 200, 214),
                 ContactInactive: ColorHelper.FromArgb(255, 132, 140, 156),
                 ContactStroke: Colors.White,
                 ContactLabel: Colors.White,
@@ -1276,8 +1238,6 @@ public sealed partial class TouchpadPage : Page
         SolidColorBrush LabelBrush);
 
     private readonly record struct StaticLayerSignature(
-        double LayoutWidth,
-        double LayoutHeight,
         int SurfaceWidth,
         int SurfaceHeight,
         bool IsLight,

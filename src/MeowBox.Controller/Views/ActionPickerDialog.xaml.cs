@@ -1,7 +1,5 @@
 using System.Globalization;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation.Peers;
-using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
@@ -27,9 +25,11 @@ public sealed partial class ActionPickerDialog : ContentDialog
     private readonly IReadOnlyList<ActionOption> _allActions = ActionCatalog.All;
     private readonly List<ActionTagOption> _categoryOptions;
     private readonly List<ToggleButton> _categoryChips = new();
+    private readonly List<ActionPickerItem> _visibleItems = new();
     private readonly string? _initialActionType;
     private string _selectedCategoryKey = ActionTag.All;
     private bool _isUpdatingChips;
+    private bool _isImeComposing;
 
     public ActionPickerDialog(string? selectedActionType)
     {
@@ -37,16 +37,18 @@ public sealed partial class ActionPickerDialog : ContentDialog
         _categoryOptions = new List<ActionTagOption>(ActionCatalog.TagOptions);
 
         InitializeComponent();
-        PrimaryButtonClick += OnPrimaryButtonClick;
+        // Single-click selection closes the dialog immediately, so hide any primary button populated via x:Uid.
+        PrimaryButtonText = string.Empty;
         Opened += OnOpened;
-        IsPrimaryButtonEnabled = false;
 
         ApplyLocalizedStaticText();
         BuildCategoryChips();
-        RefreshActions(selectedActionType);
+        RefreshActions();
     }
 
-    public ActionOption? SelectedAction => (ActionsListView.SelectedItem as ActionPickerItem)?.Option;
+    public ActionOption? SelectedAction { get; private set; }
+
+    public bool WasConfirmed { get; private set; }
 
     private void ApplyLocalizedStaticText()
     {
@@ -59,9 +61,9 @@ public sealed partial class ActionPickerDialog : ContentDialog
         EmptyStateBodyText.Text = ResourceStringService.GetString(
             "ActionPicker.EmptyBody",
             "Try a different keyword or switch back to All categories.");
-        DoubleClickHintText.Text = ResourceStringService.GetString(
+        SingleClickHintText.Text = ResourceStringService.GetString(
             "ActionPicker.DoubleClickHint",
-            "Double-click an action to apply immediately");
+            "Click an action to apply immediately");
     }
 
     private void BuildCategoryChips()
@@ -87,12 +89,13 @@ public sealed partial class ActionPickerDialog : ContentDialog
 
     private void OnOpened(ContentDialog sender, ContentDialogOpenedEventArgs args)
     {
-        ApplyDialogButtonStyles();
+        ApplyDialogChromeStyles();
         ApplyResponsiveSize();
 
-        if (ActionsListView.SelectedItem is not null)
+        var currentItem = _visibleItems.FirstOrDefault(item => item.IsCurrent);
+        if (currentItem is not null)
         {
-            ActionsListView.ScrollIntoView(ActionsListView.SelectedItem);
+            ActionsListView.ScrollIntoView(currentItem);
         }
 
         SearchTextBox.Focus(FocusState.Programmatic);
@@ -139,70 +142,72 @@ public sealed partial class ActionPickerDialog : ContentDialog
             _isUpdatingChips = false;
         }
 
-        RefreshActions(SelectedAction?.Key ?? _initialActionType);
+        RefreshActions();
     }
 
     private void OnSearchTextChanged(object sender, TextChangedEventArgs e)
     {
-        RefreshActions(SelectedAction?.Key ?? _initialActionType);
+        RefreshActions();
     }
 
-    private void OnSearchPreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    private void OnSearchTextCompositionStarted(TextBox sender, TextCompositionStartedEventArgs args)
     {
-        if (e.Key == VirtualKey.Enter && SelectedAction is not null)
+        _isImeComposing = true;
+    }
+
+    private void OnSearchTextCompositionEnded(TextBox sender, TextCompositionEndedEventArgs args)
+    {
+        _isImeComposing = false;
+    }
+
+    private void OnSearchKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (_isImeComposing)
         {
-            e.Handled = true;
-            ConfirmPrimarySelection();
             return;
         }
 
-        if (e.Key is VirtualKey.Down or VirtualKey.Up && ActionsListView.Items.Count > 0)
+        if (e.Key == VirtualKey.Enter && _visibleItems.Count > 0)
         {
             e.Handled = true;
-            var delta = e.Key == VirtualKey.Down ? 1 : -1;
-            var currentIndex = ActionsListView.SelectedIndex;
-            var nextIndex = currentIndex < 0
-                ? 0
-                : Math.Clamp(currentIndex + delta, 0, ActionsListView.Items.Count - 1);
-            ActionsListView.SelectedIndex = nextIndex;
-            if (ActionsListView.SelectedItem is not null)
+            ConfirmAction(_visibleItems[0].Option);
+            return;
+        }
+
+        if (e.Key == VirtualKey.Down && _visibleItems.Count > 0)
+        {
+            e.Handled = true;
+            var firstItem = _visibleItems[0];
+            ActionsListView.ScrollIntoView(firstItem);
+            if (ActionsListView.ContainerFromItem(firstItem) is Control container)
             {
-                ActionsListView.ScrollIntoView(ActionsListView.SelectedItem);
+                container.Focus(FocusState.Keyboard);
+            }
+            else
+            {
+                ActionsListView.Focus(FocusState.Keyboard);
             }
         }
     }
 
-    private void OnActionsListDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+    private void OnActionItemClick(object sender, ItemClickEventArgs e)
     {
-        if (SelectedAction is null || !IsInsideListViewItem(e.OriginalSource as DependencyObject))
+        if (e.ClickedItem is ActionPickerItem item)
         {
-            return;
-        }
-
-        e.Handled = true;
-        ConfirmPrimarySelection();
-    }
-
-    private void ConfirmPrimarySelection()
-    {
-        if (SelectedAction is null)
-        {
-            return;
-        }
-
-        if (GetTemplateChild("PrimaryButton") is Button primaryButton && primaryButton.IsEnabled)
-        {
-            var peer = new ButtonAutomationPeer(primaryButton);
-            if (peer.GetPattern(PatternInterface.Invoke) is IInvokeProvider invoker)
-            {
-                invoker.Invoke();
-            }
+            ConfirmAction(item.Option);
         }
     }
 
-    private void RefreshActions(string? preferredActionType)
+    private void ConfirmAction(ActionOption option)
     {
-        var query = SearchTextBox.Text.Trim();
+        SelectedAction = option;
+        WasConfirmed = true;
+        Hide();
+    }
+
+    private void RefreshActions()
+    {
+        var query = SearchTextBox.Text?.Trim() ?? string.Empty;
         var isAllCategory = string.Equals(_selectedCategoryKey, ActionTag.All, StringComparison.OrdinalIgnoreCase);
 
         var matched = new List<ActionOption>();
@@ -240,7 +245,7 @@ public sealed partial class ActionPickerDialog : ContentDialog
         var currentIconFg = ResolveBrush("ListIconForegroundBrush") ?? defaultIconFg;
 
         var groups = new List<ActionPickerGroup>();
-        var flatItems = new List<ActionPickerItem>(matched.Count);
+        _visibleItems.Clear();
 
         if (isAllCategory)
         {
@@ -270,7 +275,7 @@ public sealed partial class ActionPickerDialog : ContentDialog
                 }
 
                 bucket.Add(item);
-                flatItems.Add(item);
+                _visibleItems.Add(item);
             }
 
             foreach (var groupKey in PrimaryGroupOrder)
@@ -299,7 +304,7 @@ public sealed partial class ActionPickerDialog : ContentDialog
                     defaultIconFg,
                     currentIconFg);
                 items.Add(item);
-                flatItems.Add(item);
+                _visibleItems.Add(item);
             }
 
             groups.Add(new ActionPickerGroup(_selectedCategoryKey, ActionCatalog.GetTagLabel(_selectedCategoryKey), items));
@@ -307,11 +312,11 @@ public sealed partial class ActionPickerDialog : ContentDialog
 
         GroupedActionsSource.Source = groups;
 
-        var hasResults = flatItems.Count > 0;
+        var hasResults = _visibleItems.Count > 0;
         ActionsListView.Visibility = hasResults ? Visibility.Visible : Visibility.Collapsed;
         EmptyStatePanel.Visibility = hasResults ? Visibility.Collapsed : Visibility.Visible;
 
-        ActionCountText.Text = flatItems.Count == _allActions.Count
+        ActionCountText.Text = _visibleItems.Count == _allActions.Count
             ? string.Format(
                 CultureInfo.CurrentCulture,
                 ResourceStringService.GetString("ActionPicker.CountFormat", "{0} actions"),
@@ -319,15 +324,8 @@ public sealed partial class ActionPickerDialog : ContentDialog
             : string.Format(
                 CultureInfo.CurrentCulture,
                 ResourceStringService.GetString("ActionPicker.FilteredCountFormat", "{0} / {1}"),
-                flatItems.Count,
+                _visibleItems.Count,
                 _allActions.Count);
-
-        var selectedItem = flatItems.FirstOrDefault(item =>
-            string.Equals(item.Option.Key, preferredActionType, StringComparison.OrdinalIgnoreCase))
-            ?? flatItems.FirstOrDefault();
-
-        ActionsListView.SelectedItem = selectedItem;
-        IsPrimaryButtonEnabled = SelectedAction is not null;
     }
 
     private ActionPickerItem CreatePickerItem(
@@ -403,27 +401,6 @@ public sealed partial class ActionPickerDialog : ContentDialog
         return ActionTag.System;
     }
 
-    private static bool IsInsideListViewItem(DependencyObject? source)
-    {
-        var current = source;
-        while (current is not null)
-        {
-            if (current is ListViewItem)
-            {
-                return true;
-            }
-
-            if (current is ListView)
-            {
-                return false;
-            }
-
-            current = VisualTreeHelper.GetParent(current);
-        }
-
-        return false;
-    }
-
     private static Brush? ResolveBrush(string resourceKey)
     {
         return Application.Current?.Resources is { } resources &&
@@ -433,27 +410,15 @@ public sealed partial class ActionPickerDialog : ContentDialog
             : null;
     }
 
-    private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void ApplyDialogChromeStyles()
     {
-        IsPrimaryButtonEnabled = SelectedAction is not null;
-    }
-
-    private void OnPrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
-    {
-        if (SelectedAction is null)
+        if (GetTemplateChild("BackgroundElement") is Border backgroundElement)
         {
-            args.Cancel = true;
-        }
-    }
-
-    private void ApplyDialogButtonStyles()
-    {
-        if (Application.Current.Resources["AccentButtonStyle"] is Style accentStyle && GetTemplateChild("PrimaryButton") is Button primaryButton)
-        {
-            primaryButton.Style = accentStyle;
+            backgroundElement.CornerRadius = new CornerRadius(12);
         }
 
-        if (Application.Current.Resources["SubtleButtonStyle"] is Style subtleStyle && GetTemplateChild("CloseButton") is Button closeButton)
+        if (Application.Current.Resources["SubtleButtonStyle"] is Style subtleStyle &&
+            GetTemplateChild("CloseButton") is Button closeButton)
         {
             closeButton.Style = subtleStyle;
         }
@@ -499,13 +464,13 @@ public sealed partial class ActionPickerDialog : ContentDialog
 
         public ActionOption Option { get; }
 
+        public bool IsCurrent { get; }
+
         public string Label => Option.Label;
 
         public string Description => Option.Description;
 
         public string IconGlyph => Option.IconGlyph;
-
-        public bool IsCurrent { get; }
 
         public string CurrentBadgeText { get; }
 

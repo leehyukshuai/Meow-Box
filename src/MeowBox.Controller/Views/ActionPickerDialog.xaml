@@ -6,14 +6,15 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d"
-    PrimaryButtonText="Choose action"
     CloseButtonText="Cancel"
-    DefaultButton="Primary"
+    CornerRadius="12"
+    DefaultButton="None"
     Background="{ThemeResource DialogFooterBrush}"
     BorderBrush="{ThemeResource DialogBorderBrush}">
 
     <ContentDialog.Resources>
         <x:Double x:Key="ContentDialogMaxWidth">600</x:Double>
+        <CornerRadius x:Key="OverlayCornerRadius">12</CornerRadius>
 
         <CollectionViewSource
             x:Name="GroupedActionsSource"
@@ -39,15 +40,74 @@
             <Setter Property="Padding" Value="0" />
             <Setter Property="Margin" Value="0,0,0,6" />
             <Setter Property="MinHeight" Value="0" />
-            <Setter Property="CornerRadius" Value="10" />
-            <Setter Property="UseSystemFocusVisuals" Value="False" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="UseSystemFocusVisuals" Value="True" />
+            <Setter Property="FocusVisualPrimaryThickness" Value="2" />
+            <Setter Property="FocusVisualSecondaryThickness" Value="0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListViewItem">
+                        <Grid x:Name="ItemRoot" Background="Transparent">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver">
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="HoverOverlay" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.08" />
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="PressedOverlay" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.04" />
+                                        </Storyboard>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <ContentPresenter
+                                HorizontalAlignment="Stretch"
+                                VerticalAlignment="Stretch" />
+                            <Border
+                                x:Name="HoverOverlay"
+                                Background="{StaticResource ActionPickerSelectedBackgroundBrush}"
+                                BorderBrush="{StaticResource ActionPickerSelectedBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                IsHitTestVisible="False"
+                                Opacity="0" />
+                            <Border
+                                x:Name="PressedOverlay"
+                                Background="{StaticResource ActionPickerPressedOverlayBrush}"
+                                BorderBrush="{StaticResource ActionPickerSelectedBorderPointerOverBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                IsHitTestVisible="False"
+                                Opacity="0" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <Style x:Key="ActionPickerGroupHeaderContainerStyle" TargetType="ListViewHeaderItem">
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="MinHeight" Value="28" />
-            <Setter Property="Padding" Value="2,8,2,4" />
+            <Setter Property="MinHeight" Value="24" />
+            <Setter Property="Padding" Value="0" />
             <Setter Property="Margin" Value="0" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListViewHeaderItem">
+                        <Border
+                            Padding="2,10,2,5"
+                            Background="Transparent"
+                            BorderThickness="0">
+                            <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
     </ContentDialog.Resources>
 
@@ -95,8 +155,10 @@
                 Padding="34,7,10,7"
                 CornerRadius="8"
                 IsSpellCheckEnabled="False"
-                PreviewKeyDown="OnSearchPreviewKeyDown"
-                TextChanged="OnSearchTextChanged" />
+                KeyDown="OnSearchKeyDown"
+                TextChanged="OnSearchTextChanged"
+                TextCompositionEnded="OnSearchTextCompositionEnded"
+                TextCompositionStarted="OnSearchTextCompositionStarted" />
             <FontIcon
                 Margin="12,0,0,0"
                 HorizontalAlignment="Left"
@@ -124,12 +186,18 @@
             <ListView
                 x:Name="ActionsListView"
                 Height="380"
-                DoubleTapped="OnActionsListDoubleTapped"
+                IsItemClickEnabled="True"
+                ItemClick="OnActionItemClick"
                 ItemContainerStyle="{StaticResource ActionPickerCardItemContainerStyle}"
                 ItemsSource="{Binding Source={StaticResource GroupedActionsSource}}"
-                SelectionChanged="OnSelectionChanged"
-                SelectionMode="Single"
+                SelectionMode="None"
+                SingleSelectionFollowsFocus="False"
                 Style="{StaticResource ListHostStyle}">
+                <ListView.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <ItemsStackPanel AreStickyGroupHeadersEnabled="False" />
+                    </ItemsPanelTemplate>
+                </ListView.ItemsPanel>
                 <ListView.GroupStyle>
                     <GroupStyle HeaderContainerStyle="{StaticResource ActionPickerGroupHeaderContainerStyle}">
                         <GroupStyle.HeaderTemplate>
@@ -161,7 +229,7 @@
                             Background="{Binding CardBackground}"
                             BorderBrush="{Binding CardBorderBrush}"
                             BorderThickness="1"
-                            CornerRadius="10">
+                            CornerRadius="8">
                             <Grid ColumnSpacing="12">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
@@ -198,7 +266,7 @@
                                             Background="{StaticResource ActionPickerSelectedBackgroundBrush}"
                                             BorderBrush="{StaticResource ActionPickerSelectedBorderBrush}"
                                             BorderThickness="1"
-                                            CornerRadius="9"
+                                            CornerRadius="8"
                                             Visibility="{Binding CurrentBadgeVisibility}">
                                             <TextBlock
                                                 FontSize="11"
@@ -250,7 +318,7 @@
         </Grid>
 
         <TextBlock
-            x:Name="DoubleClickHintText"
+            x:Name="SingleClickHintText"
             Grid.Row="4"
             Opacity="0.8"
             Style="{StaticResource CaptionTextBlockStyle}" />

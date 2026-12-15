@@ -1521,7 +1521,7 @@
   <data name="ActionPicker.SearchPlaceholder" xml:space="preserve"><value>Search actions (volume, brightness, screenshot, app...)</value></data>
   <data name="ActionPicker.EmptyTitle" xml:space="preserve"><value>No matching actions</value></data>
   <data name="ActionPicker.EmptyBody" xml:space="preserve"><value>Try a different keyword or switch back to All categories.</value></data>
-  <data name="ActionPicker.DoubleClickHint" xml:space="preserve"><value>Double-click an action to apply immediately</value></data>
+  <data name="ActionPicker.DoubleClickHint" xml:space="preserve"><value>Click an action to apply immediately</value></data>
   <data name="ActionPicker.CountFormat" xml:space="preserve"><value>{0} actions</value></data>
   <data name="ActionPicker.FilteredCountFormat" xml:space="preserve"><value>{0} / {1}</value></data>
 </root>

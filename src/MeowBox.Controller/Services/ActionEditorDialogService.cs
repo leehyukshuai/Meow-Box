@@ -18,7 +18,8 @@ public static class ActionEditorDialogService
             XamlRoot = xamlRoot
         };
 
-        return await dialog.ShowAsync() == ContentDialogResult.Primary
+        var result = await dialog.ShowAsync();
+        return (dialog.WasConfirmed || result == ContentDialogResult.Primary)
             ? dialog.SelectedAction?.Key
             : null;
     }
@@ -31,7 +32,8 @@ public static class ActionEditorDialogService
             XamlRoot = xamlRoot
         };
 
-        return await dialog.ShowAsync() == ContentDialogResult.Primary
+        var result = await dialog.ShowAsync();
+        return (dialog.WasConfirmed || result == ContentDialogResult.Primary)
             ? dialog.SelectedApp?.LaunchTarget
             : null;
     }

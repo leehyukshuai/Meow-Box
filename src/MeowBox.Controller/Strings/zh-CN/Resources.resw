@@ -1521,7 +1521,7 @@
   <data name="ActionPicker.SearchPlaceholder" xml:space="preserve"><value>搜索动作（如音量、亮度、截图、性能、应用…）</value></data>
   <data name="ActionPicker.EmptyTitle" xml:space="preserve"><value>未找到匹配的动作</value></data>
   <data name="ActionPicker.EmptyBody" xml:space="preserve"><value>试试换个关键词，或切换回「全部」分类。</value></data>
-  <data name="ActionPicker.DoubleClickHint" xml:space="preserve"><value>双击动作项可直接确认</value></data>
+  <data name="ActionPicker.DoubleClickHint" xml:space="preserve"><value>点击任意动作即可立即生效</value></data>
   <data name="ActionPicker.CountFormat" xml:space="preserve"><value>共 {0} 项</value></data>
   <data name="ActionPicker.FilteredCountFormat" xml:space="preserve"><value>{0} / {1}</value></data>
 </root>

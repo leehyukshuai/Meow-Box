@@ -196,39 +196,53 @@
                 Style="{StaticResource PanelCardStyle}">
                 <Grid
                     x:Name="TouchpadVisualizerLayoutGrid"
-                    ColumnSpacing="16">
+                    ColumnSpacing="14">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
                     <Border
+                        Grid.Column="0"
+                        Padding="12"
+                        HorizontalAlignment="Stretch"
+                        VerticalAlignment="Stretch"
                         Style="{StaticResource InsetPanelCardStyle}">
                         <Grid
                             x:Name="TouchpadPreviewHost"
-                            Width="460"
-                            Height="298"
+                            Width="360"
+                            Height="234"
                             Background="Transparent"
-                            HorizontalAlignment="Left"
-                            VerticalAlignment="Top"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
                             PointerPressed="OnTouchpadPreviewPointerPressed">
                             <Canvas
                                 x:Name="TouchpadSurfaceCanvas"
+                                Width="360"
+                                Height="234"
                                 IsHitTestVisible="False" />
 
                             <Canvas
-                                x:Name="TouchpadGuideCanvas"
-                                SizeChanged="OnTouchpadCanvasSizeChanged" />
-
-                            <Canvas
                                 x:Name="TouchpadPawCanvas"
+                                Width="360"
+                                Height="234"
                                 IsHitTestVisible="False">
                                 <Image
                                     x:Name="TouchpadPawImage"
                                     Visibility="Collapsed" />
                             </Canvas>
 
-                            <Canvas x:Name="TouchpadCanvas" />
+                            <Canvas
+                                x:Name="TouchpadGuideCanvas"
+                                Width="360"
+                                Height="234"
+                                IsHitTestVisible="False" />
+
+                            <Canvas
+                                x:Name="TouchpadCanvas"
+                                Width="360"
+                                Height="234"
+                                IsHitTestVisible="False" />
 
                             <StackPanel
                                 x:Name="TouchpadCanvasEmptyStatePanel"
@@ -264,9 +278,11 @@
                     <Border
                         x:Name="TouchpadHardwareControlPanel"
                         Grid.Column="1"
+                        Width="244"
+                        VerticalAlignment="Center"
                         Padding="0">
-                        <StackPanel Spacing="12">
-                            <Border Padding="12">
+                        <StackPanel Spacing="10">
+                            <Border Style="{StaticResource FlatPanelStyle}" Padding="10">
                                 <StackPanel Spacing="10">
                                     <Grid ColumnSpacing="8">
                                         <Grid.ColumnDefinitions>
@@ -322,7 +338,7 @@
                                 </StackPanel>
                             </Border>
 
-                            <Border Style="{StaticResource FlatPanelStyle}" Padding="12">
+                            <Border Style="{StaticResource FlatPanelStyle}" Padding="10">
                                 <StackPanel Spacing="10">
                                     <Grid ColumnSpacing="8">
                                         <Grid.ColumnDefinitions>
@@ -379,7 +395,7 @@
                                 </StackPanel>
                             </Border>
 
-                            <Border Style="{StaticResource FlatPanelStyle}" Padding="12">
+                            <Border Style="{StaticResource FlatPanelStyle}" Padding="10">
                                 <StackPanel Spacing="10">
                                     <Grid ColumnSpacing="8">
                                         <Grid.ColumnDefinitions>

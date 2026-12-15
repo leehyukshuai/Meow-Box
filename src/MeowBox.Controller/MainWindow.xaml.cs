@@ -28,8 +28,6 @@ public sealed partial class MainWindow : Window
     private const int MinimumWidth = 760;
     private const int MinimumHeight = 560;
     private const double CompactStatusThresholdDip = 940d;
-    private const int GwlWndProc = -4;
-    private const int WmGetMinMaxInfo = 0x0024;
     private const int DwmwaUseImmersiveDarkMode = 20;
     private const int SwRestore = 9;
     private const uint SwpNoMove = 0x0002;
@@ -52,8 +50,6 @@ public sealed partial class MainWindow : Window
     private AppWindow? _appWindow;
     private InputNonClientPointerSource? _nonClientInputSource;
     private IntPtr _windowHandle;
-    private IntPtr _previousWndProc;
-    private WindowProcDelegate? _windowProcDelegate;
     private string _currentNavKey = "keyboard";
     private bool _micaSupported;
 
@@ -99,7 +95,6 @@ public sealed partial class MainWindow : Window
             ShowWindow(_windowHandle, SwRestore);
             _ = SetWindowPos(_windowHandle, HwndTop, 0, 0, 0, 0, SwpNoMove | SwpNoSize);
             _ = SetForegroundWindow(_windowHandle);
-            _ = SetFocus(_windowHandle);
         }
         catch
         {
@@ -168,6 +163,9 @@ public sealed partial class MainWindow : Window
             presenter.IsResizable = true;
             presenter.IsMaximizable = true;
             presenter.IsMinimizable = true;
+            var minSize = GetWindowSizePixels(MinimumWidth, MinimumHeight);
+            presenter.PreferredMinimumWidth = minSize.Width;
+            presenter.PreferredMinimumHeight = minSize.Height;
         }
 
         var applicationIconPath = BuiltInAssetResolver.ResolveApplicationIconPath("app");
@@ -201,7 +199,6 @@ public sealed partial class MainWindow : Window
             _nonClientInputSource = null;
         }
 
-        InstallWindowProc();
         _appWindow.Resize(GetWindowSizePixels(InitialWidth, InitialHeight));
 
         ApplyTitleBarTheme(RootGrid.ActualTheme);
@@ -449,37 +446,6 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void InstallWindowProc()
-    {
-        _windowProcDelegate = WindowProc;
-        var functionPointer = Marshal.GetFunctionPointerForDelegate(_windowProcDelegate);
-        _previousWndProc = SetWindowLongPtr(_windowHandle, GwlWndProc, functionPointer);
-    }
-
-    private void RestoreWindowProc()
-    {
-        if (_previousWndProc != IntPtr.Zero && _windowHandle != IntPtr.Zero)
-        {
-            SetWindowLongPtr(_windowHandle, GwlWndProc, _previousWndProc);
-            _previousWndProc = IntPtr.Zero;
-        }
-    }
-
-    private IntPtr WindowProc(IntPtr hWnd, uint message, IntPtr wParam, IntPtr lParam)
-    {
-        if (message == WmGetMinMaxInfo)
-        {
-            var minMaxInfo = Marshal.PtrToStructure<MINMAXINFO>(lParam);
-            var dpi = GetDpiForWindow(hWnd);
-            minMaxInfo.ptMinTrackSize.x = MulDiv(MinimumWidth, dpi, 96);
-            minMaxInfo.ptMinTrackSize.y = MulDiv(MinimumHeight, dpi, 96);
-            Marshal.StructureToPtr(minMaxInfo, lParam, true);
-            return IntPtr.Zero;
-        }
-
-        return CallWindowProc(_previousWndProc, hWnd, message, wParam, lParam);
-    }
-
     private void OnControllerPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(Services.MeowBoxController.ServiceState) or nameof(Services.MeowBoxController.ServiceRunning))
@@ -592,7 +558,6 @@ public sealed partial class MainWindow : Window
             _appWindow.Changed -= OnAppWindowChanged;
         }
 
-        RestoreWindowProc();
         App.Controller.FlushPendingSaves();
         App.Controller.Dispose();
     }
@@ -605,31 +570,6 @@ public sealed partial class MainWindow : Window
             MulDiv(height, dpi, 96));
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct POINT
-    {
-        public int x;
-        public int y;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct MINMAXINFO
-    {
-        public POINT ptReserved;
-        public POINT ptMaxSize;
-        public POINT ptMaxPosition;
-        public POINT ptMinTrackSize;
-        public POINT ptMaxTrackSize;
-    }
-
-    private delegate IntPtr WindowProcDelegate(IntPtr hWnd, uint message, IntPtr wParam, IntPtr lParam);
-
-    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
-    private static extern IntPtr SetWindowLongPtr(IntPtr hWnd, int nIndex, IntPtr newProc);
-
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern IntPtr CallWindowProc(IntPtr prevWndFunc, IntPtr hWnd, uint message, IntPtr wParam, IntPtr lParam);
-
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
@@ -638,9 +578,6 @@ public sealed partial class MainWindow : Window
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint uFlags);
-
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern IntPtr SetFocus(IntPtr hWnd);
 
     [DllImport("user32.dll")]
     private static extern int GetDpiForWindow(IntPtr hWnd);

@@ -198,6 +198,7 @@
 
     <CornerRadius x:Key="CardCornerRadius">12</CornerRadius>
     <CornerRadius x:Key="SmallCardCornerRadius">8</CornerRadius>
+    <CornerRadius x:Key="OverlayCornerRadius">12</CornerRadius>
 
     <Thickness x:Key="AppPagePadding">20,16,20,20</Thickness>
 
