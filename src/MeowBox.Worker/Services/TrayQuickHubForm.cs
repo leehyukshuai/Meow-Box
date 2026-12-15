@@ -551,21 +551,27 @@ internal sealed class TrayQuickHubForm : Form
             return;
         }
 
+        _acrylicEnabled = ApplyAcrylic(Handle, darkTheme);
+        ApplyPalette(darkTheme);
+    }
+
+    internal static bool ApplyAcrylic(IntPtr handle, bool darkTheme)
+    {
         if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
         {
             try
             {
                 var dark = darkTheme ? 1 : 0;
-                _ = DwmSetWindowAttribute(Handle, DwmwaUseImmersiveDarkMode, ref dark, sizeof(int));
+                _ = DwmSetWindowAttribute(handle, DwmwaUseImmersiveDarkMode, ref dark, sizeof(int));
 
                 var backdrop = DwmsbtTransientWindow;
-                _ = DwmSetWindowAttribute(Handle, DwmwaSystemBackdropType, ref backdrop, sizeof(int));
+                _ = DwmSetWindowAttribute(handle, DwmwaSystemBackdropType, ref backdrop, sizeof(int));
 
                 var round = DwmwcpRound;
-                _ = DwmSetWindowAttribute(Handle, DwmwaWindowCornerPreference, ref round, sizeof(int));
+                _ = DwmSetWindowAttribute(handle, DwmwaWindowCornerPreference, ref round, sizeof(int));
 
-                var borderColor = ToColorRef(_palette.Border);
-                _ = DwmSetWindowAttribute(Handle, DwmwaBorderColor, ref borderColor, sizeof(int));
+                var borderColor = ToColorRef((darkTheme ? HubPalette.Dark : HubPalette.Light).Border);
+                _ = DwmSetWindowAttribute(handle, DwmwaBorderColor, ref borderColor, sizeof(int));
             }
             catch
             {
@@ -574,12 +580,6 @@ internal sealed class TrayQuickHubForm : Form
 
         // Use real-time Acrylic blur-behind so frosted translucency stays active reliably
         // (including across tray/IPC activation without falling back to flat inactive gray).
-        _acrylicEnabled = TryEnableAcrylicBlurBehind(darkTheme);
-        ApplyPalette(darkTheme);
-    }
-
-    private bool TryEnableAcrylicBlurBehind(bool darkTheme)
-    {
         try
         {
             var tint = darkTheme
@@ -603,7 +603,7 @@ internal sealed class TrayQuickHubForm : Form
                     Data = accentPtr,
                     SizeOfData = size
                 };
-                return SetWindowCompositionAttribute(Handle, ref data) != 0;
+                return SetWindowCompositionAttribute(handle, ref data) != 0;
             }
             finally
             {
@@ -976,18 +976,18 @@ internal sealed class TrayQuickHubForm : Form
             };
             g.DrawString(Text, Font, textBrush, new RectangleF(0, 0, Width, Height), format);
         }
+    }
 
-        private static GraphicsPath CreateRoundedPath(RectangleF rect, float radius)
-        {
-            var path = new GraphicsPath();
-            var d = Math.Max(2f, radius * 2f);
-            path.AddArc(rect.Left, rect.Top, d, d, 180f, 90f);
-            path.AddArc(rect.Right - d, rect.Top, d, d, 270f, 90f);
-            path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0f, 90f);
-            path.AddArc(rect.Left, rect.Bottom - d, d, d, 90f, 90f);
-            path.CloseFigure();
-            return path;
-        }
+    internal static GraphicsPath CreateRoundedPath(RectangleF rect, float radius)
+    {
+        var path = new GraphicsPath();
+        var d = Math.Max(2f, radius * 2f);
+        path.AddArc(rect.Left, rect.Top, d, d, 180f, 90f);
+        path.AddArc(rect.Right - d, rect.Top, d, d, 270f, 90f);
+        path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0f, 90f);
+        path.AddArc(rect.Left, rect.Bottom - d, d, d, 90f, 90f);
+        path.CloseFigure();
+        return path;
     }
 
     [StructLayout(LayoutKind.Sequential)]
