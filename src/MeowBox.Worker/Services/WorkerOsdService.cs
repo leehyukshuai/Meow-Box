@@ -402,7 +402,7 @@ internal sealed class OsdForm : Form
             outline.AddArc(right, bottom, diameter, diameter, 0, 90);
             outline.AddArc(0.5f, bottom, diameter, diameter, 90, 90);
             outline.CloseFigure();
-            using var pen = new Pen(_darkTheme ? Color.FromArgb(23, Color.White) : Color.FromArgb(20, 16, 23, 34));
+            using var pen = new Pen(ResolveBorderColor(_darkTheme));
             graphics.DrawPath(pen, outline);
         }
 
@@ -767,7 +767,6 @@ internal sealed class OsdForm : Form
     {
         graphics.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
 
-        using var brush = new SolidBrush(_contentColor);
         using var format = new StringFormat
         {
             Alignment = StringAlignment.Center,
@@ -775,6 +774,15 @@ internal sealed class OsdForm : Form
             Trimming = StringTrimming.EllipsisWord
         };
         format.FormatFlags = StringFormatFlags.LineLimit;
+
+        if (_darkTheme)
+        {
+            using var shadowBrush = new SolidBrush(Color.FromArgb(60, 0, 0, 0));
+            var shadowBounds = new Rectangle(_titleBounds.X, _titleBounds.Y + 1, _titleBounds.Width, _titleBounds.Height);
+            graphics.DrawString(_titleText, _titleFont, shadowBrush, shadowBounds, format);
+        }
+
+        using var brush = new SolidBrush(_contentColor);
         graphics.DrawString(_titleText, _titleFont, brush, _titleBounds, format);
     }
 
@@ -887,14 +895,25 @@ internal sealed class OsdForm : Form
 
     internal static Color ResolveAcrylicTint(bool darkTheme)
     {
-        return darkTheme ? Color.FromArgb(155, 16, 23, 34) : Color.FromArgb(155, 249, 246, 238);
+        // Keep base tints neutral and mid-40% alpha so Win11 Acrylic stays genuinely frosted and airy
+        // instead of stacking into a near-opaque slab, while preserving crisp foreground contrast.
+        return darkTheme
+            ? Color.FromArgb(118, 34, 39, 48)
+            : Color.FromArgb(112, 245, 247, 250);
+    }
+
+    internal static Color ResolveBorderColor(bool darkTheme)
+    {
+        return darkTheme
+            ? Color.FromArgb(44, 255, 255, 255)
+            : Color.FromArgb(34, 15, 23, 42);
     }
 
     internal static Color GetContentColor(bool darkTheme)
     {
         return darkTheme
-            ? Color.FromArgb(245, 248, 255)
-            : Color.FromArgb(38, 32, 25);
+            ? Color.FromArgb(247, 249, 252)
+            : Color.FromArgb(21, 25, 34);
     }
 
     private string ResolveEffectiveDisplayMode()
