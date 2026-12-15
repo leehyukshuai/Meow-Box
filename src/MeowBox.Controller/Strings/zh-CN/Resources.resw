@@ -1404,4 +1404,18 @@
   <data name="Nfc.Error.WriteFailed" xml:space="preserve"><value>无法写入 NFC 标签。</value></data>
   <data name="Nfc.Error.RestoreFailed" xml:space="preserve"><value>无法恢复 NFC 标签镜像。</value></data>
   <data name="Nfc.Error.InvalidImage" xml:space="preserve"><value>无效的 2044 字节 NFC 镜像</value></data>
+  <!-- Lane D -->
+  <data name="ShortcutRecorder.Placeholder" xml:space="preserve"><value>点击录制快捷键</value></data>
+  <data name="ShortcutRecorder.ClickToRecord" xml:space="preserve"><value>点击录制</value></data>
+  <data name="ShortcutRecorder.ListeningShort" xml:space="preserve"><value>按下组合键 · Esc 取消</value></data>
+  <data name="ShortcutRecorder.ManualTweak" xml:space="preserve"><value>手动微调</value></data>
+  <data name="ShortcutRecorder.ManualHint" xml:space="preserve"><value>手动组合修饰键与主键（适用于 Win+H 等被系统拦截的热键）。</value></data>
+  <data name="ShortcutRecorder.PrimaryKeyNeeded" xml:space="preserve"><value>主键?</value></data>
+  <data name="ActionPicker.CurrentBadge" xml:space="preserve"><value>当前</value></data>
+  <data name="ActionPicker.SearchPlaceholder" xml:space="preserve"><value>搜索动作（如音量、亮度、截图、性能、应用…）</value></data>
+  <data name="ActionPicker.EmptyTitle" xml:space="preserve"><value>未找到匹配的动作</value></data>
+  <data name="ActionPicker.EmptyBody" xml:space="preserve"><value>试试换个关键词，或切换回「全部」分类。</value></data>
+  <data name="ActionPicker.DoubleClickHint" xml:space="preserve"><value>双击动作项可直接确认</value></data>
+  <data name="ActionPicker.CountFormat" xml:space="preserve"><value>共 {0} 项</value></data>
+  <data name="ActionPicker.FilteredCountFormat" xml:space="preserve"><value>{0} / {1}</value></data>
 </root>

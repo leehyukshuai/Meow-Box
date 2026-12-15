@@ -93,158 +93,121 @@
 
                             <TextBlock x:Uid="MappingDetailsTitleText" Style="{StaticResource SectionTitleTextBlockStyle}" Text="Mapping details" />
 
-                            <Border Grid.Row="1" Padding="0,0,0,16" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
-                                <StackPanel Spacing="12">
-                                    <StackPanel Spacing="2">
+                            <Border Grid.Row="1" Padding="0,0,0,14" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Spacing="3" VerticalAlignment="Center">
                                         <TextBlock Style="{StaticResource CardTitleTextBlockStyle}" Text="{Binding SelectedMapping.KeyDisplayName, Mode=OneWay}" />
                                         <TextBlock Style="{StaticResource CardBodyTextBlockStyle}" Text="{Binding SelectedMapping.KeyDescription, Mode=OneWay}" TextWrapping="WrapWholeWords" />
+                                        <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{Binding SelectedMapping.EnabledHintText, Mode=OneWay}" TextWrapping="WrapWholeWords" />
                                     </StackPanel>
-                                </StackPanel>
+
+                                    <ToggleSwitch
+                                        x:Name="MappingEnabledToggleSwitch"
+                                        x:Uid="MappingEnabledToggleSwitch"
+                                        Grid.Column="1"
+                                        VerticalAlignment="Top"
+                                        Header="Enabled"
+                                        Toggled="OnMappingEnabledChanged" />
+                                </Grid>
                             </Border>
 
-                            <Border Grid.Row="2">
-                                <StackPanel Spacing="16">
+                            <Border
+                                Grid.Row="2"
+                                Opacity="{Binding SelectedMapping.DetailCardOpacity, Mode=OneWay}"
+                                Style="{StaticResource SubtlePanelCardStyle}">
+                                <StackPanel Spacing="14">
                                     <Grid ColumnSpacing="12">
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
 
-                                        <StackPanel Spacing="4">
-                                            <TextBlock Style="{StaticResource CardTitleTextBlockStyle}" Text="{Binding SelectedMapping.Action.ActionLabel, Mode=OneWay}" />
-                                            <TextBlock Style="{StaticResource CardBodyTextBlockStyle}" Text="{Binding SelectedMapping.EnabledHintText, Mode=OneWay}" TextWrapping="WrapWholeWords" />
-                                        </StackPanel>
+                                        <Border Width="36" Height="36" VerticalAlignment="Center" Background="{StaticResource ShellInfoSoftBrush}" CornerRadius="9">
+                                            <FontIcon HorizontalAlignment="Center" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons" FontSize="15" Glyph="{Binding SelectedMapping.ActionIconGlyph, Mode=OneWay}" />
+                                        </Border>
 
-                                        <ToggleSwitch
-                                            x:Name="MappingEnabledToggleSwitch"
-                                            x:Uid="MappingEnabledToggleSwitch"
-                                            Grid.Column="1"
-                                            Header="Enabled"
-                                            Toggled="OnMappingEnabledChanged" />
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock Style="{StaticResource CardTitleTextBlockStyle}" Text="{Binding SelectedMapping.Action.ActionLabel, Mode=OneWay}" />
+                                            <TextBlock Style="{StaticResource CardBodyTextBlockStyle}" Text="{Binding SelectedMapping.Action.ActionDescription, Mode=OneWay}" TextWrapping="WrapWholeWords" />
+                                        </StackPanel>
                                     </Grid>
 
-                                    <StackPanel Orientation="Horizontal" Spacing="12">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
                                         <Button x:Name="ChooseActionButton" Click="OnChooseActionClick" HorizontalAlignment="Left" Style="{StaticResource SubtleButtonStyle}">
-                                            <TextBlock x:Uid="ChooseActionButtonText" Text="Choose action" />
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <FontIcon FontFamily="Segoe Fluent Icons" FontSize="13" Glyph="&#xE71D;" />
+                                                <TextBlock x:Uid="ChooseActionButtonText" Text="Choose action" />
+                                            </StackPanel>
                                         </Button>
                                         <Button x:Name="ClearActionButton" x:Uid="ClearActionButtonText" Click="OnClearActionClick" Content="Clear action" IsEnabled="{Binding SelectedMapping.Action.HasAssignedAction, Mode=OneWay}" Style="{StaticResource SubtleButtonStyle}" />
                                     </StackPanel>
 
                                     <Border
-                                        Opacity="{Binding SelectedMapping.DetailCardOpacity, Mode=OneWay}"
-                                        Style="{StaticResource SubtlePanelCardStyle}"
-                                        Visibility="{Binding SelectedMapping.Action.HasAssignedActionVisibility, Mode=OneWay}">
+                                        Padding="0,12,0,0"
+                                        BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                                        BorderThickness="0,1,0,0"
+                                        Visibility="{Binding SelectedMapping.Action.TargetVisibility}">
                                         <StackPanel Spacing="12">
-                                            <Grid ColumnSpacing="12">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="Auto" />
-                                                    <ColumnDefinition Width="*" />
-                                                </Grid.ColumnDefinitions>
+                                            <Border
+                                                x:Name="SelectedAppSummaryCard"
+                                                Padding="12,10"
+                                                Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="8"
+                                                Visibility="{Binding SelectedMapping.Action.HasTargetVisibility, Mode=OneWay}">
+                                                <Grid ColumnSpacing="10">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
 
-                                                <Border Width="32" Height="32" Background="{StaticResource ShellInfoSoftBrush}" CornerRadius="8">
-                                                    <FontIcon HorizontalAlignment="Center" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons" FontSize="14" Glyph="{Binding SelectedMapping.ActionIconGlyph, Mode=OneWay}" />
-                                                </Border>
+                                                    <FontIcon
+                                                        VerticalAlignment="Center"
+                                                        FontFamily="Segoe Fluent Icons"
+                                                        FontSize="16"
+                                                        Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                                        Glyph="&#xE71D;" />
 
-                                                <StackPanel Grid.Column="1" Spacing="2">
-                                                    <TextBlock Style="{StaticResource CardTitleTextBlockStyle}" Text="{Binding SelectedMapping.Action.ActionLabel, Mode=OneWay}" />
-                                                    <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{Binding SelectedMapping.Action.ActionTagsText, Mode=OneWay}" TextWrapping="WrapWholeWords" />
-                                                    <TextBlock Style="{StaticResource CardBodyTextBlockStyle}" Text="{Binding SelectedMapping.Action.ActionDescription, Mode=OneWay}" TextWrapping="WrapWholeWords" />
-                                                </StackPanel>
-                                            </Grid>
-
-                                            <StackPanel Spacing="12" Visibility="{Binding SelectedMapping.Action.TargetVisibility}">
-                                                <Border
-                                                    x:Name="SelectedAppSummaryCard"
-                                                    Padding="12,10"
-                                                    Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
-                                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                                                    BorderThickness="1"
-                                                    CornerRadius="8"
-                                                    Visibility="{Binding SelectedMapping.Action.HasTargetVisibility, Mode=OneWay}">
-                                                    <Grid ColumnSpacing="10">
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="Auto" />
-                                                            <ColumnDefinition Width="*" />
-                                                        </Grid.ColumnDefinitions>
-
-                                                        <FontIcon
-                                                            VerticalAlignment="Center"
-                                                            FontFamily="Segoe Fluent Icons"
-                                                            FontSize="16"
-                                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                                                            Glyph="&#xE71D;" />
-
-                                                        <StackPanel Grid.Column="1" Spacing="2">
-                                                            <TextBlock
-                                                                x:Name="SelectedAppDisplayNameText"
-                                                                Style="{StaticResource CardTitleTextBlockStyle}"
-                                                                Text="{Binding SelectedMapping.Action.TargetDisplayName, Mode=OneWay}"
-                                                                TextTrimming="CharacterEllipsis" />
-                                                            <TextBlock
-                                                                Style="{StaticResource CaptionTextBlockStyle}"
-                                                                Text="{Binding SelectedMapping.Action.TargetSecondaryText, Mode=OneWay}"
-                                                                TextTrimming="CharacterEllipsis"
-                                                                ToolTipService.ToolTip="{Binding SelectedMapping.Action.TargetSecondaryText, Mode=OneWay}" />
-                                                        </StackPanel>
-                                                    </Grid>
-                                                </Border>
-
-                                                <StackPanel Orientation="Horizontal" Spacing="12" Visibility="{Binding SelectedMapping.Action.InstalledAppPickerVisibility}">
-                                                    <Button x:Name="ChooseAppButton" x:Uid="ChooseAppButton" Click="OnPickInstalledAppClick" Content="Choose app" Style="{StaticResource SubtleButtonStyle}" />
-                                                    <Button x:Name="BrowseFileButton" x:Uid="BrowseFileButton" Click="OnBrowseExecutableClick" Content="Browse file" Style="{StaticResource SubtleButtonStyle}" />
-                                                </StackPanel>
-
-                                                <TextBox x:Name="TargetTextBox" x:Uid="TargetTextBox" Header="Target" LostFocus="OnMappingEditorLostFocus" PlaceholderText="Installed app target or executable path" Text="{Binding SelectedMapping.Action.Target, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                                <TextBox x:Name="ArgumentsTextBox" x:Uid="ArgumentsTextBox" Header="Arguments" LostFocus="OnMappingEditorLostFocus" PlaceholderText="Optional launch arguments" Text="{Binding SelectedMapping.Action.Arguments, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Visibility="{Binding SelectedMapping.Action.ArgumentsVisibility}" />
-                                            </StackPanel>
-
-                                            <StackPanel Visibility="{Binding SelectedMapping.Action.KeyChordEditorVisibility}" Spacing="10">
-                                                <controls:ShortcutRecorderControl
-                                                    x:Name="ShortcutRecorder"
-                                                    Action="{Binding SelectedMapping.Action, Mode=OneWay}"
-                                                    RecordButtonAutomationId="RecordShortcutButton" />
-
-                                                <Grid RowSpacing="8">
-                                                    <Grid.RowDefinitions>
-                                                        <RowDefinition Height="Auto" />
-                                                        <RowDefinition Height="Auto" />
-                                                        <RowDefinition Height="Auto" />
-                                                    </Grid.RowDefinitions>
-
-                                                    <StackPanel Spacing="4">
-                                                        <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{Binding SelectedMapping.Action.KeyChordEditor.ModifiersHeader}" />
-                                                        <Grid ColumnSpacing="8">
-                                                            <Grid.ColumnDefinitions>
-                                                                <ColumnDefinition Width="*" />
-                                                                <ColumnDefinition Width="*" />
-                                                                <ColumnDefinition Width="*" />
-                                                                <ColumnDefinition Width="*" />
-                                                            </Grid.ColumnDefinitions>
-
-                                                            <CheckBox Grid.Column="0" MinWidth="0" Content="{Binding SelectedMapping.Action.KeyChordEditor.ControlModifier.Label}" IsChecked="{Binding SelectedMapping.Action.KeyChordEditor.ControlModifier.IsSelected, Mode=TwoWay}" />
-                                                            <CheckBox Grid.Column="1" MinWidth="0" Content="{Binding SelectedMapping.Action.KeyChordEditor.ShiftModifier.Label}" IsChecked="{Binding SelectedMapping.Action.KeyChordEditor.ShiftModifier.IsSelected, Mode=TwoWay}" />
-                                                            <CheckBox Grid.Column="2" MinWidth="0" Content="{Binding SelectedMapping.Action.KeyChordEditor.AltModifier.Label}" IsChecked="{Binding SelectedMapping.Action.KeyChordEditor.AltModifier.IsSelected, Mode=TwoWay}" />
-                                                            <CheckBox Grid.Column="3" MinWidth="0" Content="{Binding SelectedMapping.Action.KeyChordEditor.WindowsModifier.Label}" IsChecked="{Binding SelectedMapping.Action.KeyChordEditor.WindowsModifier.IsSelected, Mode=TwoWay}" />
-                                                        </Grid>
-                                                    </StackPanel>
-
-                                                    <Grid Grid.Row="1" ColumnSpacing="12">
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="*" />
-                                                            <ColumnDefinition Width="*" />
-                                                        </Grid.ColumnDefinitions>
-
-                                                        <ComboBox x:Uid="StandardKeyGroupComboBox" x:Name="StandardKeyGroupComboBox" DisplayMemberPath="Label" Header="Primary key group" ItemsSource="{Binding SelectedMapping.Action.KeyChordEditor.Groups, Mode=OneWay}" SelectedItem="{Binding SelectedMapping.Action.KeyChordEditor.SelectedGroup, Mode=TwoWay}" />
-                                                        <ComboBox Grid.Column="1" x:Uid="StandardKeyComboBox" x:Name="StandardKeyComboBox" DisplayMemberPath="Label" Header="Primary key" ItemsSource="{Binding SelectedMapping.Action.KeyChordEditor.FilteredPrimaryKeys, Mode=OneWay}" SelectedItem="{Binding SelectedMapping.Action.KeyChordEditor.SelectedPrimaryKey, Mode=TwoWay}" />
-                                                    </Grid>
-
-                                                    <StackPanel Grid.Row="2" Spacing="4">
-                                                        <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Text="{Binding SelectedMapping.Action.KeyChordEditor.PreviewHeader}" />
-                                                        <TextBlock Style="{StaticResource CardBodyTextBlockStyle}" Text="{Binding SelectedMapping.Action.KeyChordDisplayText, Mode=OneWay}" TextWrapping="WrapWholeWords" />
+                                                    <StackPanel Grid.Column="1" Spacing="2">
+                                                        <TextBlock
+                                                            x:Name="SelectedAppDisplayNameText"
+                                                            Style="{StaticResource CardTitleTextBlockStyle}"
+                                                            Text="{Binding SelectedMapping.Action.TargetDisplayName, Mode=OneWay}"
+                                                            TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock
+                                                            Style="{StaticResource CaptionTextBlockStyle}"
+                                                            Text="{Binding SelectedMapping.Action.TargetSecondaryText, Mode=OneWay}"
+                                                            TextTrimming="CharacterEllipsis"
+                                                            ToolTipService.ToolTip="{Binding SelectedMapping.Action.TargetSecondaryText, Mode=OneWay}" />
                                                     </StackPanel>
                                                 </Grid>
+                                            </Border>
+
+                                            <StackPanel Orientation="Horizontal" Spacing="10" Visibility="{Binding SelectedMapping.Action.InstalledAppPickerVisibility}">
+                                                <Button x:Name="ChooseAppButton" x:Uid="ChooseAppButton" Click="OnPickInstalledAppClick" Content="Choose app" Style="{StaticResource SubtleButtonStyle}" />
+                                                <Button x:Name="BrowseFileButton" x:Uid="BrowseFileButton" Click="OnBrowseExecutableClick" Content="Browse file" Style="{StaticResource SubtleButtonStyle}" />
                                             </StackPanel>
+
+                                            <TextBox x:Name="TargetTextBox" x:Uid="TargetTextBox" Header="Target" LostFocus="OnMappingEditorLostFocus" PlaceholderText="Installed app target or executable path" Text="{Binding SelectedMapping.Action.Target, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                            <TextBox x:Name="ArgumentsTextBox" x:Uid="ArgumentsTextBox" Header="Arguments" LostFocus="OnMappingEditorLostFocus" PlaceholderText="Optional launch arguments" Text="{Binding SelectedMapping.Action.Arguments, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Visibility="{Binding SelectedMapping.Action.ArgumentsVisibility}" />
                                         </StackPanel>
+                                    </Border>
+
+                                    <Border
+                                        Padding="0,12,0,0"
+                                        BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                                        BorderThickness="0,1,0,0"
+                                        Visibility="{Binding SelectedMapping.Action.KeyChordEditorVisibility}">
+                                        <controls:ShortcutRecorderControl
+                                            x:Name="ShortcutRecorder"
+                                            Action="{Binding SelectedMapping.Action, Mode=OneWay}"
+                                            RecordButtonAutomationId="RecordShortcutButton" />
                                     </Border>
                                 </StackPanel>
                             </Border>
