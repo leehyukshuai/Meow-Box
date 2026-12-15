@@ -757,7 +757,6 @@ public sealed partial class BatteryPage : Page
 
         var moveButtonsPanel = new StackPanel
         {
-            Visibility = item.Key == BatteryControlCatalog.Battery ? Visibility.Collapsed : Visibility.Visible,
             Orientation = Orientation.Horizontal,
             Spacing = 2,
             VerticalAlignment = VerticalAlignment.Center
@@ -954,7 +953,7 @@ public sealed partial class BatteryPage : Page
     private void AnimateCycleCardReorder(string movedKey, Action reorderAction)
     {
         var items = Controller.PerformanceCycleModeItems;
-        var count = Math.Min(items.Count, 3);
+        var count = items.Count;
         if (count == 0)
         {
             return;
@@ -1002,7 +1001,7 @@ public sealed partial class BatteryPage : Page
 
         // FLIP Step 3 & 4 (Invert & Play): animate GPU Composition "Translation.X" deterministically for every moved card.
         var updatedItems = Controller.PerformanceCycleModeItems;
-        var updatedCount = Math.Min(updatedItems.Count, 3);
+        var updatedCount = updatedItems.Count;
         var fallbackStep = PerformanceCycleStripGrid.ActualWidth > 0
             ? (float)(PerformanceCycleStripGrid.ActualWidth / Math.Max(1, updatedCount))
             : 220f;
@@ -1022,7 +1021,7 @@ public sealed partial class BatteryPage : Page
                 continue;
             }
 
-            // All 3 equal '*' columns share deterministic slot X positions; compute exact delta without TransformToVisual drift.
+            // All four equal '*' columns share deterministic slot X positions; compute exact delta without TransformToVisual drift.
             var targetX = columnXByIndex[newIndex];
             var startX = oldVisualXByKey.TryGetValue(key, out var capturedVisualX)
                 ? capturedVisualX

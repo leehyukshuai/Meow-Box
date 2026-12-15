@@ -293,7 +293,7 @@
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" MinWidth="96" />
+                                    <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                             </Grid>
                         </StackPanel>
