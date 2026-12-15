@@ -1287,7 +1287,6 @@
   <data name="DecreaseValueButton.AutomationProperties.Name" xml:space="preserve"><value>减少数值</value></data>
   <data name="IncreaseValueButton.AutomationProperties.Name" xml:space="preserve"><value>增加数值</value></data>
   <data name="Tray.Menu.Dashboard" xml:space="preserve"><value>仪表盘</value></data>
-  <data name="Tray.Menu.Performance" xml:space="preserve"><value>性能模式</value></data>
   <data name="Tray.Menu.Quiet" xml:space="preserve"><value>静谧模式</value></data>
   <data name="Tray.Menu.Smart" xml:space="preserve"><value>智能模式</value></data>
   <data name="Tray.Menu.Extreme" xml:space="preserve"><value>极限模式</value></data>

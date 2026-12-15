@@ -1287,7 +1287,6 @@
   <data name="DecreaseValueButton.AutomationProperties.Name" xml:space="preserve"><value>Decrease value</value></data>
   <data name="IncreaseValueButton.AutomationProperties.Name" xml:space="preserve"><value>Increase value</value></data>
   <data name="Tray.Menu.Dashboard" xml:space="preserve"><value>Dashboard</value></data>
-  <data name="Tray.Menu.Performance" xml:space="preserve"><value>Performance Mode</value></data>
   <data name="Tray.Menu.Quiet" xml:space="preserve"><value>Quiet Mode</value></data>
   <data name="Tray.Menu.Smart" xml:space="preserve"><value>Smart Mode</value></data>
   <data name="Tray.Menu.Extreme" xml:space="preserve"><value>Extreme Mode</value></data>

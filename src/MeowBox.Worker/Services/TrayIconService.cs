@@ -167,7 +167,6 @@ internal sealed class TrayMenu : IDisposable
         AddItem(Handle, GetString("Tray.Menu.Dashboard", "Dashboard"), openController);
         AppendMenuW(Handle, MfSeparator, IntPtr.Zero, null);
 
-        var modes = AddSubmenu(GetString("Tray.Menu.Performance", "Performance Mode"));
         foreach (var entry in preferences.GetPerformanceCycle(state.IsAcPowered))
         {
             var mode = entry.Key;
@@ -178,10 +177,11 @@ internal sealed class TrayMenu : IDisposable
                 Extreme => GetString("Tray.Menu.Extreme", "Extreme Mode"),
                 _ => GetPerformanceModeLabel(Battery)
             };
-            AddItem(modes, label, () => selectMode(mode == Battery ? WorkerCommandType.EnterBatterySaver : mode),
+            AddItem(Handle, label, () => selectMode(mode == Battery ? WorkerCommandType.EnterBatterySaver : mode),
                 state.SelectedPerformanceModeKey == mode);
         }
 
+        AppendMenuW(Handle, MfSeparator, IntPtr.Zero, null);
         var thresholds = AddSubmenu(GetString("BatterySaverCardTitleText.Text", "Auto Power Saver"));
         foreach (var percent in BatteryModeOnDcThresholdOrder)
         {

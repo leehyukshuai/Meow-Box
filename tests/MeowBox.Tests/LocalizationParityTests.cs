@@ -108,7 +108,6 @@ public sealed class LocalizationParityTests
             }
 
             Assert.Equal(chinese ? "仪表盘" : "Dashboard", labels["Tray.Menu.Dashboard"]);
-            Assert.Equal(chinese ? "性能模式" : "Performance Mode", labels["Tray.Menu.Performance"]);
             Assert.Equal(chinese ? "静谧模式" : "Quiet Mode", labels["Tray.Menu.Quiet"]);
             Assert.Equal(chinese ? "智能模式" : "Smart Mode", labels["Tray.Menu.Smart"]);
             Assert.Equal(chinese ? "极限模式" : "Extreme Mode", labels["Tray.Menu.Extreme"]);

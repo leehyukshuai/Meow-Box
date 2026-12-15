@@ -768,7 +768,7 @@ public sealed class BatterySaverTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void NativeTrayUsesSystemSubmenusAndEnablesAllModes(bool ac)
+    public void NativeTrayShowsFourTopLevelModesBetweenSeparators(bool ac)
     {
         _state.IsAcPowered = ac;
         _state.BatteryLevelPercent = 20;
@@ -778,17 +778,18 @@ public sealed class BatterySaverTests
         var exited = false;
         var limit = 0;
         using var menu = new TrayMenu(_state, _preferences, () => opened = true, Apply, _ => { }, p => limit = p, () => exited = true);
-        Assert.Equal(7, GetMenuItemCount(menu.Handle));
-        Assert.Equal(0x800u, MenuFlags(menu.Handle, 1) & 0x800);
-        Assert.Equal(0x800u, MenuFlags(menu.Handle, 5) & 0x800);
-        var modes = GetSubMenu(menu.Handle, 2);
-        var thresholds = GetSubMenu(menu.Handle, 3);
-        var charging = GetSubMenu(menu.Handle, 4);
-        Assert.Equal(4, GetMenuItemCount(modes));
+        Assert.Equal(11, GetMenuItemCount(menu.Handle));
+        Assert.All(new[] { 1, 6, 9 }, i => Assert.Equal(0x800u, MenuFlags(menu.Handle, i) & 0x800));
+        Assert.All(Enumerable.Range(2, 4), i =>
+        {
+            Assert.Equal(IntPtr.Zero, GetSubMenu(menu.Handle, i));
+            Assert.Equal(0u, MenuFlags(menu.Handle, i) & 3);
+        });
+        Assert.Equal(ac ? 3 : 5, CheckedPosition(menu.Handle));
+        var thresholds = GetSubMenu(menu.Handle, 7);
+        var charging = GetSubMenu(menu.Handle, 8);
         Assert.Equal(7, GetMenuItemCount(thresholds));
         Assert.Equal(4, GetMenuItemCount(charging));
-        Assert.All(new[] { 0, 1, 2, 3 }, i => Assert.Equal(0u, MenuFlags(modes, i) & 3));
-        Assert.Equal(ac ? 1 : 3, CheckedPosition(modes));
         Assert.Equal(5, CheckedPosition(thresholds));
         Assert.Equal(1, CheckedPosition(charging));
         menu.Execute(0);
@@ -800,7 +801,7 @@ public sealed class BatterySaverTests
             menu.Execute(GetMenuItemID(charging, index));
             Assert.Equal(expected, limit);
         }
-        menu.Execute(GetMenuItemID(menu.Handle, 6));
+        menu.Execute(GetMenuItemID(menu.Handle, 10));
         Assert.True(exited);
     }
 
@@ -814,36 +815,34 @@ public sealed class BatterySaverTests
         _preferences.DcPerformanceCycle = CreateCycle(true, [Smart, Extreme, Silent], [Silent]);
         var commands = new List<string>();
         using var menu = new TrayMenu(_state, _preferences, () => { }, commands.Add, _ => { }, _ => { }, () => { });
-        var modes = GetSubMenu(menu.Handle, 2);
-        for (var index = 0; index < GetMenuItemCount(modes); index++)
+        foreach (var index in Enumerable.Range(2, 4))
         {
-            Assert.Equal(0u, MenuFlags(modes, index) & 3);
-            menu.Execute(GetMenuItemID(modes, index));
+            Assert.Equal(0u, MenuFlags(menu.Handle, index) & 3);
+            menu.Execute(GetMenuItemID(menu.Handle, index));
         }
         Assert.Equal(ac ? [Extreme, Silent, Smart, WorkerCommandType.EnterBatterySaver]
             : new[] { Smart, Extreme, Silent, WorkerCommandType.EnterBatterySaver }, commands);
     }
 
     [Theory]
-    [InlineData(0, Silent)]
-    [InlineData(1, Smart)]
-    [InlineData(2, Turbo)]
+    [InlineData(2, Silent)]
+    [InlineData(3, Smart)]
+    [InlineData(4, Turbo)]
     public async Task TrayModeCommandsEnterAndLeaveManualSaver(int index, string raw)
     {
         _preferences.SwitchToBatteryModeOnDcThresholdPercent = AutoSwitchNeverThreshold;
         Apply();
         using (var menu = new TrayMenu(_state, _preferences, () => { }, Apply, _ => { }, _ => { }, () => { }))
         {
-            menu.Execute(GetMenuItemID(GetSubMenu(menu.Handle, 2), 3));
+            menu.Execute(GetMenuItemID(menu.Handle, 5));
         }
         Apply();
         await _coordinator.Synchronization;
         Assert.Equal([Battery], _writes);
         using (var menu = new TrayMenu(_state, _preferences, () => { }, Apply, _ => { }, _ => { }, () => { }))
         {
-            var modes = GetSubMenu(menu.Handle, 2);
-            Assert.Equal(3, CheckedPosition(modes));
-            menu.Execute(GetMenuItemID(modes, index));
+            Assert.Equal(5, CheckedPosition(menu.Handle));
+            menu.Execute(GetMenuItemID(menu.Handle, index));
         }
         Apply();
         await _coordinator.Synchronization;
@@ -936,9 +935,9 @@ public sealed class BatterySaverTests
             for (var index = 0; index < thresholds.Length; index++)
             {
                 using var menu = CreateMenu();
-                menu.Execute(GetMenuItemID(GetSubMenu(menu.Handle, 3), index));
+                menu.Execute(GetMenuItemID(GetSubMenu(menu.Handle, 7), index));
                 using var updated = CreateMenu();
-                Assert.Equal(index, CheckedPosition(GetSubMenu(updated.Handle, 3)));
+                Assert.Equal(index, CheckedPosition(GetSubMenu(updated.Handle, 7)));
                 var threshold = thresholds[index];
                 Assert.Equal(threshold, service.Load().Preferences.SwitchToBatteryModeOnDcThresholdPercent);
                 Assert.Equal(threshold, _state.EnergySaverThresholdPercent);
@@ -950,7 +949,7 @@ public sealed class BatterySaverTests
             Assert.False(disk.Preferences.ShowTrayIcon);
             Assert.Equal(AutoSwitchAlwaysThreshold, disk.Preferences.SwitchToBatteryModeOnDcThresholdPercent);
             using var final = CreateMenu();
-            final.Execute(GetMenuItemID(GetSubMenu(final.Handle, 3), 0));
+            final.Execute(GetMenuItemID(GetSubMenu(final.Handle, 7), 0));
             Assert.False(_state.IsBatterySaverEnabled);
         }
         finally
