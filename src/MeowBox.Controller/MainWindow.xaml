@@ -275,49 +275,32 @@
 
                 <Border
                     x:Name="ServiceStatusBadge"
-                    Width="124"
+                    Width="30"
                     Height="30"
-                    Padding="0"
                     VerticalAlignment="Center"
                     AutomationProperties.AutomationId="ServiceStatusBadge"
-                    Background="{ThemeResource ControlFillColorDefaultBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1"
-                    CornerRadius="15">
-                    <StackPanel
+                    Background="Transparent">
+                    <Grid
+                        Width="10"
+                        Height="10"
                         HorizontalAlignment="Center"
-                        VerticalAlignment="Center"
-                        Orientation="Horizontal"
-                        Spacing="6">
-                        <Grid
+                        VerticalAlignment="Center">
+                        <Ellipse
+                            x:Name="ServiceStatusGlow"
                             Width="10"
                             Height="10"
-                            VerticalAlignment="Center">
-                            <Ellipse
-                                x:Name="ServiceStatusGlow"
-                                Width="10"
-                                Height="10"
-                                Fill="Transparent" />
-                            <Ellipse
-                                x:Name="ServiceStatusHalo"
-                                Width="7"
-                                Height="7"
-                                Fill="{ThemeResource TextFillColorDisabledBrush}" />
-                            <Ellipse
-                                x:Name="ServiceStatusCore"
-                                Width="4"
-                                Height="4"
-                                Fill="{ThemeResource TextFillColorSecondaryBrush}" />
-                        </Grid>
-                        <TextBlock
-                            x:Name="ServiceStatusTextBlock"
-                            MaxWidth="94"
-                            VerticalAlignment="Center"
-                            FontSize="12"
-                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            Text="Service stopped"
-                            TextTrimming="CharacterEllipsis" />
-                    </StackPanel>
+                            Fill="Transparent" />
+                        <Ellipse
+                            x:Name="ServiceStatusHalo"
+                            Width="7"
+                            Height="7"
+                            Fill="{ThemeResource TextFillColorDisabledBrush}" />
+                        <Ellipse
+                            x:Name="ServiceStatusCore"
+                            Width="4"
+                            Height="4"
+                            Fill="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </Grid>
                 </Border>
 
                 <Button

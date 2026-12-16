@@ -25,10 +25,7 @@ public sealed partial class MainWindow : Window
     private const int InitialHeight = 720;
     private const int MinimumWidth = 760;
     private const int MinimumHeight = 560;
-    private const double CompactStatusThresholdDip = 900d;
     private const double CompactButtonThresholdDip = 820d;
-    private const double WideStatusBadgeWidthDip = 124d;
-    private const double CompactStatusBadgeWidthDip = 30d;
     private const double WideServiceButtonWidthDip = 108d;
     private const double CompactServiceButtonWidthDip = 34d;
     private const uint WmEraseBackground = 0x0014;
@@ -387,14 +384,6 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var compactStatus = windowWidthDip < CompactStatusThresholdDip;
-        ServiceStatusTextBlock.Visibility = compactStatus
-            ? Visibility.Collapsed
-            : Visibility.Visible;
-        ServiceStatusBadge.Width = compactStatus
-            ? CompactStatusBadgeWidthDip
-            : WideStatusBadgeWidthDip;
-
         var compactButton = windowWidthDip < CompactButtonThresholdDip;
         QuickServiceButtonTextBlock.Visibility = compactButton
             ? Visibility.Collapsed
@@ -501,7 +490,6 @@ public sealed partial class MainWindow : Window
             _ => ResourceStringService.GetString("ServiceStatus.Stopped", "Service stopped")
         };
 
-        ServiceStatusTextBlock.Text = statusText;
         ToolTipService.SetToolTip(ServiceStatusBadge, statusText);
         AutomationProperties.SetName(ServiceStatusBadge, statusText);
 
