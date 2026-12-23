@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Numerics;
 using System.Runtime.InteropServices;
 using Microsoft.UI;
 using Microsoft.UI.Composition.SystemBackdrops;
@@ -7,6 +8,8 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Hosting;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -25,9 +28,7 @@ public sealed partial class MainWindow : Window
     private const int InitialHeight = 720;
     private const int MinimumWidth = 760;
     private const int MinimumHeight = 560;
-    private const double CompactButtonThresholdDip = 820d;
-    private const double WideServiceButtonWidthDip = 108d;
-    private const double CompactServiceButtonWidthDip = 34d;
+    private const float ServiceSwitchTravelDip = 24f;
     private const uint WmEraseBackground = 0x0014;
     private const int DcBrush = 18;
     private static readonly SubclassProc BackgroundProc = PaintWindowBackground;
@@ -41,9 +42,9 @@ public sealed partial class MainWindow : Window
 
     private readonly Dictionary<string, Type> _pages = new()
     {
+        ["battery"] = typeof(BatteryPage),
         ["keyboard"] = typeof(MappingsPage),
         ["touchpad"] = typeof(TouchpadPage),
-        ["battery"] = typeof(BatteryPage),
         ["nfc"] = typeof(NfcPage),
         ["settings"] = typeof(SettingsPage)
     };
@@ -53,8 +54,12 @@ public sealed partial class MainWindow : Window
     private AppWindow? _appWindow;
     private InputNonClientPointerSource? _nonClientInputSource;
     private IntPtr _windowHandle;
-    private string _currentNavKey = "keyboard";
+    private string _currentNavKey = "battery";
     private bool _micaSupported;
+    private bool _isServiceSwitchPointerOver;
+    private bool _isServiceSwitchPressed;
+    private bool? _lastServiceSwitchThumbOn;
+    private bool _isServicePulseRunning;
 
     public MainWindow()
     {
@@ -62,9 +67,9 @@ public sealed partial class MainWindow : Window
 
         _navItems = new(StringComparer.OrdinalIgnoreCase)
         {
+            ["battery"] = (NavBatteryButton, NavBatteryLabel, NavBatteryIndicator),
             ["keyboard"] = (NavMappingsButton, NavMappingsLabel, NavMappingsIndicator),
             ["touchpad"] = (NavTouchpadButton, NavTouchpadLabel, NavTouchpadIndicator),
-            ["battery"] = (NavBatteryButton, NavBatteryLabel, NavBatteryIndicator),
             ["nfc"] = (NavNfcButton, NavNfcLabel, NavNfcIndicator),
             ["settings"] = (NavSettingsButton, NavSettingsLabel, NavSettingsIndicator)
         };
@@ -78,10 +83,10 @@ public sealed partial class MainWindow : Window
         Controller.PropertyChanged += OnControllerPropertyChanged;
         App.ThemeService.ResolvedThemeChanged += OnResolvedThemeChanged;
         RootGrid.ActualThemeChanged += OnRootActualThemeChanged;
-        AppTitleBar.Loaded += OnTitleBarLayoutChanged;
+        AppTitleBar.Loaded += OnTitleBarLoaded;
         AppTitleBar.SizeChanged += OnTitleBarLayoutChanged;
         TopNavBar.SizeChanged += OnTitleBarLayoutChanged;
-        ServiceControlsPanel.SizeChanged += OnTitleBarLayoutChanged;
+        QuickServiceButton.SizeChanged += OnTitleBarLayoutChanged;
         SizeChanged += OnWindowSizeChanged;
         Closed += OnWindowClosed;
     }
@@ -133,9 +138,40 @@ public sealed partial class MainWindow : Window
 
         var bannerText = ResourceStringService.GetString(
             "Shell.ServiceStoppedBanner",
-            "Background service is not running. Click \"Start service\" at the top right.");
+            "Background service is not running. Click the status switch in the top right to start it.");
         ServiceStoppedBannerTextBlock.Text = bannerText;
         AutomationProperties.SetName(ServiceStoppedBanner, bannerText);
+
+        LockServiceSwitchThumbWidth();
+    }
+
+    private void LockServiceSwitchThumbWidth()
+    {
+        var candidates = new[]
+        {
+            ResourceStringService.GetString("ServiceStatus.Running", "Service running"),
+            ResourceStringService.GetString("ServiceStatus.Starting", "Service starting"),
+            ResourceStringService.GetString("ServiceStatus.Stopping", "Service stopping"),
+            ResourceStringService.GetString("ServiceStatus.Stopped", "Service stopped")
+        };
+
+        var maxTextWidth = 0d;
+        foreach (var text in candidates)
+        {
+            var probe = new TextBlock
+            {
+                Text = text,
+                FontSize = ServiceStatusTextBlock.FontSize
+            };
+            probe.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            if (probe.DesiredSize.Width > maxTextWidth)
+            {
+                maxTextWidth = probe.DesiredSize.Width;
+            }
+        }
+
+        // LED (8) + spacing (6) + horizontal padding (20) + border (2) + optical buffer (2)
+        ServiceSwitchThumb.Width = Math.Ceiling(maxTextWidth) + 38d;
     }
 
     private void SetNavItemLabel(string key, string label)
@@ -234,7 +270,7 @@ public sealed partial class MainWindow : Window
 
     private void ConfigureNavigation()
     {
-        Navigate("keyboard");
+        Navigate("battery");
     }
 
     private void OnNavButtonClick(object sender, RoutedEventArgs e)
@@ -323,6 +359,7 @@ public sealed partial class MainWindow : Window
 
         UpdateNavSelectionVisuals(_currentNavKey);
         UpdateServiceIndicator();
+        UpdateServiceSwitchSurface(resolvedTheme);
 
         if (_windowHandle != IntPtr.Zero && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
         {
@@ -358,6 +395,14 @@ public sealed partial class MainWindow : Window
         RootGrid.Background = ThemeResourceHelper.GetBrush(theme, "AppBackgroundColor");
     }
 
+    private void OnTitleBarLoaded(object sender, RoutedEventArgs e)
+    {
+        ElementCompositionPreview.SetIsTranslationEnabled(ServiceSwitchThumb, true);
+        LockServiceSwitchThumbWidth();
+        UpdateServiceSwitchThumbPosition(forceSnap: true);
+        UpdateTitleBarMetricsAndPassthrough();
+    }
+
     private void OnTitleBarLayoutChanged(object sender, RoutedEventArgs e)
     {
         UpdateTitleBarMetricsAndPassthrough();
@@ -365,7 +410,6 @@ public sealed partial class MainWindow : Window
 
     private void OnWindowSizeChanged(object sender, WindowSizeChangedEventArgs args)
     {
-        UpdateResponsiveTitleBarChrome(args.Size.Width);
         UpdateTitleBarMetricsAndPassthrough();
     }
 
@@ -375,22 +419,6 @@ public sealed partial class MainWindow : Window
         {
             DispatcherQueue.TryEnqueue(UpdateTitleBarMetricsAndPassthrough);
         }
-    }
-
-    private void UpdateResponsiveTitleBarChrome(double windowWidthDip)
-    {
-        if (windowWidthDip <= 0)
-        {
-            return;
-        }
-
-        var compactButton = windowWidthDip < CompactButtonThresholdDip;
-        QuickServiceButtonTextBlock.Visibility = compactButton
-            ? Visibility.Collapsed
-            : Visibility.Visible;
-        QuickServiceButton.Width = compactButton
-            ? CompactServiceButtonWidthDip
-            : WideServiceButtonWidthDip;
     }
 
     private void UpdateTitleBarMetricsAndPassthrough()
@@ -417,11 +445,6 @@ public sealed partial class MainWindow : Window
             RightInsetColumn.Width = new GridLength(Math.Max(138d, rightInsetDip));
         }
 
-        if (AppTitleBar.ActualWidth > 0)
-        {
-            UpdateResponsiveTitleBarChrome(AppTitleBar.ActualWidth);
-        }
-
         if (_nonClientInputSource is null)
         {
             return;
@@ -429,7 +452,7 @@ public sealed partial class MainWindow : Window
 
         var passthroughRects = new List<RectInt32>(2);
         TryAddPassthroughRect(TopNavBar, scale, passthroughRects);
-        TryAddPassthroughRect(ServiceControlsPanel, scale, passthroughRects);
+        TryAddPassthroughRect(QuickServiceButton, scale, passthroughRects);
 
         try
         {
@@ -479,18 +502,27 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private string GetServiceStatusText() => Controller.ServiceState switch
+    {
+        WorkerServiceState.Running => ResourceStringService.GetString("ServiceStatus.Running", "Service running"),
+        WorkerServiceState.Starting => ResourceStringService.GetString("ServiceStatus.Starting", "Service starting"),
+        WorkerServiceState.Stopping => ResourceStringService.GetString("ServiceStatus.Stopping", "Service stopping"),
+        WorkerServiceState.UnexpectedlyStopped => ResourceStringService.GetString("ServiceStatus.WorkerStopped", "Background worker stopped"),
+        _ => ResourceStringService.GetString("ServiceStatus.Stopped", "Service stopped")
+    };
+
+    private string GetServiceDisplayStatusText() => Controller.ServiceState switch
+    {
+        WorkerServiceState.Running => ResourceStringService.GetString("ServiceStatus.Running", "Service running"),
+        WorkerServiceState.Starting => ResourceStringService.GetString("ServiceStatus.Starting", "Service starting"),
+        WorkerServiceState.Stopping => ResourceStringService.GetString("ServiceStatus.Stopping", "Service stopping"),
+        _ => ResourceStringService.GetString("ServiceStatus.Stopped", "Service stopped")
+    };
+
     private void UpdateServiceIndicator()
     {
-        var statusText = Controller.ServiceState switch
-        {
-            WorkerServiceState.Running => ResourceStringService.GetString("ServiceStatus.Running", "Service running"),
-            WorkerServiceState.Starting => ResourceStringService.GetString("ServiceStatus.Starting", "Service starting"),
-            WorkerServiceState.Stopping => ResourceStringService.GetString("ServiceStatus.Stopping", "Service stopping"),
-            WorkerServiceState.UnexpectedlyStopped => ResourceStringService.GetString("ServiceStatus.WorkerStopped", "Background worker stopped"),
-            _ => ResourceStringService.GetString("ServiceStatus.Stopped", "Service stopped")
-        };
-
-        ToolTipService.SetToolTip(ServiceStatusBadge, statusText);
+        var statusText = GetServiceStatusText();
+        ServiceStatusTextBlock.Text = GetServiceDisplayStatusText();
         AutomationProperties.SetName(ServiceStatusBadge, statusText);
 
         var theme = ThemeResourceHelper.ResolveTheme(RootGrid);
@@ -505,18 +537,144 @@ public sealed partial class MainWindow : Window
         ServiceStatusGlow.Fill = new SolidColorBrush(ThemeResourceHelper.WithAlpha(semanticColor, 56));
         ServiceStatusHalo.Fill = new SolidColorBrush(ThemeResourceHelper.WithAlpha(semanticColor, 144));
         ServiceStatusCore.Fill = new SolidColorBrush(semanticColor);
+
+        UpdateServiceSwitchSurface(theme);
+        UpdateServiceSwitchThumbPosition();
+        UpdateServiceStatusPulse();
+    }
+
+    private void UpdateServiceStatusPulse()
+    {
+        var isTransitioning = Controller.ServiceState is WorkerServiceState.Starting or WorkerServiceState.Stopping;
+        var visual = ElementCompositionPreview.GetElementVisual(ServiceStatusBadge);
+        if (!isTransitioning)
+        {
+            if (_isServicePulseRunning)
+            {
+                visual.StopAnimation("Opacity");
+                visual.Opacity = 1f;
+                _isServicePulseRunning = false;
+            }
+            return;
+        }
+
+        if (_isServicePulseRunning)
+        {
+            return;
+        }
+
+        _isServicePulseRunning = true;
+        var compositor = visual.Compositor;
+        var pulse = compositor.CreateScalarKeyFrameAnimation();
+        pulse.Duration = TimeSpan.FromMilliseconds(900);
+        pulse.IterationBehavior = Microsoft.UI.Composition.AnimationIterationBehavior.Forever;
+        pulse.InsertKeyFrame(0f, 1f);
+        pulse.InsertKeyFrame(0.5f, 0.35f);
+        pulse.InsertKeyFrame(1f, 1f);
+        visual.StartAnimation("Opacity", pulse);
+    }
+
+    private void UpdateServiceSwitchSurface(ElementTheme theme)
+    {
+        var isDark = theme == ElementTheme.Dark;
+        var isRunning = Controller.ServiceState is WorkerServiceState.Running or WorkerServiceState.Starting;
+
+        ServiceSwitchTrack.Background = new SolidColorBrush(isDark
+            ? Windows.UI.Color.FromArgb(0x74, 0x08, 0x0C, 0x12)
+            : Windows.UI.Color.FromArgb(0x14, 0x26, 0x20, 0x19));
+        ServiceSwitchTrack.BorderBrush = ThemeResourceHelper.GetBrush(
+            theme,
+            _isServiceSwitchPointerOver ? "AppStrokePointerOverColor" : "AppDividerColor");
+
+        var thumbFill = isDark
+            ? (_isServiceSwitchPressed
+                ? Windows.UI.Color.FromArgb(0xFF, 0x20, 0x2B, 0x3A)
+                : _isServiceSwitchPointerOver
+                    ? Windows.UI.Color.FromArgb(0xFF, 0x2D, 0x3B, 0x4F)
+                    : Windows.UI.Color.FromArgb(0xFF, 0x25, 0x31, 0x42))
+            : (_isServiceSwitchPressed
+                ? Windows.UI.Color.FromArgb(0xFF, 0xF2, 0xEC, 0xE1)
+                : _isServiceSwitchPointerOver
+                    ? Windows.UI.Color.FromArgb(0xFF, 0xFD, 0xFC, 0xF9)
+                    : Windows.UI.Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF));
+        ServiceSwitchThumb.Background = new SolidColorBrush(thumbFill);
+        ServiceSwitchThumb.BorderBrush = new SolidColorBrush(isDark
+            ? Windows.UI.Color.FromArgb(0x2A, 0xF0, 0xF7, 0xFF)
+            : Windows.UI.Color.FromArgb(0x28, 0x26, 0x20, 0x19));
+        ServiceStatusTextBlock.Foreground = ThemeResourceHelper.GetBrush(
+            theme,
+            isRunning ? "AppTextPrimaryColor" : "AppTextSecondaryColor");
+    }
+
+    private void UpdateServiceSwitchThumbPosition(bool forceSnap = false)
+    {
+        var isOn = Controller.ServiceState is WorkerServiceState.Running or WorkerServiceState.Starting;
+        var targetX = isOn ? ServiceSwitchTravelDip : 0f;
+
+        ElementCompositionPreview.SetIsTranslationEnabled(ServiceSwitchThumb, true);
+        var visual = ElementCompositionPreview.GetElementVisual(ServiceSwitchThumb);
+        var target = new Vector3(targetX, 0f, 0f);
+
+        if (forceSnap || _lastServiceSwitchThumbOn is null)
+        {
+            visual.StopAnimation("Translation");
+            visual.Properties.InsertVector3("Translation", target);
+            _lastServiceSwitchThumbOn = isOn;
+            return;
+        }
+
+        if (_lastServiceSwitchThumbOn == isOn)
+        {
+            // Keep any in-progress glide running smoothly across Starting->Running / Stopping->Stopped.
+            return;
+        }
+
+        var startX = _lastServiceSwitchThumbOn.Value ? ServiceSwitchTravelDip : 0f;
+        _lastServiceSwitchThumbOn = isOn;
+
+        var compositor = visual.Compositor;
+        var ease = compositor.CreateCubicBezierEasingFunction(new Vector2(0.22f, 1.0f), new Vector2(0.36f, 1.0f));
+        var slide = compositor.CreateVector3KeyFrameAnimation();
+        slide.Duration = TimeSpan.FromMilliseconds(240);
+        slide.InsertKeyFrame(0f, new Vector3(startX, 0f, 0f));
+        slide.InsertKeyFrame(1f, target, ease);
+        visual.StartAnimation("Translation", slide);
+    }
+
+    private void OnQuickServiceButtonPointerEntered(object sender, PointerRoutedEventArgs e)
+    {
+        _isServiceSwitchPointerOver = true;
+        UpdateServiceSwitchSurface(ThemeResourceHelper.ResolveTheme(RootGrid));
+    }
+
+    private void OnQuickServiceButtonPointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        _isServiceSwitchPointerOver = false;
+        _isServiceSwitchPressed = false;
+        UpdateServiceSwitchSurface(ThemeResourceHelper.ResolveTheme(RootGrid));
+    }
+
+    private void OnQuickServiceButtonPointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        _isServiceSwitchPressed = true;
+        UpdateServiceSwitchSurface(ThemeResourceHelper.ResolveTheme(RootGrid));
+    }
+
+    private void OnQuickServiceButtonPointerReleased(object sender, PointerRoutedEventArgs e)
+    {
+        _isServiceSwitchPressed = false;
+        UpdateServiceSwitchSurface(ThemeResourceHelper.ResolveTheme(RootGrid));
     }
 
     private void UpdateServiceStoppedBannerVisibility()
     {
-        var pageDependsOnService = _currentNavKey is "keyboard" or "touchpad" or "battery" or "nfc";
-        var showBanner = pageDependsOnService && !Controller.ServiceRunning;
+        var showBanner = !Controller.ServiceRunning;
         ServiceStoppedBanner.Visibility = showBanner ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void UpdateQuickServiceButton()
     {
-        QuickServiceButtonTextBlock.Text = Controller.ServiceState switch
+        var actionText = Controller.ServiceState switch
         {
             WorkerServiceState.Running => ResourceStringService.GetString("QuickService.Stop", "Stop service"),
             WorkerServiceState.Starting => ResourceStringService.GetString("QuickService.Starting", "Starting..."),
@@ -524,13 +682,11 @@ public sealed partial class MainWindow : Window
             _ => ResourceStringService.GetString("QuickService.Start", "Start service")
         };
 
-        QuickServiceButtonIcon.Glyph = Controller.ServiceState is WorkerServiceState.Running or WorkerServiceState.Stopping
-            ? "\uE71A"
-            : "\uE768";
-
-        AutomationProperties.SetName(QuickServiceButton, QuickServiceButtonTextBlock.Text);
-        ToolTipService.SetToolTip(QuickServiceButton, QuickServiceButtonTextBlock.Text);
-        QuickServiceButton.IsEnabled = Controller.ServiceState is not WorkerServiceState.Starting and not WorkerServiceState.Stopping;
+        AutomationProperties.SetName(QuickServiceButton, actionText);
+        ToolTipService.SetToolTip(QuickServiceButton, $"{GetServiceStatusText()} · {actionText}");
+        var isTransitioning = Controller.ServiceState is WorkerServiceState.Starting or WorkerServiceState.Stopping;
+        QuickServiceButton.IsEnabled = !isTransitioning;
+        ServiceSwitchTrack.Opacity = isTransitioning ? 0.65 : 1.0;
     }
 
     private async void OnQuickServiceButtonClick(object sender, RoutedEventArgs e)

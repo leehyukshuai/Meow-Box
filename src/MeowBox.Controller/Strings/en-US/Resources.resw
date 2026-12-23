@@ -835,7 +835,7 @@
     <value>Toggle performance mode</value>
   </data>
   <data name="Action.CyclePerformanceMode.Description" xml:space="preserve">
-    <value>Cycles through the performance modes in the order configured on the Battery page.</value>
+    <value>Cycles through the performance modes in the order configured on the Power page.</value>
   </data>
   <data name="Battery.Performance.Silent" xml:space="preserve">
     <value>Silent</value>
@@ -1315,7 +1315,7 @@
   <data name="Settings.Messages.AutostartFailed.Title" xml:space="preserve"><value>Could not update startup setting</value></data>
   <data name="ConfigCardDescriptionText.Text" xml:space="preserve"><value>Settings are stored locally in config.json. You can open the folder or restore defaults at any time.</value></data>
   <data name="NfcItem.Content" xml:space="preserve"><value>NFC</value></data>
-  <data name="Shell.ServiceStoppedBanner" xml:space="preserve"><value>Background service is not running. Click "Start service" in the top right to enable live controls.</value></data>
+  <data name="Shell.ServiceStoppedBanner" xml:space="preserve"><value>Background service is not running. Click the status switch in the top right to start it.</value></data>
   <data name="Nfc.Summary.Empty" xml:space="preserve"><value>Blank tag</value></data>
   <data name="NfcCurrentTitle.Text" xml:space="preserve"><value>Current touchpad NFC action</value></data>
   <data name="NfcConfigureTitle.Text" xml:space="preserve"><value>Configure tap action</value></data>

@@ -54,6 +54,48 @@
                 Spacing="4">
 
                 <Button
+                    x:Name="NavBatteryButton"
+                    Height="34"
+                    Padding="10,0"
+                    AutomationProperties.AutomationId="NavBatteryButton"
+                    Background="Transparent"
+                    BorderBrush="Transparent"
+                    BorderThickness="1"
+                    Click="OnNavButtonClick"
+                    CornerRadius="6"
+                    Tag="battery"
+                    UseSystemFocusVisuals="True"
+                    VerticalContentAlignment="Stretch">
+                    <Grid>
+                        <StackPanel
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal"
+                            Spacing="6">
+                            <FontIcon
+                                FontFamily="Segoe Fluent Icons"
+                                FontSize="13"
+                                Glyph="&#xE7E8;" />
+                            <TextBlock
+                                x:Name="NavBatteryLabel"
+                                VerticalAlignment="Center"
+                                FontSize="13"
+                                FontWeight="Normal"
+                                Text="Power" />
+                        </StackPanel>
+                        <Border
+                            x:Name="NavBatteryIndicator"
+                            Width="16"
+                            Height="2.5"
+                            Margin="0,0,0,1"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Bottom"
+                            Background="{ThemeResource AccentFillColorDefaultBrush}"
+                            CornerRadius="1.5"
+                            Visibility="Collapsed" />
+                    </Grid>
+                </Button>
+
+                <Button
                     x:Name="NavMappingsButton"
                     Height="34"
                     Padding="10,0"
@@ -126,48 +168,6 @@
                         </StackPanel>
                         <Border
                             x:Name="NavTouchpadIndicator"
-                            Width="16"
-                            Height="2.5"
-                            Margin="0,0,0,1"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Bottom"
-                            Background="{ThemeResource AccentFillColorDefaultBrush}"
-                            CornerRadius="1.5"
-                            Visibility="Collapsed" />
-                    </Grid>
-                </Button>
-
-                <Button
-                    x:Name="NavBatteryButton"
-                    Height="34"
-                    Padding="10,0"
-                    AutomationProperties.AutomationId="NavBatteryButton"
-                    Background="Transparent"
-                    BorderBrush="Transparent"
-                    BorderThickness="1"
-                    Click="OnNavButtonClick"
-                    CornerRadius="6"
-                    Tag="battery"
-                    UseSystemFocusVisuals="True"
-                    VerticalContentAlignment="Stretch">
-                    <Grid>
-                        <StackPanel
-                            VerticalAlignment="Center"
-                            Orientation="Horizontal"
-                            Spacing="6">
-                            <FontIcon
-                                FontFamily="Segoe Fluent Icons"
-                                FontSize="13"
-                                Glyph="&#xE7E8;" />
-                            <TextBlock
-                                x:Name="NavBatteryLabel"
-                                VerticalAlignment="Center"
-                                FontSize="13"
-                                FontWeight="Normal"
-                                Text="Power" />
-                        </StackPanel>
-                        <Border
-                            x:Name="NavBatteryIndicator"
                             Width="16"
                             Height="2.5"
                             Margin="0,0,0,1"
@@ -264,76 +264,106 @@
                 </Button>
             </StackPanel>
 
-            <!-- Right (left of system caption buttons): Compact Status + Service Button -->
-            <StackPanel
-                x:Name="ServiceControlsPanel"
+            <!-- Right (left of system caption buttons): Tactile Hardware Rocker Switch for Service -->
+            <Button
+                x:Name="QuickServiceButton"
                 Grid.Column="3"
+                Height="28"
                 Margin="12,0,14,0"
+                Padding="0"
                 VerticalAlignment="Center"
-                Orientation="Horizontal"
-                Spacing="8">
-
+                AutomationProperties.AutomationId="QuickServiceButton"
+                Click="OnQuickServiceButtonClick"
+                PointerEntered="OnQuickServiceButtonPointerEntered"
+                PointerExited="OnQuickServiceButtonPointerExited"
+                PointerPressed="OnQuickServiceButtonPointerPressed"
+                PointerReleased="OnQuickServiceButtonPointerReleased"
+                UseSystemFocusVisuals="True">
+                <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                        <ContentPresenter
+                            HorizontalContentAlignment="Stretch"
+                            VerticalContentAlignment="Stretch"
+                            Content="{TemplateBinding Content}" />
+                    </ControlTemplate>
+                </Button.Template>
                 <Border
-                    x:Name="ServiceStatusBadge"
-                    Width="30"
-                    Height="30"
-                    VerticalAlignment="Center"
-                    AutomationProperties.AutomationId="ServiceStatusBadge"
-                    Background="Transparent">
-                    <Grid
-                        Width="10"
-                        Height="10"
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Center">
-                        <Ellipse
-                            x:Name="ServiceStatusGlow"
-                            Width="10"
-                            Height="10"
-                            Fill="Transparent" />
-                        <Ellipse
-                            x:Name="ServiceStatusHalo"
-                            Width="7"
-                            Height="7"
-                            Fill="{ThemeResource TextFillColorDisabledBrush}" />
-                        <Ellipse
-                            x:Name="ServiceStatusCore"
-                            Width="4"
-                            Height="4"
-                            Fill="{ThemeResource TextFillColorSecondaryBrush}" />
+                    x:Name="ServiceSwitchTrack"
+                    Height="28"
+                    Padding="2"
+                    BorderThickness="1"
+                    CornerRadius="7">
+                    <Grid Height="22">
+                        <!-- Subtle recessed grip ticks revealed on the open side of the track -->
+                        <Border
+                            Width="2"
+                            Height="8"
+                            Margin="11,0,0,0"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Center"
+                            Background="{ThemeResource TextFillColorDisabledBrush}"
+                            CornerRadius="1"
+                            IsHitTestVisible="False"
+                            Opacity="0.45" />
+                        <Border
+                            Width="2"
+                            Height="8"
+                            Margin="0,0,11,0"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            Background="{ThemeResource TextFillColorDisabledBrush}"
+                            CornerRadius="1"
+                            IsHitTestVisible="False"
+                            Opacity="0.45" />
+
+                        <!-- Raised sliding thumb reserving 24dip travel inside the track -->
+                        <Border
+                            x:Name="ServiceSwitchThumb"
+                            Height="22"
+                            Margin="0,0,24,0"
+                            Padding="10,0"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Center"
+                            BorderThickness="1"
+                            CornerRadius="5">
+                            <StackPanel
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Orientation="Horizontal"
+                                Spacing="6">
+                                <Grid
+                                    x:Name="ServiceStatusBadge"
+                                    Width="8"
+                                    Height="8"
+                                    VerticalAlignment="Center"
+                                    AutomationProperties.AutomationId="ServiceStatusBadge"
+                                    IsHitTestVisible="False">
+                                    <Ellipse
+                                        x:Name="ServiceStatusGlow"
+                                        Width="8"
+                                        Height="8"
+                                        Fill="Transparent" />
+                                    <Ellipse
+                                        x:Name="ServiceStatusHalo"
+                                        Width="6"
+                                        Height="6"
+                                        Fill="{ThemeResource TextFillColorDisabledBrush}" />
+                                    <Ellipse
+                                        x:Name="ServiceStatusCore"
+                                        Width="4"
+                                        Height="4"
+                                        Fill="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </Grid>
+                                <TextBlock
+                                    x:Name="ServiceStatusTextBlock"
+                                    VerticalAlignment="Center"
+                                    FontSize="12"
+                                    Text="Service stopped" />
+                            </StackPanel>
+                        </Border>
                     </Grid>
                 </Border>
-
-                <Button
-                    x:Name="QuickServiceButton"
-                    Width="108"
-                    Height="30"
-                    Padding="0"
-                    HorizontalContentAlignment="Center"
-                    VerticalContentAlignment="Center"
-                    VerticalAlignment="Center"
-                    AutomationProperties.AutomationId="QuickServiceButton"
-                    Click="OnQuickServiceButtonClick"
-                    CornerRadius="6"
-                    Style="{StaticResource AccentButtonStyle}"
-                    UseSystemFocusVisuals="True">
-                    <StackPanel
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Center"
-                        Orientation="Horizontal"
-                        Spacing="6">
-                        <FontIcon
-                            x:Name="QuickServiceButtonIcon"
-                            FontFamily="Segoe Fluent Icons"
-                            FontSize="11"
-                            Glyph="&#xE768;" />
-                        <TextBlock
-                            x:Name="QuickServiceButtonTextBlock"
-                            VerticalAlignment="Center"
-                            FontSize="12"
-                            Text="Start service" />
-                    </StackPanel>
-                </Button>
-            </StackPanel>
+            </Button>
 
             <!-- Subtle bottom hairline divider -->
             <Border
@@ -377,7 +407,7 @@
                     AutomationProperties.AutomationId="ServiceStoppedBannerText"
                     FontSize="13"
                     Foreground="{ThemeResource WarningBannerForegroundBrush}"
-                    Text="Background service is not running. Click Start service in the top right."
+                    Text="Background service is not running. Click the status switch in the top right to start it."
                     TextWrapping="WrapWholeWords" />
             </Grid>
         </Border>

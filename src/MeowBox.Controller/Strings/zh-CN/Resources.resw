@@ -835,7 +835,7 @@
     <value>切换性能模式</value>
   </data>
   <data name="Action.CyclePerformanceMode.Description" xml:space="preserve">
-    <value>按照电池页面中配置的循环顺序切换性能模式。</value>
+    <value>按照电源页面中配置的循环顺序切换性能模式。</value>
   </data>
   <data name="Battery.Performance.Silent" xml:space="preserve">
     <value>静谧</value>
@@ -1147,7 +1147,7 @@
     <value>触控板</value>
   </data>
   <data name="BatteryItem.Content" xml:space="preserve">
-    <value>电池</value>
+    <value>电源</value>
   </data>
   <data name="SettingsItem.Content" xml:space="preserve">
     <value>设置</value>
@@ -1315,7 +1315,7 @@
   <data name="Settings.Messages.AutostartFailed.Title" xml:space="preserve"><value>无法更改开机自启设置</value></data>
   <data name="ConfigCardDescriptionText.Text" xml:space="preserve"><value>配置保存在本地 config.json 中，你可以随时打开配置文件夹或恢复默认设置。</value></data>
   <data name="NfcItem.Content" xml:space="preserve"><value>NFC</value></data>
-  <data name="Shell.ServiceStoppedBanner" xml:space="preserve"><value>后台服务未运行，请点击右上角「启动服务」以启用实时功能。</value></data>
+  <data name="Shell.ServiceStoppedBanner" xml:space="preserve"><value>后台服务未运行，请点击右上角状态开关以启动服务。</value></data>
   <data name="Nfc.Summary.Empty" xml:space="preserve"><value>空白标签</value></data>
   <data name="NfcCurrentTitle.Text" xml:space="preserve"><value>触控板 NFC 当前功能</value></data>
   <data name="NfcConfigureTitle.Text" xml:space="preserve"><value>设置轻碰功能</value></data>

@@ -42,6 +42,11 @@ Meow Box 是为 **Xiaomi Book Pro 14 2026** 定制的开源工具，可以替代
 
 ### 更新记录
 
+#### v4.0.1
+
+- 修复离开省电模式时未能同步关闭原先已开启的 Windows 节能模式的问题
+- 优化并修改了界面控件
+
 #### v4.0.0
 
 - 重新设计了主界面、深浅主题配色与应用图标
@@ -110,6 +115,11 @@ Download either the **Portable ZIP** or **MSI installer** from [Releases](https:
 - **Self-contained build (labeled `self-contained`)**: bundles the required runtimes and runs out of the box.
 
 ### Release History
+
+#### v4.0.1
+
+- Fixed Windows Energy Saver remaining enabled when leaving Power Saver if it had been turned on beforehand
+- Refined and updated UI controls
 
 #### v4.0.0
 

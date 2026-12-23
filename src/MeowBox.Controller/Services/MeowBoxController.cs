@@ -35,6 +35,7 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
     private bool _touchpadStreamConnected;
     private bool _statusRefreshInFlight;
     private bool _serviceOperationInFlight;
+    private bool _startingServiceInFlight;
     private WorkerServiceState _serviceState;
     private bool _isReloadingConfiguration;
     private string _languagePreference = AppLanguagePreference.System;
@@ -901,6 +902,12 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         try
         {
             _serviceOperationInFlight = true;
+            _startingServiceInFlight = true;
+            if (ServiceState != WorkerServiceState.Starting)
+            {
+                SetServiceState(WorkerServiceState.Starting, false);
+            }
+
             if (!await Task.Run(_workerProcessService.IsWorkerInstalled))
             {
                 MarkWorkerState(WorkerServiceState.Stopped);
@@ -910,14 +917,11 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
             if (await Task.Run(_workerProcessService.IsWorkerProcessRunning))
             {
                 var response = await QueryWorkerStatusAsync(300);
-                if (response?.Success == true && response.Status is not null)
+                if (response?.Success == true && response.Status is not null && response.Status.IsElevated)
                 {
                     ApplyWorkerSnapshot(response.Status);
-                    if (response.Status.IsElevated)
-                    {
-                        await WarmBatteryControlStateAsync();
-                        return true;
-                    }
+                    await WarmBatteryControlStateAsync();
+                    return true;
                 }
 
                 await TryStopWorkerProcessAsync();
@@ -952,6 +956,7 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
         }
         finally
         {
+            _startingServiceInFlight = false;
             _serviceOperationInFlight = false;
             _serviceOperationGate.Release();
         }
@@ -969,15 +974,19 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
 
             if (workerExited)
             {
-                MarkWorkerState(WorkerServiceState.Stopped);
+                if (ServiceState == WorkerServiceState.Stopping)
+                {
+                    MarkWorkerState(WorkerServiceState.Stopped);
+                }
             }
-            else
+            else if (ServiceState == WorkerServiceState.Stopping)
             {
                 _ = ObserveWorkerShutdownAsync();
             }
         }
         finally
         {
+            _startingServiceInFlight = false;
             _serviceOperationInFlight = false;
             _serviceOperationGate.Release();
         }
@@ -1554,7 +1563,7 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
                 return;
             }
 
-            if (ServiceRunning)
+            if (!_serviceOperationInFlight && ServiceRunning)
             {
                 MarkWorkerState(WorkerServiceState.UnexpectedlyStopped);
             }
@@ -1568,15 +1577,21 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
     private async Task<bool> WaitForWorkerReadyAsync(bool requireElevated = false)
     {
         var sawWorkerProcess = false;
+        var missingProcessChecks = 0;
         for (var attempt = 0; attempt < 40; attempt++)
         {
+            if (ServiceState == WorkerServiceState.Stopping)
+            {
+                return false;
+            }
+
             var response = await QueryWorkerStatusAsync(150);
 
             if (response?.Success == true && response.Status is not null)
             {
-                ApplyWorkerSnapshot(response.Status);
                 if (!requireElevated || response.Status.IsElevated)
                 {
+                    ApplyWorkerSnapshot(response.Status);
                     return true;
                 }
             }
@@ -1584,17 +1599,22 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
             if (await Task.Run(_workerProcessService.IsWorkerProcessRunning))
             {
                 sawWorkerProcess = true;
+                missingProcessChecks = 0;
             }
-            else if (sawWorkerProcess || ServiceState != WorkerServiceState.Starting)
+            else if (sawWorkerProcess)
             {
-                MarkWorkerState(WorkerServiceState.Stopped);
-                return false;
+                missingProcessChecks++;
+                if (missingProcessChecks >= 3)
+                {
+                    MarkWorkerState(WorkerServiceState.Stopped);
+                    return false;
+                }
             }
 
             await Task.Delay(80);
         }
 
-        if (!sawWorkerProcess && ServiceState == WorkerServiceState.Starting)
+        if (ServiceState == WorkerServiceState.Starting)
         {
             MarkWorkerState(WorkerServiceState.Stopped);
         }
@@ -1783,7 +1803,7 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
                 }
                 break;
             case WorkerNotificationType.Stopped:
-                if (ServiceState == WorkerServiceState.Starting)
+                if (_serviceOperationInFlight || _startingServiceInFlight || ServiceState is WorkerServiceState.Starting or WorkerServiceState.Stopping)
                 {
                     break;
                 }
@@ -2101,15 +2121,37 @@ public sealed class MeowBoxController : ObservableObject, IDisposable
             return;
         }
 
+        if (_serviceOperationInFlight || ServiceState is WorkerServiceState.Starting or WorkerServiceState.Stopping)
+        {
+            return;
+        }
+
         if (!_workerProcessService.IsWorkerProcessRunning())
         {
-            if (ServiceRunning)
+            void HandleDisconnect()
             {
-                MarkWorkerState(WorkerServiceState.UnexpectedlyStopped);
+                if (_serviceOperationInFlight || ServiceState is WorkerServiceState.Starting or WorkerServiceState.Stopping)
+                {
+                    return;
+                }
+
+                if (ServiceRunning)
+                {
+                    MarkWorkerState(WorkerServiceState.UnexpectedlyStopped);
+                }
+                else
+                {
+                    ResetTouchpadLiveState();
+                }
+            }
+
+            if (_dispatcherQueue is not null)
+            {
+                _dispatcherQueue.TryEnqueue(HandleDisconnect);
             }
             else
             {
-                ResetTouchpadLiveState();
+                HandleDisconnect();
             }
 
             return;
