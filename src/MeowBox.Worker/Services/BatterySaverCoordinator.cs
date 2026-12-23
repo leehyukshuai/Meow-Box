@@ -104,7 +104,15 @@ internal sealed class BatterySaverCoordinator(
             }
 
             var raw = target == Battery ? Battery : ResolveRawPerformanceModeKey(target, ac);
-            var windows = preferences.SyncWindowsEnergySaver && target == Battery;
+            var syncWindows = preferences.SyncWindowsEnergySaver;
+            var windows = syncWindows && target == Battery;
+            if (syncWindows && !windows && (saving || state.PerformanceModeKey == Battery))
+            {
+                // Leaving Power Saver with Windows sync enabled must also turn off an Energy Saver
+                // that was already active before this worker process took ownership.
+                _windowsOwned = true;
+            }
+
             var same = previous?.Raw == raw && previous.Ac == ac && previous.WindowsSaver == windows;
             var write = state.PerformanceModeKey != raw || (previous is not null && previous.Raw != raw);
             if (same && (!Synchronization.IsCompleted || (!write && (windows || !_windowsOwned))))

@@ -97,10 +97,10 @@ internal sealed class WorkerHost : IDisposable
         LoadConfiguration();
         // Observe this boot and capture the initial preference before accepting user commands.
         _batteryRestore = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Running);
+        _powerSubscription = _windowsPowerModeService.SubscribePowerStatusChanges(OnNativePowerStatusChanged);
         var startupBattery = HandleColdBootStartupBatteryStateAsync(_batteryRestore.Token);
         _pipeServer = new WorkerPipeServer(HandleRequestAsync);
         StartConfigWatcher();
-        _powerSubscription = _windowsPowerModeService.SubscribePowerStatusChanges(OnNativePowerStatusChanged);
         _powerBroadcastListener = new PowerBroadcastListener(
             onSystemResumed: OnNativeSystemResumed,
             onPowerStatusChanged: OnNativePowerStatusChanged,
