@@ -60,15 +60,20 @@ public sealed class WindowsPowerModeService
         });
     }
 
-    public bool IsAcPowered()
+    public bool IsAcPowered() => GetAcPowerSource() == true;
+
+    public bool? GetAcPowerSource()
     {
         try
         {
-            return TryGetSystemPowerStatus(out var status) && status.ACLineStatus == 1;
+            // Unknown (255) must not manufacture a DC-to-AC transition on the next notification.
+            return TryGetSystemPowerStatus(out var status) && status.ACLineStatus <= 1
+                ? status.ACLineStatus == 1
+                : null;
         }
         catch
         {
-            return false;
+            return null;
         }
     }
 

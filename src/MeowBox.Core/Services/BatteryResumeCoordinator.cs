@@ -154,142 +154,234 @@ public sealed class WorkerRuntimeStateStore
     }
 }
 
-public sealed record ChargeLimitActionOutcome(bool HardwareWritten, int? AppliedChargeLimitPercent, bool ColdBootResetExecuted);
-
-/// <summary>
-/// Separates cold-boot startup charge-limit reset from sleep/hibernate resume restoration,
-/// preserving tray/controller updates and never overwriting manual changes made during settle delays.
-/// </summary>
-public sealed class BatteryStartupResumeCoordinator
+public sealed class BatteryStartupResumeCoordinator(
+    Func<int?> queryHardwareChargeLimit,
+    Action<int> applyHardwareChargeLimit,
+    Func<int, int?, bool> persistLimit,
+    Action<bool> refresh,
+    Action<string> log,
+    CancellationToken shutdown,
+    Func<bool?> observeBoot,
+    Func<int, bool> resetStillRequested,
+    Func<int, CancellationToken, Task>? delayAsync = null)
 {
-    public const int DefaultSettleDelayMs = 2000;
-
-    private readonly Func<string> _bootIdProvider;
-    private readonly WorkerRuntimeStateStore _stateStore;
-    private readonly Func<int, CancellationToken, Task> _delayAsync;
-    private readonly Func<int?> _queryHardwareChargeLimit;
-    private readonly Action<int> _applyHardwareChargeLimit;
-    private readonly int _settleDelayMs;
     private readonly object _chargeSync = new();
-    private readonly Action<int>? _persistLimit;
+    private readonly Func<int, CancellationToken, Task> _delay = delayAsync ?? Task.Delay;
+    private bool _initialized;
+    private bool _resetOnStartup;
+    private int _target;
+    private long _version;
+    private CancellationTokenSource? _pending;
+    private Task _flight = Task.CompletedTask;
+    private bool _suspended;
 
-    private int _latestDesiredChargeLimitPercent = BatteryControlCatalog.DefaultChargeLimitPercent;
-    private long _chargeLimitMutationVersion;
+    public long ChargeLimitMutationVersion => Interlocked.Read(ref _version);
 
-    public BatteryStartupResumeCoordinator(
-        Func<int?> queryHardwareChargeLimit,
-        Action<int> applyHardwareChargeLimit,
-        Func<string>? bootIdProvider = null,
-        WorkerRuntimeStateStore? stateStore = null,
-        Func<int, CancellationToken, Task>? delayAsync = null,
-        int settleDelayMs = DefaultSettleDelayMs,
-        Action<int>? persistLimit = null)
-    {
-        _queryHardwareChargeLimit = queryHardwareChargeLimit ?? throw new ArgumentNullException(nameof(queryHardwareChargeLimit));
-        _applyHardwareChargeLimit = applyHardwareChargeLimit ?? throw new ArgumentNullException(nameof(applyHardwareChargeLimit));
-        _bootIdProvider = bootIdProvider ?? SystemBootIdentityProvider.GetCurrentBootId;
-        _stateStore = stateStore ?? new WorkerRuntimeStateStore();
-        _delayAsync = delayAsync ?? ((ms, ct) => Task.Delay(ms, ct));
-        _persistLimit = persistLimit;
-        _settleDelayMs = Math.Max(0, settleDelayMs);
-    }
-
-    public int LatestDesiredChargeLimitPercent => Volatile.Read(ref _latestDesiredChargeLimitPercent);
-
-    public long ChargeLimitMutationVersion => Interlocked.Read(ref _chargeLimitMutationVersion);
-
-    public void SyncConfiguredChargeLimit(int configuredPercent, long? expectedVersion = null)
+    public Task SyncConfiguredChargeLimit(int percent, bool resetOnStartup, long expectedVersion)
     {
         lock (_chargeSync)
         {
-            if (expectedVersion.HasValue && expectedVersion != _chargeLimitMutationVersion)
+            if (_version != expectedVersion || (_initialized && _target == percent && _resetOnStartup == resetOnStartup))
             {
-                return;
+                return _flight;
             }
 
-            SetDesiredLimit(BatteryControlCatalog.NormalizeChargeLimitPercent(configuredPercent));
+            var first = !_initialized;
+            var enablingReset = resetOnStartup && (first || !_resetOnStartup);
+            _initialized = true;
+            _resetOnStartup = resetOnStartup;
+            SetTarget(percent);
+
+            // When opting out mid-session, reserve this boot without resetting until the next one.
+            if (enablingReset)
+            {
+                try
+                {
+                    if (observeBoot() == true && first)
+                    {
+                        return StartLocked("cold-boot", reset: true);
+                    }
+                }
+                catch (Exception error)
+                {
+                    log($"cold-boot target={_target} skipped={error.GetType().Name}");
+                }
+            }
+
+            return resetOnStartup ? Task.CompletedTask : StartLocked(first ? "startup" : "config");
         }
     }
 
-    private void SetDesiredLimit(int limit)
+    private void SetTarget(int percent)
     {
-        Volatile.Write(ref _latestDesiredChargeLimitPercent, limit);
-        Interlocked.Increment(ref _chargeLimitMutationVersion);
+        _pending?.Cancel();
+        _pending = null;
+        _target = percent;
+        Interlocked.Increment(ref _version);
     }
 
-    public void ApplyManualChargeLimit(int percent)
+    public Task ApplyManualChargeLimitAsync(int percent)
     {
         lock (_chargeSync)
         {
-            var limit = BatteryControlCatalog.NormalizeChargeLimitPercent(percent);
-            _applyHardwareChargeLimit(limit);
-            SetDesiredLimit(limit);
-            _persistLimit?.Invoke(limit);
-        }
-    }
-
-    public Task<ChargeLimitActionOutcome> HandleColdBootStartupAsync(
-        bool resetChargeLimitToFullOnStartup, CancellationToken cancellationToken = default)
-    {
-        lock (_chargeSync)
-        {
-            var newBoot = _stateStore.ObserveBoot(_bootIdProvider());
-            if (newBoot != true)
-            {
-                return Task.FromResult(new ChargeLimitActionOutcome(false, null, false));
-            }
-
-            return RestoreAsync(resetChargeLimitToFullOnStartup, cancellationToken);
+            // A late first disk read must not reset a choice made after startup.
+            _initialized = true;
+            SetTarget(BatteryControlCatalog.NormalizeChargeLimitPercent(percent));
+            persistLimit(_target, null);
+            // Start the first attempt immediately on the command thread.
+            return StartLocked("manual", manual: true);
         }
     }
 
-    public Task<ChargeLimitActionOutcome> HandleSystemResumeAsync(CancellationToken cancellationToken = default) =>
-        RestoreAsync(false, cancellationToken);
-
-    private async Task<ChargeLimitActionOutcome> RestoreAsync(bool reset, CancellationToken cancellationToken)
+    public void Suspend()
     {
-        long version;
-        int desired;
         lock (_chargeSync)
         {
-            version = _chargeLimitMutationVersion;
-            desired = reset ? BatteryControlCatalog.DefaultChargeLimitPercent : _latestDesiredChargeLimitPercent;
+            _suspended = true;
+            _pending?.Cancel();
+            _pending = null;
         }
+    }
 
-        if (_settleDelayMs > 0)
-        {
-            await _delayAsync(_settleDelayMs, cancellationToken).ConfigureAwait(false);
-        }
-
-        cancellationToken.ThrowIfCancellationRequested();
-        if (version != ChargeLimitMutationVersion)
-        {
-            return new ChargeLimitActionOutcome(false, null, false);
-        }
-
-        // Do not hold the mutation lock across a slow query. Revalidate under it immediately before writing.
-        var current = reset ? null : _queryHardwareChargeLimit();
+    public Task HandleSystemResumeAsync(bool displayOnly = false)
+    {
         lock (_chargeSync)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (version != _chargeLimitMutationVersion)
+            _suspended = false;
+            return displayOnly && _resetOnStartup ? Task.CompletedTask : StartLocked(displayOnly ? "display" : "resume");
+        }
+    }
+
+    public Task CheckPersistentAsync(string reason, int? observed = null)
+    {
+        lock (_chargeSync)
+        {
+            return _resetOnStartup || observed == _target ? Task.CompletedTask : StartLocked(reason);
+        }
+    }
+
+    private Task StartLocked(string reason, bool reset = false, bool manual = false)
+    {
+        if ((!manual && (!_initialized || _suspended)) || shutdown.IsCancellationRequested)
+        {
+            return Task.CompletedTask;
+        }
+
+        if (_pending is not null)
+        {
+            return _flight;
+        }
+
+        var pending = _pending = CancellationTokenSource.CreateLinkedTokenSource(shutdown);
+        var version = _version;
+        var desired = reset ? BatteryControlCatalog.DefaultChargeLimitPercent : _target;
+        return _flight = RestoreAsync(reason, desired, reset, version, pending, manual);
+    }
+
+    private async Task RestoreAsync(string reason, int desired, bool reset, long version,
+        CancellationTokenSource pending, bool manual)
+    {
+        var token = pending.Token;
+        int? current = null;
+        var result = "unavailable";
+        int? mismatch = null;
+        var attempts = 0;
+        try
+        {
+            while (attempts < 3)
             {
-                return new ChargeLimitActionOutcome(false, null, false);
+                if (!manual || attempts > 0)
+                {
+                    await _delay(attempts == 0 ? 2000 : 700 * attempts, token).ConfigureAwait(false);
+                }
+
+                attempts++;
+                var stage = "read";
+                try
+                {
+                    token.ThrowIfCancellationRequested();
+                    current = null;
+                    current = queryHardwareChargeLimit();
+                    if (current is null || !BatteryControlCatalog.ChargeLimitOrder.Contains(current.Value))
+                    {
+                        result = "unavailable";
+                        continue;
+                    }
+
+                    if (current != desired)
+                    {
+                        lock (_chargeSync)
+                        {
+                            token.ThrowIfCancellationRequested();
+                            if (version != _version || (reset && (!_resetOnStartup || !resetStillRequested(_target))))
+                            {
+                                return;
+                            }
+
+                            mismatch = current;
+                            stage = "write";
+                            applyHardwareChargeLimit(desired);
+                        }
+
+                        stage = "verify";
+                        await _delay(700, token).ConfigureAwait(false);
+                        token.ThrowIfCancellationRequested();
+                        current = null;
+                        current = queryHardwareChargeLimit();
+                        if (current != desired)
+                        {
+                            result = "verify-mismatch";
+                            continue;
+                        }
+                    }
+
+                    if (reset)
+                    {
+                        lock (_chargeSync)
+                        {
+                            token.ThrowIfCancellationRequested();
+                            if (version != _version || !persistLimit(desired, _target))
+                            {
+                                return;
+                            }
+
+                            _target = desired;
+                            Interlocked.Increment(ref _version);
+                        }
+                    }
+
+                    result = "verified";
+                    break;
+                }
+                catch (Exception error)
+                {
+                    token.ThrowIfCancellationRequested();
+                    result = $"{stage}-{error.GetType().Name}";
+                }
             }
 
-            if (!reset && (current is null || current == desired))
+            token.ThrowIfCancellationRequested();
+            if (mismatch.HasValue || attempts > 1 || reset)
             {
-                return new ChargeLimitActionOutcome(false, current, false);
+                log($"{reason} target={desired} mismatch={mismatch?.ToString() ?? "-"} read={current?.ToString() ?? "null"} attempts={attempts} result={result}");
             }
 
-            _applyHardwareChargeLimit(desired);
-            if (reset)
+            // A repair triggered by a performance read must not start another verification cycle.
+            refresh(result == "verified" && reason != "readback");
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            lock (_chargeSync)
             {
-                SetDesiredLimit(desired);
-                _persistLimit?.Invoke(desired);
+                if (_pending == pending)
+                {
+                    _pending = null;
+                }
+                pending.Dispose();
             }
-
-            return new ChargeLimitActionOutcome(true, desired, reset);
         }
     }
 }
