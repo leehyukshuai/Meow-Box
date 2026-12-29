@@ -42,6 +42,10 @@ Meow Box 是为 **Xiaomi Book Pro 14 2026** 定制的开源工具，可以替代
 
 ### 更新记录
 
+#### v4.0.2
+
+- 修复开启「持久设置充电上限」后，快速启动或从睡眠、休眠中唤醒时充电上限可能重置为 100% 的问题
+
 #### v4.0.1
 
 - 修复离开省电模式时未能同步关闭原先已开启的 Windows 节能模式的问题
@@ -115,6 +119,10 @@ Download either the **Portable ZIP** or **MSI installer** from [Releases](https:
 - **Self-contained build (labeled `self-contained`)**: bundles the required runtimes and runs out of the box.
 
 ### Release History
+
+#### v4.0.2
+
+- Fixed an issue where the charge limit could reset to 100% after Fast Startup or waking from sleep or hibernation with “Persist charge limit” enabled
 
 #### v4.0.1
 
